@@ -73,15 +73,23 @@ function updateSoldier(s, dt) {
   s.meleeAnim = Math.max(0, s.meleeAnim - dt);
   if (!I.fire || (s.bot && s.fireCD <= 0)) s.latch = false;
 
-  setCrouch(s, I.crouch && s.onGround && !I.jet);
+  // stagger after being shoved: no jetpack and little control for a moment
+  let mxIn = I.mx;
+  let jetIn = I.jet;
+  if (s.stunT > 0) {
+    s.stunT -= dt;
+    mxIn *= 0.15;
+    jetIn = false;
+  }
+  setCrouch(s, I.crouch && s.onGround && !jetIn);
 
   const max = s.crouch ? PHYS.CROUCH_MOVE : PHYS.MOVE;
-  const target = I.mx * max;
+  const target = mxIn * max;
   const acc = Math.abs(s.vx) > max * 1.05 ? PHYS.KNOCK_DECAY : s.onGround ? PHYS.GROUND_ACC : PHYS.AIR_ACC;
   s.vx = approach(s.vx, target, acc * dt);
 
   s.jetting = false;
-  if (I.jet) {
+  if (jetIn) {
     if (s.onGround) {
       s.vy = -PHYS.JUMP_V;
       s.onGround = false;

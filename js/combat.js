@@ -52,7 +52,7 @@ export function makeSoldier(o) {
     reloadT: 0, reloadDur: 1, fireCD: 0, latch: false,
     nades: { frag: 2, prox: 1, gas: 1 }, nadeType: 'frag', nadeCD: 0,
     meleeCD: 0, meleeAnim: 0,
-    lastHurt: -9, burnT: 0, burnBy: null,
+    lastHurt: -9, burnT: 0, burnBy: null, stunT: 0,
     kills: 0, deaths: 0, streak: 0, bestStreak: 0, shots: 0, hits: 0,
     lastShot: -9, lastKillT: -9, multi: 0,
     walk: 0, jetting: false, wasJetting: false, thrust: 0, thrustAng: 0, lean: 0,
@@ -342,18 +342,33 @@ export function melee(s) {
   s.spawnProt = 0;
   const sh = shoulder(s);
   const dir = Math.cos(s.aim) >= 0 ? 1 : -1;
+  // lunge into the strike
+  s.vx += dir * 160;
   let hit = false;
   for (const v of G.soldiers) {
     if (!v.alive || v === s || !isEnemy(s, v)) continue;
     const c = center(v);
     const dx = c.x - sh.x;
     const dy = c.y - sh.y;
-    if (Math.abs(dy) < 34 && dx * dir > -6 && Math.abs(dx) < 42) {
-      hurt(v, 50, s, 'melee', { kx: dir * 260, ky: -140 });
+    if (Math.abs(dy) < 38 && dx * dir > -8 && Math.abs(dx) < 50) {
+      // shove: strong horizontal push plus a lift, then a short stagger
+      v.vx = dir * 560;
+      v.vy = Math.min(v.vy, -280);
+      v.onGround = false;
+      v.stunT = 0.35;
+      hurt(v, 50, s, 'melee', {});
       hit = true;
+      sparks(c.x - dir * 6, c.y - 4, 10, '#ffffff', 260);
+      particle({ type: 'ring', x: c.x - dir * 8, y: c.y - 2, vx: 0, vy: 0, life: 0.18, size: 22, color: '#ffffff', g: 0 });
+      shakeAt(c.x, c.y, 5);
+      if (G.hooks.buzz && (s === G.player || v === G.player)) G.hooks.buzz('heavy', 0);
     }
   }
-  if (hit) sparks(sh.x + dir * 24, sh.y, 6, '#ffffff', 200);
+  // knock loose weapons on the ground too
+  for (const d of G.drops) {
+    if (Math.abs(d.x - (sh.x + dir * 24)) < 40 && Math.abs(d.y - sh.y) < 40) { d.vx = dir * 420; d.vy = -220; }
+  }
+  if (hit) Snd.play('punch', s === G.player ? 1 : volAt(s.x, s.y) * 0.6, s.x);
   Snd.play('melee', s === G.player ? 0.9 : volAt(s.x, s.y) * 0.5, s.x);
 }
 

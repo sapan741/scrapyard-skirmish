@@ -94,7 +94,7 @@ export function moveBody(b, dt) {
       b.x += sx;
       if (!over(b)) continue;
       let lifted = false;
-      if (b.onGround || b.vy >= 0) {
+      if (b.onGround || b.vy >= 0 || b.stunT > 0) {
         for (let up = 1; up <= MAX_STEP; up++) {
           if (!overlapSolid(b.x, b.y - up, b.w, b.h)) { b.y -= up; lifted = true; break; }
         }

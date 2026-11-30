@@ -366,6 +366,7 @@ export const Snd = {
         case 'bounce': { const o = this.out(pan, 0.15); this.tone(o, 'triangle', 420, 300, 0.12 * v, 0.05, t); this.noiseHit(o, 'bandpass', 1200, 0.08 * v, 0.03, t, 2); break; }
         case 'beep': { const o = this.out(pan, 0.2); this.tone(o, 'square', 1800, 1800, 0.12 * v, 0.07, t); this.tone(o, 'square', 1800, 1800, 0.12 * v, 0.07, t + 0.12); break; }
         case 'gas': { const o = this.out(pan, 0.4); this.noiseHit(o, 'highpass', 2200, 0.3 * v, 1.0, t, 0.5); break; }
+        case 'punch': { const o = this.out(pan, 0.2); this.tone(o, 'sine', 120, 45, 0.6 * v, 0.16, t); this.noiseHit(o, 'lowpass', 1400, 0.5 * v, 0.1, t, 1); this.noiseHit(o, 'highpass', 3500, 0.15 * v, 0.03, t, 0.7); break; }
         case 'melee': { const o = this.out(pan, 0.1); this.noiseHit(o, 'bandpass', 2600, 0.3 * v, 0.09, t, 1.5, 900); this.tone(o, 'sine', 140, 70, 0.15 * v, 0.08, t + 0.05); break; }
         case 'spawn': { const o = this.out(pan, 0.4); this.tone(o, 'sine', 300, 900, 0.1 * v, 0.25, t); this.noiseHit(o, 'bandpass', 3000, 0.06 * v, 0.2, t, 1, 800); break; }
         case 'ignite': { const o = this.out(pan, 0.2); this.noiseHit(o, 'bandpass', 700, 0.3 * v, 0.2, t, 0.8, 1400); this.tone(o, 'sawtooth', 100, 60, 0.08 * v, 0.12, t); break; }
