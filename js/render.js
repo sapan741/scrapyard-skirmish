@@ -2,7 +2,7 @@ import { G, cam, view } from './state.js';
 import { WEAPONS, NADES, NADE_TYPES, TEAM_COLORS, MATCH, BODY } from './config.js';
 import { formatTime, clamp } from './util.js';
 import { rayWall } from './physics.js';
-import { curW, shoulder, weaponLabel, jetNozzles } from './combat.js';
+import { curW, shoulder, weaponLabel, jetNozzles, isEnemy } from './combat.js';
 import { standings } from './game.js';
 import { layoutButtons, sticks, STICK_R, isBtnDown, setHudButtons, mouseState, controlLayout, controls } from './input.js';
 import { drawTerrain } from './terrain.js';
@@ -1969,8 +1969,71 @@ export function drawControlsEditor(work, selected) {
   ctx.fillRect(0, 0, view.W, view.H);
   drawStick(L.stickL, null, work.swap, alpha, selected === 'stickL');
   drawStick(L.stickR, null, !work.swap, alpha, selected === 'stickR');
-  for (const id of ['jump', 'nade', 'melee', 'reload', 'swap', 'zoom', 'pick']) {
+  for (const id of ['nade', 'melee', 'reload', 'swap', 'zoom', 'pick']) {
     drawControlButton({ id, ...L[id] }, alpha, { selected: selected === id, gun: id === 'pick' ? 'assault' : null });
+  }
+}
+
+// Edge arrows toward enemies that are off screen, so a fight is always easy to find.
+// Closer enemies get bigger, brighter arrows; very distant ones fade out.
+function drawEnemyArrows() {
+  const p = G.player;
+  if (!p || !p.alive || G.state !== 'play') return;
+  const { W, H, safe } = view;
+  const left = safe.l + 26;
+  const right = W - safe.r - 26;
+  const top = safe.t + Math.max(108, H * 0.27); // stay below the top button row
+  const bottom = H - safe.b - 26;
+  const cx = W / 2 + (p.x + p.w / 2 - cam.x) * cam.scale;
+  const cy = H / 2 + (p.y + p.h / 2 - cam.y) * cam.scale;
+  const list = [];
+  for (const e of G.soldiers) {
+    if (!e.alive || e === p || !isEnemy(p, e)) continue;
+    const sx = W / 2 + (e.x + e.w / 2 - cam.x) * cam.scale;
+    const sy = H / 2 + (e.y + e.h / 2 - cam.y) * cam.scale;
+    if (sx > 0 && sx < W && sy > 0 && sy < H) continue; // visible already
+    const dist = Math.hypot(e.x - p.x, e.y - p.y);
+    if (dist > 2400) continue;
+    list.push({ e, sx, sy, dist });
+  }
+  list.sort((a, b) => a.dist - b.dist);
+  for (const { e, sx, sy, dist } of list.slice(0, 5)) {
+    const dx = sx - cx;
+    const dy = sy - cy;
+    // where the line from the player to the enemy leaves the safe frame
+    let k = Infinity;
+    if (dx > 0) k = Math.min(k, (right - cx) / dx);
+    if (dx < 0) k = Math.min(k, (left - cx) / dx);
+    if (dy > 0) k = Math.min(k, (bottom - cy) / dy);
+    if (dy < 0) k = Math.min(k, (top - cy) / dy);
+    if (!Number.isFinite(k) || k <= 0) continue;
+    const ax = clamp(cx + dx * k, left, right);
+    const ay = clamp(cy + dy * k, top, bottom);
+    const ang = Math.atan2(dy, dx);
+    const near = clamp(1 - dist / 2400, 0, 1);
+    const size = 9 + 7 * near;
+    const pulse = 0.85 + 0.15 * Math.sin(G.time * 8 + e.id);
+    ctx.save();
+    ctx.globalAlpha = (0.45 + 0.55 * near) * pulse;
+    ctx.translate(ax, ay);
+    ctx.rotate(ang);
+    ctx.beginPath();
+    ctx.moveTo(size, 0);
+    ctx.lineTo(-size * 0.7, -size * 0.75);
+    ctx.lineTo(-size * 0.35, 0);
+    ctx.lineTo(-size * 0.7, size * 0.75);
+    ctx.closePath();
+    ctx.fillStyle = e.color;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(10,12,16,0.85)';
+    ctx.stroke();
+    ctx.restore();
+    ctx.globalAlpha = 0.85 * (0.45 + 0.55 * near);
+    const lx = ax - Math.cos(ang) * (size + 12);
+    const ly = ay - Math.sin(ang) * (size + 10);
+    text(`${Math.round(dist / 10)}m`, lx, ly, 10, '#ffffff', 'center', 800, true);
+    ctx.globalAlpha = 1;
   }
 }
 
@@ -1978,6 +2041,7 @@ export function renderHUD() {
   if (!G.player) return;
   const hud = [];
   drawHurt();
+  drawEnemyArrows();
   drawTopLeft(hud);
   drawTopCenter(hud);
   drawFeed(view.safe.t + Math.max(96, view.H * 0.24));

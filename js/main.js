@@ -11,6 +11,7 @@ import { metalPattern, cratePattern, sandbagPattern, trussPattern, hazardPattern
 import { warmTerrain } from './terrain.js';
 import { warmGuns } from './guns.js';
 import * as Cloud from './cloud.js';
+import { Music } from './music.js';
 import { net, netFrame, setNetHooks, leaveMatch } from './net.js';
 import { initOnlineUI, showOnlineScreen } from './online-ui.js';
 import { setSaveHook, loadProfile, touchProfile } from './meta.js';
@@ -76,6 +77,7 @@ function tryFullscreen() {
 
 function play() {
   online = false;
+  Music.play('battle');
   $('again').textContent = 'Play again';
   Snd.init();
   Snd.play('ui', 1);
@@ -90,6 +92,7 @@ function play() {
 }
 
 function toMenu() {
+  Music.play('lobby');
   const wasOnline = G.net || online;
   if (G.net) leaveMatch();
   online = false;
@@ -106,6 +109,7 @@ function setPaused(p) {
   G.paused = p;
   clearInput();
   show('pause', p);
+  Music.setDuck(p ? 0.45 : 1);
   $('restart').classList.toggle('hidden', !!G.net);
   if (p && !G.net) Snd.silence();
 }
@@ -114,6 +118,7 @@ G.hooks.togglePause = () => setPaused(!G.paused);
 G.hooks.buzz = buzz;
 G.hooks.toggleMute = () => { toggleMute(); };
 G.hooks.onEnd = (res) => {
+  Music.play('lobby');
   const reward = applyMatch(res);
   $('end-title').textContent = res.winner;
   let sub = `${res.map}`;
@@ -211,6 +216,7 @@ initOnlineUI({ settings, loadout: () => profile().loadout });
 setNetHooks({
   onStart: () => {
     online = true;
+    Music.play('battle');
     Snd.init();
     tryFullscreen();
     clearInput();
@@ -240,6 +246,21 @@ Cloud.initCloud({
 bindInput(canvas);
 requestAnimationFrame(frame);
 
+// Browsers only allow audio after a tap: unlock on the first one and start the music then.
+document.addEventListener('pointerdown', () => { Snd.init(); Music.resume(); }, { passive: true });
+document.addEventListener('keydown', () => { Snd.init(); Music.resume(); });
+const musicSeg = $('music-seg');
+const syncMusicSeg = () => musicSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.v === Music.vol));
+musicSeg.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  Snd.init();
+  Music.setVolume(+b.dataset.v);
+  Music.resume();
+  syncMusicSeg();
+});
+syncMusicSeg();
+
 // Warm up generated art (textures, backdrop, sprites) behind the loading screen.
 runLoading([
   () => metalPattern(ctx),
@@ -252,7 +273,7 @@ runLoading([
   () => { ['255,190,110', '255,150,60', '255,230,190', '120,240,255', '255,200,140'].forEach(glowSprite); },
   () => scorchSprite(),
   () => warmGuns(),
-], () => showScreen('menu'));
+], () => { showScreen('menu'); Music.play('lobby'); });
 
 // ---------- PWA ----------
 if (!isNative() && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {

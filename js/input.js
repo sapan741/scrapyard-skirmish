@@ -38,7 +38,6 @@ function baseLayout() {
     reload: { x: W * 0.54, y: top + mid + 34, r: mid },
     melee: { x: W * 0.815, y: top + big + 6, r: big },
     pick: { x: W / 2, y: H - safe.b - Math.max(48, H * 0.17), r: Math.max(30, u * 0.085) },
-    jump: { x: W * 0.69, y: H * 0.82, r: Math.max(26, u * 0.08) },
   };
 }
 
@@ -61,7 +60,6 @@ export function layoutButtons() {
   const w = p && curW(p);
   const hasZoom = !!(w && WEAPONS[w.key].zoom);
   buttons = [
-    { id: 'jump', ...L.jump, label: 'JUMP', hold: true },
     { id: 'nade', ...L.nade, label: 'NADE' },
     { id: 'melee', ...L.melee, label: 'MELEE' },
     { id: 'reload', ...L.reload, label: 'RELOAD' },
@@ -221,7 +219,7 @@ export function readPlayerInput() {
   let mx = 0;
   if (k('KeyA') || k('ArrowLeft')) mx -= 1;
   if (k('KeyD') || k('ArrowRight')) mx += 1;
-  let jet = k('Space') || k('KeyW') || k('ArrowUp') || btnDown.has('jump');
+  let jet = k('Space') || k('KeyW') || k('ArrowUp') ;
   let crouch = k('KeyS') || k('ArrowDown') || k('ControlLeft') || k('KeyC');
   let fireOn = mouse.down || k('KeyF');
 
