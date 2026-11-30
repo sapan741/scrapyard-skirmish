@@ -1,5 +1,5 @@
 # Game server on Fly.io, Mumbai region.
-app = "scrapyard-skirmish-server"
+app = "scrapyard-skirmish"
 primary_region = "bom"
 
 [build]
