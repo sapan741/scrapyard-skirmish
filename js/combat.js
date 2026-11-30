@@ -121,7 +121,7 @@ export function startReload(s) {
   if (w.mag >= d.mag || w.res === 0) return;
   s.reloadT = d.reload;
   s.reloadDur = d.reload;
-  Snd.play('reload', s === G.player ? 0.8 : volAt(s.x, s.y) * 0.4);
+  Snd.play('reload', s === G.player ? 0.9 : volAt(s.x, s.y) * 0.4, s.x);
 }
 
 export function finishReload(s) {
@@ -196,7 +196,8 @@ export function tryFire(s) {
   s.vx -= Math.cos(ang) * d.kick;
   if (!s.onGround) s.vy -= Math.sin(ang) * d.kick * 0.6;
   const isP = s === G.player;
-  Snd.play(d.snd, isP ? 1 : volAt(mx, my) * 0.6);
+  Snd.play(d.snd, isP ? 1 : volAt(mx, my) * 0.75, mx);
+  if (isP && d.proj !== 'rocket' && d.proj !== 'flame' && !d.hitscan && Math.random() < 0.5) Snd.play('shell', 0.8, mx);
   if (isP) G.shake = Math.max(G.shake, d.shake);
 }
 
@@ -237,12 +238,13 @@ export function hurt(v, dmg, a, key, o = {}) {
   if (a === G.player && v !== G.player) {
     G.hitMark = o.head ? 0.3 : 0.18;
     G.hitHead = !!o.head;
-    if (!o.silent) Snd.play('hit', 0.7);
+    if (!o.silent) Snd.play(o.head ? 'headshot' : 'hit', 0.8, v.x);
   }
   if (v === G.player && a && a !== v) {
     G.hurtDirs.push({ ang: Math.atan2(a.y - v.y, a.x - v.x), t: 1 });
     if (G.hurtDirs.length > 4) G.hurtDirs.shift();
     G.hurtFlash = Math.min(0.5, G.hurtFlash + dmg / 120);
+    if (!o.silent && G.time - (G.lastHurtSnd || -9) > 0.25) { G.lastHurtSnd = G.time; Snd.play('hurt', 0.8); }
     if (G.hooks.buzz && !o.silent) G.hooks.buzz(dmg > 40 ? 'heavy' : 'light');
   }
   if (o.kx) { v.vx += o.kx; v.vy += o.ky || 0; }
@@ -285,7 +287,7 @@ export function kill(v, a, key, head) {
   }
   G.corpses.push({ x: v.x + v.w / 2, y: v.y + v.h / 2, vx: v.vx * 0.5 + rand(-80, 80), vy: -260, rot: 0, vr: rand(-7, 7), color: v.color, t: 4 });
   debris(v.x + v.w / 2, v.y + v.h / 2, v.color);
-  Snd.play('death', v === G.player ? 1 : volAt(v.x, v.y) * 0.7);
+  Snd.play('death', v === G.player ? 1 : volAt(v.x, v.y) * 0.7, v.x);
 
   if (v === G.player) {
     G.killer = realKill ? a : null;
@@ -330,7 +332,7 @@ export function explode(x, y, owner, key, direct = null) {
   explosionFx(x, y, N.r);
   shakeAt(x, y, 9);
   if (G.hooks.buzz && Math.hypot(x - cam.x, y - cam.y) < 500) G.hooks.buzz('heavy', 0);
-  Snd.play('boom', volAt(x, y));
+  Snd.play('boom', volAt(x, y), x);
 }
 
 export function melee(s) {
@@ -352,7 +354,7 @@ export function melee(s) {
     }
   }
   if (hit) sparks(sh.x + dir * 24, sh.y, 6, '#ffffff', 200);
-  Snd.play('melee', s === G.player ? 0.9 : volAt(s.x, s.y) * 0.5);
+  Snd.play('melee', s === G.player ? 0.9 : volAt(s.x, s.y) * 0.5, s.x);
 }
 
 export function throwNade(s) {
@@ -378,7 +380,7 @@ export function throwNade(s) {
     type, owner: s, fuse: NADES[type].fuse || 0, life: NADES.prox.life,
     stuck: false, arm: NADES.prox.arm, tripped: false, trig: 0, spin: 0,
   });
-  Snd.play('throw', s === G.player ? 0.8 : volAt(s.x, s.y) * 0.5);
+  Snd.play('throw', s === G.player ? 0.8 : volAt(s.x, s.y) * 0.5, s.x);
 }
 
 export function updateBullets(dt) {
@@ -430,6 +432,12 @@ export function updateBullets(dt) {
     }
     b.x += dx;
     b.y += dy;
+    const P = G.player;
+    if (!b.whiz && b.kind === 'b' && P && P.alive && b.owner !== P) {
+      const px = P.x + P.w / 2;
+      const py = P.y + P.h / 2;
+      if (Math.abs(b.x - px) < 70 && Math.abs(b.y - py) < 60) { b.whiz = true; Snd.play('whiz', 0.7, b.x); }
+    }
     if (b.kind === 'rocket' && Math.random() < 0.7) smoke(b.x, b.y, 1, 6, 'rgba(200,200,200,');
   }
 }
@@ -447,8 +455,8 @@ export function updateNades(dt) {
           n.stuck = true;
           n.vx = 0;
           n.vy = 0;
-          Snd.play('bounce', volAt(n.x, n.y) * 0.6);
-        } else if (before > 150) Snd.play('bounce', volAt(n.x, n.y) * 0.5);
+          Snd.play('bounce', volAt(n.x, n.y) * 0.6, n.x);
+        } else if (before > 150) Snd.play('bounce', volAt(n.x, n.y) * 0.5, n.x);
       }
       if (n.onGround) n.vx *= 1 - 3 * dt;
     }

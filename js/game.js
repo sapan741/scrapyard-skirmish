@@ -41,7 +41,7 @@ function updateThrusters(s, dt) {
   if (s.jetting && !s.wasJetting) {
     const n = jetNozzles(s);
     ignitionFx((n[0].x + n[1].x) / 2, (n[0].y + n[1].y) / 2);
-    Snd.play('ignite', s === G.player ? 0.8 : volAt(s.x, s.y) * 0.4);
+    Snd.play('ignite', s === G.player ? 0.8 : volAt(s.x, s.y) * 0.4, s.x);
   }
   s.wasJetting = s.jetting;
   if (s.thrust > 0.25) {
@@ -102,12 +102,20 @@ function updateSoldier(s, dt) {
   const wasGround = s.onGround;
   moveBody(s, dt);
   if (!wasGround && s.onGround && vyBefore > 480) landingFx(s.x + s.w / 2, s.y + s.h, Math.min(1.5, vyBefore / 600));
+  if (!wasGround && s.onGround && vyBefore > 260) Snd.play('land', s === G.player ? Math.min(1, vyBefore / 700) : volAt(s.x, s.y) * 0.4, s.x);
   updateThrusters(s, dt);
   // open sky: soft limit at the top of the world instead of a ceiling
   if (s.y < 12) { s.y = 12; if (s.vy < 0) s.vy = 0; }
 
   s.facing = Math.cos(s.aim) >= 0 ? 1 : -1;
-  if (s.onGround) s.walk += Math.abs(s.vx) * dt * 0.06;
+  if (s.onGround) {
+    const before = s.walk;
+    s.walk += Math.abs(s.vx) * dt * 0.06;
+    // a footstep each half stride
+    if (Math.abs(s.vx) > 40 && Math.floor(before / Math.PI) !== Math.floor(s.walk / Math.PI)) {
+      Snd.play('step', s === G.player ? (s.crouch ? 0.35 : 0.7) : volAt(s.x, s.y) * 0.35, s.x);
+    }
+  }
 
   if (s.reloadT > 0) {
     s.reloadT -= dt;
@@ -336,6 +344,7 @@ export function frameTimers(dt) {
   for (let i = G.feed.length - 1; i >= 0; i--) { G.feed[i].t -= dt; if (G.feed[i].t <= 0) G.feed.splice(i, 1); }
   for (let i = G.hurtDirs.length - 1; i >= 0; i--) { G.hurtDirs[i].t -= dt * 1.2; if (G.hurtDirs[i].t <= 0) G.hurtDirs.splice(i, 1); }
   Snd.setJet(G.state === 'play' && !G.paused && G.player && G.player.alive ? G.player.thrust : 0);
+  Snd.setAmbience(G.state === 'play' && !G.paused, dt);
 }
 
 export function computeScale() {
