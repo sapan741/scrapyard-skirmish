@@ -97,16 +97,20 @@ function updateSoldier(s, dt) {
   const acc = Math.abs(s.vx) > max * 1.05 ? PHYS.KNOCK_DECAY : (s.onGround ? PHYS.GROUND_ACC : PHYS.AIR_ACC) * pace;
   s.vx = approach(s.vx, target, acc * dt);
 
+  // Jetpack only, no jump: thrust spools up over a fraction of a second, so a take-off
+  // from the ground is a smooth lift rather than a hop, and cutting it eases off too.
   s.jetting = false;
-  if (jetIn) {
-    if (s.onGround) {
-      s.vy = -PHYS.JUMP_V;
-      s.onGround = false;
-    } else if (s.fuel > 0) {
-      s.vy -= PHYS.JET_ACC * dt;
-      s.fuel = Math.max(0, s.fuel - PHYS.FUEL_USE * dt);
-      s.jetting = true;
-    }
+  const want = jetIn && s.fuel > 0 ? 1 : 0;
+  s.jetPow = approach(s.jetPow || 0, want, dt * (want ? 7 : 10));
+  if (want) {
+    s.jetting = true;
+    s.fuel = Math.max(0, s.fuel - PHYS.FUEL_USE * dt);
+  }
+  if (s.jetPow > 0.01) {
+    // a little extra push while still on the ground so the soldier always clears it
+    const k = s.jetPow * (s.onGround ? 1.25 : 1);
+    s.vy -= PHYS.JET_ACC * k * dt;
+    if (s.onGround && s.vy < -40) s.onGround = false;
   }
   s.vy = clamp(s.vy + PHYS.GRAV * dt, PHYS.MAX_RISE, PHYS.MAX_FALL);
   if (s.jetting) s.fuelWait = PHYS.FUEL_DELAY;

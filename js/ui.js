@@ -470,7 +470,7 @@ export function renderRewards(r) {
 function openEditor() {
   const c = settings.controls;
   editor.work = JSON.parse(JSON.stringify(c));
-  editor.sel = 'jump';
+  editor.sel = 'melee';
   editor.drag = null;
   Snd.play('ui', 0.8);
   showScreen('editor');

@@ -235,6 +235,7 @@ function onSnap(m) {
     G.feed.push(f);
     if (G.feed.length > 6) G.feed.shift();
     if (me && f.vid === me.id) G.killer = byId.get(f.aid) || null;
+    if (me && f.aid === me.id && f.vid !== me.id) { Snd.play('kill', 0.9); if (G.hooks.buzz) G.hooks.buzz('medium', 0); }
   }
   for (const d of ev.dmg) {
     d.mine = !!me && d.by === me.id;

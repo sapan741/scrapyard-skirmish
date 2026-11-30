@@ -457,10 +457,13 @@ export const Snd = {
           break;
         }
         case 'kill': {
-          const o = this.out(0, 0.4);
-          this.tone(o, 'triangle', 880, 880, 0.16 * v, 0.09, t);
-          this.tone(o, 'triangle', 1320, 1320, 0.16 * v, 0.12, t + 0.08);
-          this.tone(o, 'sine', 1760, 1760, 0.1 * v, 0.25, t + 0.16);
+          // short confirm: a low thump under a bright two-note chime, under a quarter second
+          const o = this.out(0, 0.25);
+          this.tone(o, 'sine', 160, 70, 0.35 * v, 0.09, t);
+          this.noiseHit(o, 'highpass', 6000, 0.12 * v, 0.03, t, 0.7);
+          this.tone(o, 'triangle', 1318, 1318, 0.2 * v, 0.07, t + 0.01);
+          this.tone(o, 'triangle', 1976, 1976, 0.22 * v, 0.16, t + 0.07);
+          this.tone(o, 'sine', 3952, 3952, 0.05 * v, 0.12, t + 0.07);
           break;
         }
         case 'death': {
