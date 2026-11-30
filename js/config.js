@@ -1,4 +1,4 @@
-export const VERSION = '3.10.0';
+export const VERSION = '3.10.1';
 
 export const PHYS = {
   GRAV: 1375,
