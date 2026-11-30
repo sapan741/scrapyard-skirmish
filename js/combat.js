@@ -195,6 +195,7 @@ export function tryFire(s) {
   const ang = s.aim;
   let spreadMul = (s.crouch ? 0.55 : s.onGround ? 1 : 1.25) * (s.dual ? 1.2 : 1);
   if (s.bot) spreadMul *= SKILL[Math.max(0, Math.min(2, s.skill))].spread;
+  else spreadMul *= MATCH.playerSpread;
   if (d.hitscan) {
     s.shots++;
     railShot(s, sh, ang, d);
