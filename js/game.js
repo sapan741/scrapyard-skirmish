@@ -1,5 +1,5 @@
 import { G, cam, view, resetWorld, message } from './state.js';
-import { SPEEDS, PHYS, BODY, MATCH, WEAPONS, BOT_NAMES, FFA_COLORS, TEAM_COLORS, SURV_COLOR, SURV_POOL, NADES, NADE_TYPES } from './config.js';
+import { SPEEDS, PHYS, BODY, MATCH, WEAPONS, BOT_NAMES, FFA_COLORS, TEAM_COLORS, SURV_COLOR, SURV_POOL, NADES, NADE_TYPES, BOT_PACE } from './config.js';
 import { MAPS } from './maps.js';
 import { clamp, approach, shuffle, pick, store, lerp } from './util.js';
 import { moveBody, overlapSolid } from './physics.js';
@@ -7,7 +7,7 @@ import { Snd } from './audio.js';
 import { fire, updateParticles, exhaust, jetWash, ignitionFx, landingFx, padFx } from './fx.js';
 import { rayWall } from './physics.js';
 import {
-  makeSoldier, spawnSoldier, tryFire, startReload, finishReload, swapWeapon, throwNade, melee, hurt, kill,
+  makeSoldier, spawnSoldier, tryFire, startReload, finishReload, swapWeapon, withOffhand, throwNade, melee, hurt, kill,
   updateBullets, updateNades, updateItems, handlePickups, curW, jetNozzles, volAt,
 } from './combat.js';
 import { botThink } from './ai.js';
@@ -72,6 +72,7 @@ function updateSoldier(s, dt) {
   s.meleeCD -= dt;
   s.meleeAnim = Math.max(0, s.meleeAnim - dt);
   if (!I.fire || (s.bot && s.fireCD <= 0)) s.latch = false;
+  if (s.dual) { s.fireCD2 -= dt; if (!I.fire) s.latch2 = false; }
 
   // stagger after being shoved: no jetpack and little control for a moment
   let mxIn = I.mx;
@@ -83,9 +84,10 @@ function updateSoldier(s, dt) {
   }
   setCrouch(s, I.crouch && s.onGround && !jetIn);
 
-  const max = s.crouch ? PHYS.CROUCH_MOVE : PHYS.MOVE;
+  const pace = s.bot ? BOT_PACE : 1;
+  const max = (s.crouch ? PHYS.CROUCH_MOVE : PHYS.MOVE) * pace;
   const target = mxIn * max;
-  const acc = Math.abs(s.vx) > max * 1.05 ? PHYS.KNOCK_DECAY : s.onGround ? PHYS.GROUND_ACC : PHYS.AIR_ACC;
+  const acc = Math.abs(s.vx) > max * 1.05 ? PHYS.KNOCK_DECAY : (s.onGround ? PHYS.GROUND_ACC : PHYS.AIR_ACC) * pace;
   s.vx = approach(s.vx, target, acc * dt);
 
   s.jetting = false;
@@ -129,9 +131,13 @@ function updateSoldier(s, dt) {
     s.reloadT -= dt;
     if (s.reloadT <= 0) { s.reloadT = 0; finishReload(s); }
   }
+  if (s.dual && s.reloadT2 > 0) {
+    s.reloadT2 -= dt;
+    if (s.reloadT2 <= 0) withOffhand(s, () => { s.reloadT = 0; finishReload(s); });
+  }
   if (I.swap) { I.swap = false; swapWeapon(s); }
-  if (I.reload) { I.reload = false; startReload(s); }
-  if (I.fire) tryFire(s);
+  if (I.reload) { I.reload = false; startReload(s); withOffhand(s, () => startReload(s)); }
+  if (I.fire) { tryFire(s); withOffhand(s, () => tryFire(s)); }
   if (I.nade) { I.nade = false; throwNade(s); }
   if (I.melee) { I.melee = false; melee(s); }
 

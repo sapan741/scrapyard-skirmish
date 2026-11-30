@@ -617,9 +617,13 @@ function drawSoldier(s) {
   const base = s.color;
   const light = shade(base, 40);
   const darkC = shade(base, -55);
-  const pants = '#2c3138';
-  const pantsBack = '#22262c';
-  const boots = '#15181c';
+  // bots are machines; the player is a bolder, outlined hero trooper
+  const robot = !!s.bot;
+  const hero = !robot;
+  const pants = robot ? '#808a94' : '#1f2833';
+  const pantsBack = robot ? '#5b646d' : '#171d25';
+  const boots = robot ? '#2e3338' : '#0f1216';
+  const edge = hero ? 2 : 1.2;
 
   // pose
   const moving = s.onGround && Math.abs(s.vx) > 20;
@@ -637,7 +641,8 @@ function drawSoldier(s) {
   const headY = torsoTop - 6;
 
   ctx.translate(cx, feet);
-  ctx.scale(f, 1);
+  const sz = hero ? 1.07 : 1;
+  ctx.scale(f * sz, sz);
   // lean into the direction of flight (world tilt mapped into the mirrored frame)
   ctx.translate(0, hipY);
   ctx.rotate(s.lean * f);
@@ -674,55 +679,136 @@ function drawSoldier(s) {
   ctx.lineTo(3, hipY - 4);
   ctx.stroke();
 
-  // torso: armoured vest
-  const tg = ctx.createLinearGradient(-8, torsoTop, 8, hipY);
-  tg.addColorStop(0, light);
-  tg.addColorStop(1, darkC);
-  ctx.fillStyle = tg;
-  rr(-7.5, torsoTop, 15, hipY - torsoTop + 2, 4);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(8,10,14,0.6)';
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
-  ctx.fillStyle = 'rgba(0,0,0,0.22)';
-  rr(-4, torsoTop + 4, 10, 7, 2);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.18)';
-  ctx.fillRect(-4, torsoTop + 4, 10, 1);
-  // belt and pouches
-  ctx.fillStyle = '#23272d';
-  ctx.fillRect(-7.5, hipY - 3, 15, 3.5);
-  ctx.fillStyle = '#3a4048';
-  ctx.fillRect(1, hipY - 3.5, 4, 4.5);
-  ctx.fillRect(-6, hipY - 3.5, 4, 4.5);
+  if (robot) {
+    // torso: riveted steel chassis with a team-colour stripe and a core light
+    const tg = ctx.createLinearGradient(-8, torsoTop, 8, hipY);
+    tg.addColorStop(0, '#c9d0d7');
+    tg.addColorStop(0.5, '#848e98');
+    tg.addColorStop(1, '#4a525a');
+    ctx.fillStyle = tg;
+    rr(-7.5, torsoTop, 15, hipY - torsoTop + 2, 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(8,10,14,0.7)';
+    ctx.lineWidth = edge;
+    ctx.stroke();
+    ctx.fillStyle = base;
+    ctx.fillRect(-7.5, torsoTop + 3, 15, 3);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(-7.5, hipY - 6, 15, 1);
+    for (const [rx, ry] of [[-5.5, torsoTop + 8.5], [5.5, torsoTop + 8.5], [-5.5, hipY - 3], [5.5, hipY - 3]]) {
+      ctx.fillStyle = '#e6ebf0';
+      ctx.beginPath();
+      ctx.arc(rx, ry, 0.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const pulse = 0.6 + 0.4 * Math.sin(t * 5 + s.x * 0.01);
+    ctx.fillStyle = `rgba(255,${120 + 60 * pulse | 0},60,1)`;
+    ctx.beginPath();
+    ctx.arc(1, torsoTop + 10, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // torso: armoured vest, heavier outline and a bright chevron for the player
+    const tg = ctx.createLinearGradient(-8, torsoTop, 8, hipY);
+    tg.addColorStop(0, light);
+    tg.addColorStop(1, darkC);
+    ctx.fillStyle = tg;
+    rr(-7.5, torsoTop, 15, hipY - torsoTop + 2, 4);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(8,10,14,0.85)';
+    ctx.lineWidth = edge;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    rr(-4, torsoTop + 4, 10, 7, 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-2.5, torsoTop + 5.5); ctx.lineTo(1, torsoTop + 8.5); ctx.lineTo(4.5, torsoTop + 5.5);
+    ctx.stroke();
+    ctx.fillStyle = '#23272d';
+    ctx.fillRect(-7.5, hipY - 3, 15, 3.5);
+    ctx.fillStyle = '#3a4048';
+    ctx.fillRect(1, hipY - 3.5, 4, 4.5);
+    ctx.fillRect(-6, hipY - 3.5, 4, 4.5);
+  }
 
   // front leg
   leg(1.5, hipY, thighs[0][0], thighs[0][1], pants, boots);
 
-  // head: helmet with visor
-  const hg = ctx.createRadialGradient(-2, headY - 4, 1, 0, headY, 9);
-  hg.addColorStop(0, light);
-  hg.addColorStop(1, darkC);
-  ctx.fillStyle = '#2a2f36';
-  ctx.fillRect(-2.5, headY + 4, 5, 4);
-  ctx.fillStyle = hg;
-  ctx.beginPath();
-  ctx.arc(0.5, headY, 8, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(8,10,14,0.65)';
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
-  ctx.fillStyle = 'rgba(0,0,0,0.3)';
-  ctx.fillRect(-7, headY - 1, 15, 2);
-  const vg = ctx.createLinearGradient(0, headY - 4, 0, headY + 3);
-  vg.addColorStop(0, '#d6f6ff');
-  vg.addColorStop(0.45, '#4fc7ee');
-  vg.addColorStop(1, '#13506b');
-  ctx.fillStyle = vg;
-  rr(1.5, headY - 3.5, 7.5, 6.5, 2.5);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  ctx.fillRect(3, headY - 2.5, 3, 1.2);
+  if (robot) {
+    // head: boxy sensor unit with an antenna and a glowing eye slit
+    ctx.fillStyle = '#3a4047';
+    ctx.fillRect(-2, headY + 4, 4, 4);
+    const hg = ctx.createLinearGradient(0, headY - 8, 0, headY + 6);
+    hg.addColorStop(0, '#d7dde3');
+    hg.addColorStop(0.55, '#8a949e');
+    hg.addColorStop(1, '#4c545c');
+    ctx.fillStyle = hg;
+    rr(-6.5, headY - 7.5, 14, 12.5, 2.5);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(8,10,14,0.75)';
+    ctx.lineWidth = edge;
+    ctx.stroke();
+    ctx.strokeStyle = '#2e3338';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-3, headY - 7.5); ctx.lineTo(-4.5, headY - 13);
+    ctx.stroke();
+    ctx.fillStyle = base;
+    ctx.beginPath();
+    ctx.arc(-4.5, headY - 13.5, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#12161a';
+    rr(0.5, headY - 3.5, 7.5, 4, 1.6);
+    ctx.fill();
+    const eye = 0.7 + 0.3 * Math.sin(t * 7 + s.x);
+    ctx.fillStyle = `rgba(255,${60 + 40 * eye | 0},40,1)`;
+    rr(1.5, headY - 2.6, 5.5, 2.2, 1.1);
+    ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
+    glow('255,70,40', 4.5, headY - 1.5, 7, 0.5 * eye);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    for (let k = 0; k < 3; k++) ctx.fillRect(1.5 + k * 2.2, headY + 2, 1.2, 2);
+  } else {
+    // bandana tails streaming behind the helmet
+    const wave = Math.sin(t * 9) * 1.6;
+    const drift = clamp(Math.abs(s.vx) / 200, 0, 1) * 3;
+    ctx.fillStyle = '#d6372b';
+    ctx.beginPath();
+    ctx.moveTo(-6, headY - 1);
+    ctx.quadraticCurveTo(-12, headY - 2 + wave, -17 - drift, headY - 4 + wave);
+    ctx.lineTo(-15 - drift, headY + 1 + wave * 0.5);
+    ctx.quadraticCurveTo(-11, headY + 2, -6, headY + 2);
+    ctx.fill();
+    // head: helmet with visor
+    const hg = ctx.createRadialGradient(-2, headY - 4, 1, 0, headY, 9);
+    hg.addColorStop(0, light);
+    hg.addColorStop(1, darkC);
+    ctx.fillStyle = '#2a2f36';
+    ctx.fillRect(-2.5, headY + 4, 5, 4);
+    ctx.fillStyle = hg;
+    ctx.beginPath();
+    ctx.arc(0.5, headY, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(8,10,14,0.9)';
+    ctx.lineWidth = edge;
+    ctx.stroke();
+    ctx.fillStyle = '#d6372b';
+    ctx.fillRect(-7.4, headY - 1.2, 15.5, 2.6);
+    const vg = ctx.createLinearGradient(0, headY - 4, 0, headY + 3);
+    vg.addColorStop(0, '#fff6d6');
+    vg.addColorStop(0.45, '#ffb43a');
+    vg.addColorStop(1, '#8a4a0c');
+    ctx.fillStyle = vg;
+    rr(1.5, headY - 3.5, 7.5, 6.5, 2.5);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(8,10,14,0.8)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.fillRect(3, headY - 2.5, 3, 1.2);
+  }
   ctx.restore();
 
   // arms + weapon in world space (two-handed grip)
@@ -737,11 +823,30 @@ function drawSoldier(s) {
   const len = w ? WEAPONS[w.key].len : 14;
   const fgx = gx + dx * len * 0.55;
   const fgy = gy2 + dy * len * 0.55;
-  const sleeve = shade(base, -30);
+  const sleeve = robot ? '#7a848e' : shade(base, -30);
+  const backArm = robot ? '#555d66' : shade(base, -60);
+  const offW = s.dual ? s.weapons[1 - s.cur] : null;
   ctx.save();
   if (s.spawnProt > 0 && Math.floor(t * 12) % 2 === 0) ctx.globalAlpha = 0.5;
-  // back arm to the foregrip
-  limb(sh.x - f * 3, sh.y, fgx, fgy, 4.5, shade(base, -60));
+  if (offW) {
+    // second gun held in the back hand, slightly lower
+    const ogx = sh.x + dx * 8 - f * 2;
+    const ogy = sh.y + 6 + dy * 8;
+    limb(sh.x - f * 3, sh.y, ogx, ogy, 4.5, backArm);
+    ctx.save();
+    ctx.translate(ogx, ogy);
+    ctx.rotate(a);
+    if (dx < 0) ctx.scale(1, -1);
+    drawGun(offW.key);
+    ctx.restore();
+    ctx.fillStyle = '#1d2126';
+    ctx.beginPath();
+    ctx.arc(ogx, ogy, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // back arm to the foregrip
+    limb(sh.x - f * 3, sh.y, fgx, fgy, 4.5, backArm);
+  }
   ctx.save();
   ctx.translate(gx, gy2);
   ctx.rotate(a);
@@ -753,13 +858,14 @@ function drawSoldier(s) {
   ctx.fillStyle = '#1d2126';
   ctx.beginPath();
   ctx.arc(gx, gy2, 2.6, 0, Math.PI * 2);
-  ctx.arc(fgx, fgy, 2.4, 0, Math.PI * 2);
+  if (!offW) ctx.arc(fgx, fgy, 2.4, 0, Math.PI * 2);
   ctx.fill();
   // shoulder pad
-  ctx.fillStyle = darkC;
+  ctx.fillStyle = robot ? '#9aa3ad' : darkC;
   ctx.beginPath();
   ctx.arc(sh.x + f, sh.y, 4.2, 0, Math.PI * 2);
   ctx.fill();
+  if (hero) { ctx.strokeStyle = 'rgba(8,10,14,0.85)'; ctx.lineWidth = 1.4; ctx.stroke(); }
   ctx.restore();
 
   drawThrusters(s);
@@ -1448,14 +1554,19 @@ function drawWeaponPanel() {
   text(res, ax, T + 19, 11, '#bbb', 'right', 700, false);
   // holstered weapon, small and faded
   if (other) {
+    // second gun: in the other hand when dual wielding, otherwise holstered
     const od = WEAPONS[other.key];
     const os = 24 / (od.len + 14);
     ctx.save();
-    ctx.globalAlpha = 0.55;
-    ctx.translate(ax - 28, T + 36);
+    ctx.globalAlpha = p.dual ? 0.95 : 0.55;
+    ctx.translate(ax - 46, T + 36);
     drawGun(other.key, os);
     ctx.restore();
     ctx.globalAlpha = 1;
+    if (p.dual) {
+      const olow = other.mag <= Math.ceil(od.mag * 0.25);
+      text(p.reloadT2 > 0 ? '..' : `${other.mag}`, ax, T + 36, 12, olow ? '#ff7a6a' : '#fff', 'right', 900, false);
+    }
   }
   if (p.reloadT > 0) {
     ctx.fillStyle = 'rgba(255,255,255,0.15)';

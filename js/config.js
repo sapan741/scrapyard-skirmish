@@ -1,4 +1,4 @@
-export const VERSION = '3.8.0';
+export const VERSION = '3.9.0';
 
 export const PHYS = {
   GRAV: 1375,
@@ -54,6 +54,9 @@ export const NADES = {
   gas: { name: 'Gas', max: 2, fuse: 1.6, r: 100, dps: 16, dur: 6 },
 };
 export const NADE_TYPES = ['frag', 'prox', 'gas'];
+
+// Bots move and turn at this fraction of a player's pace (0.7 = 30% slower).
+export const BOT_PACE = 0.7;
 
 export const SKILL = [
   // err: aim wobble (radians), turn: aim speed, react: delay before first shot, spread: extra bullet spread,
