@@ -41,6 +41,7 @@ export const G = {
   sndBudget: 0,
   hooks: {},
   lowFx: false,
+  hitStop: 0,
   speed: 0.8,
 };
 
