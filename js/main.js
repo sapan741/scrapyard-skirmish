@@ -13,7 +13,7 @@ const canvas = $('game');
 const ctx = canvas.getContext('2d');
 setContext(ctx);
 
-const DEFAULTS = { name: 'Player', mode: 'ffa', map: '0', bots: '5', skill: '1', color: PLAYER_COLORS[0] };
+const DEFAULTS = { name: 'Player', mode: 'ffa', map: '2', bots: '5', skill: '1', color: PLAYER_COLORS[0] };
 const settings = Object.assign({}, DEFAULTS, store.get('settings', {}));
 
 // ---------- sizing ----------

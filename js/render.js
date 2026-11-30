@@ -5,7 +5,7 @@ import { rayWall } from './physics.js';
 import { curW, shoulder, weaponLabel } from './combat.js';
 import { standings } from './game.js';
 import { layoutButtons, sticks, STICK_R, isBtnDown, setHudButtons, mouseState } from './input.js';
-import { glowSprite, softSprite, scorchSprite, metalPattern, cratePattern, hazardPattern, trussPattern, backdrop, solidDeco, hexA } from './art.js';
+import { glowSprite, softSprite, scorchSprite, metalPattern, cratePattern, sandbagPattern, hazardPattern, trussPattern, backdrop, solidDeco, hexA } from './art.js';
 
 let ctx = null;
 export function setContext(c) { ctx = c; }
@@ -136,6 +136,16 @@ function drawArena() {
   const deco = solidDeco(m);
   G.solids.forEach((r, i) => {
     if (!inView(r.x, r.y, r.w, r.h)) return;
+    if (r.s === 3) {
+      ctx.fillStyle = sandbagPattern(ctx);
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      const sg = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
+      sg.addColorStop(0, 'rgba(255,240,200,0.12)');
+      sg.addColorStop(1, 'rgba(0,0,0,0.3)');
+      ctx.fillStyle = sg;
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      return;
+    }
     const isCrate = r.s === 2;
     ctx.fillStyle = isCrate ? crate : metal;
     ctx.fillRect(r.x, r.y, r.w, r.h);
