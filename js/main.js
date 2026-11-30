@@ -1,10 +1,13 @@
 import { G, view, cam } from './state.js';
-import { PLAYER_COLORS, VERSION } from './config.js';
+import { PLAYER_COLORS } from './config.js';
 import { store, escapeHtml } from './util.js';
 import { Snd } from './audio.js';
 import { startMatch, update, frameTimers, updateCamera } from './game.js';
 import { bindInput, readPlayerInput, clearInput } from './input.js';
-import { setContext, renderWorld, renderHUD, renderMenuScene, drawHero } from './render.js';
+import { setContext, renderWorld, renderHUD, renderMenuScene } from './render.js';
+import { initUI, showScreen, hideScreens, tickUI, runLoading, renderRewards } from './ui.js';
+import { profile, applyMatch } from './meta.js';
+import { metalPattern, cratePattern, sandbagPattern, trussPattern, hazardPattern, backdrop, glowSprite, scorchSprite } from './art.js';
 import { MAPS } from './maps.js';
 import { initNative, isNative, buzz } from './native.js';
 
@@ -43,74 +46,12 @@ window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 200));
 resize();
 
-// ---------- menu ----------
+// ---------- screens ----------
 function show(id, on) { $(id).classList.toggle('hidden', !on); }
-
-function initMenu() {
-  const nameInput = $('pname');
-  nameInput.value = settings.name;
-  nameInput.addEventListener('input', () => {
-    settings.name = nameInput.value.replace(/[^\w .-]/g, '').slice(0, 12);
-    store.set('settings', settings);
-  });
-
-  const colorSeg = $('colors');
-  colorSeg.innerHTML = PLAYER_COLORS.map((c) => `<button type="button" data-v="${c}" style="background:${c}" aria-label="Color ${c}"></button>`).join('');
-
-  document.querySelectorAll('.seg').forEach((seg) => {
-    const key = seg.dataset.key;
-    seg.querySelectorAll('button').forEach((btn) => {
-      if (btn.dataset.v === String(settings[key])) btn.classList.add('on');
-      btn.addEventListener('click', () => {
-        seg.querySelectorAll('button').forEach((x) => x.classList.remove('on'));
-        btn.classList.add('on');
-        settings[key] = btn.dataset.v;
-        store.set('settings', settings);
-        syncMenu();
-      });
-    });
-  });
-  document.querySelectorAll('.mode-btn').forEach((btn) => btn.addEventListener('click', () => {
-    settings.mode = btn.dataset.mode;
-    store.set('settings', settings);
-    play();
-  }));
-  $('menu-mute').addEventListener('click', toggleMute);
-  $('help-btn').addEventListener('click', () => show('help', true));
-  $('help-close').addEventListener('click', () => show('help', false));
-  $('resume').addEventListener('click', () => setPaused(false));
-  $('restart').addEventListener('click', () => { show('pause', false); play(); });
-  $('quit').addEventListener('click', toMenu);
-  $('again').addEventListener('click', () => { show('end', false); play(); });
-  $('tomenu').addEventListener('click', toMenu);
-  $('mute').addEventListener('click', toggleMute);
-  $('version').textContent = 'v' + VERSION;
-  syncMenu();
-  syncMute();
-}
-
-function syncMenu() {
-  const best = store.get('survBest', 0);
-  $('best').textContent = best ? `Best score ${best}` : 'Endless waves';
-}
-
-// Lobby hero preview canvas
-const heroCanvas = $('hero');
-const heroCtx = heroCanvas.getContext('2d');
-function drawHeroFrame(t) {
-  const r = heroCanvas.getBoundingClientRect();
-  if (!r.width) return;
-  const w = Math.round(r.width * view.DPR);
-  const h = Math.round(r.height * view.DPR);
-  if (heroCanvas.width !== w || heroCanvas.height !== h) { heroCanvas.width = w; heroCanvas.height = h; }
-  heroCtx.setTransform(1, 0, 0, 1, 0, 0);
-  drawHero(heroCtx, w, h, settings.color, t);
-}
+const saveSettings = () => store.set('settings', settings);
 
 function syncMute() {
-  const label = Snd.muted ? 'Sound: Off' : 'Sound: On';
-  $('mute').textContent = label;
-  $('menu-mute').textContent = label;
+  $('mute').textContent = Snd.muted ? 'Sound: Off' : 'Sound: On';
 }
 
 function toggleMute() {
@@ -132,12 +73,12 @@ function play() {
   Snd.play('ui', 1);
   tryFullscreen();
   clearInput();
-  show('menu', false);
-  show('help', false);
+  hideScreens();
   show('end', false);
   show('pause', false);
   G.touch = matchMedia('(pointer: coarse)').matches;
-  startMatch({ ...settings });
+  settings.loadout = profile().loadout;
+  startMatch({ ...settings, map: '0' });
 }
 
 function toMenu() {
@@ -146,8 +87,7 @@ function toMenu() {
   Snd.silence();
   show('pause', false);
   show('end', false);
-  show('menu', true);
-  syncMenu();
+  showScreen('menu');
 }
 
 function setPaused(p) {
@@ -162,12 +102,13 @@ G.hooks.togglePause = () => setPaused(!G.paused);
 G.hooks.buzz = buzz;
 G.hooks.toggleMute = () => { toggleMute(); };
 G.hooks.onEnd = (res) => {
-  const title = $('end-title');
-  title.textContent = res.winner;
+  const reward = applyMatch(res);
+  $('end-title').textContent = res.winner;
   let sub = `${res.map}`;
   if (res.mode === 'tdm') sub += `  -  Red ${res.teamScore.A} : ${res.teamScore.B} Blue`;
-  if (res.mode === 'surv') sub += `  -  Score ${res.score}  -  Best ${res.best}`;
+  if (res.mode === 'surv') sub += `  -  Score ${res.score}  -  Best ${Math.max(res.best, profile().survBest)}`;
   $('end-sub').textContent = sub;
+  renderRewards(reward);
   const rows = res.rows.map((r, i) => `
     <tr class="${r.you ? 'you' : ''}">
       <td>${i + 1}</td>
@@ -177,6 +118,14 @@ G.hooks.onEnd = (res) => {
   $('end-table').innerHTML = `<thead><tr><th>#</th><th>Player</th><th>K</th><th>D</th><th>Acc</th><th>Best streak</th></tr></thead><tbody>${rows}</tbody>`;
   show('end', true);
 };
+
+$('resume').addEventListener('click', () => setPaused(false));
+$('restart').addEventListener('click', () => { show('pause', false); play(); });
+$('quit').addEventListener('click', toMenu);
+$('again').addEventListener('click', () => { show('end', false); play(); });
+$('tomenu').addEventListener('click', toMenu);
+$('mute').addEventListener('click', toggleMute);
+syncMute();
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && G.state === 'play' && !G.paused) setPaused(true);
@@ -217,13 +166,26 @@ function frame(now) {
 
 function drawMenuBackdrop(t) {
   renderMenuScene(t, MAPS[0]);
-  drawHeroFrame(t);
+  tickUI(t);
 }
 
 initNative();
-initMenu();
+settings.loadout = profile().loadout;
+initUI({ settings, save: saveSettings, onPlay: play, onMute: syncMute });
 bindInput(canvas);
 requestAnimationFrame(frame);
+
+// Warm up generated art (textures, backdrop, sprites) behind the loading screen.
+runLoading([
+  () => metalPattern(ctx),
+  () => cratePattern(ctx),
+  () => sandbagPattern(ctx),
+  () => trussPattern(ctx),
+  () => hazardPattern(ctx),
+  () => backdrop(MAPS[0]),
+  () => { ['255,190,110', '255,150,60', '255,230,190', '120,240,255', '255,200,140'].forEach(glowSprite); },
+  () => scorchSprite(),
+], () => showScreen('menu'));
 
 // ---------- PWA ----------
 if (!isNative() && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {

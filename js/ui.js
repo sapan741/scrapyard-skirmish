@@ -1,0 +1,394 @@
+// Menu screens: loading, lobby, armory, profile, settings.
+import { G, view } from './state.js';
+import { WEAPONS, PLAYER_COLORS, VERSION } from './config.js';
+import { escapeHtml } from './util.js';
+import { Snd } from './audio.js';
+import { drawHero, drawGunIcon } from './render.js';
+import { profile, levelInfo, isUnlocked, unlock, equip, PRICES, CATEGORIES, weaponStats, dailyReady, claimDaily, resetProgress, PASS, passInfo, claimTier, claimAllTiers } from './meta.js';
+
+const $ = (id) => document.getElementById(id);
+const SCREENS = ['loading', 'menu', 'armory', 'pass', 'profile', 'settings'];
+let current = 'loading';
+let settings = null;
+let onPlay = null;
+let saveSettings = () => {};
+let activeTab = 'rifles';
+
+export function currentScreen() { return current; }
+
+export function showScreen(id) {
+  current = id;
+  for (const s of SCREENS) $(s).classList.toggle('hidden', s !== id);
+  if (id === 'menu') refreshLobby();
+  if (id === 'armory') renderArmory();
+  if (id === 'profile') renderProfile();
+  if (id === 'settings') syncSettings();
+  if (id === 'pass') renderPass();
+}
+
+export function hideScreens() {
+  for (const s of SCREENS) $(s).classList.add('hidden');
+  $('help').classList.add('hidden');
+  current = 'none';
+}
+
+let toastT = 0;
+export function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => el.classList.add('hidden'), 1800);
+}
+
+// ---------- canvases ----------
+function fit(c) {
+  const r = c.getBoundingClientRect();
+  if (!r.width || !r.height) return null;
+  const w = Math.round(r.width * view.DPR);
+  const h = Math.round(r.height * view.DPR);
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const g = c.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  return { g, w, h };
+}
+
+function paintGun(c, key) {
+  const f = fit(c);
+  if (f) drawGunIcon(f.g, f.w, f.h, key);
+}
+
+// Original supply-crate icon for the daily reward tile.
+function paintCrate(c, open) {
+  const f = fit(c);
+  if (!f) return;
+  const { g, w, h } = f;
+  g.clearRect(0, 0, w, h);
+  const s = Math.min(w / 64, h / 50);
+  g.save();
+  g.translate(w / 2, h / 2 + 4 * s);
+  g.scale(s, s);
+  if (open) {
+    const gl = g.createRadialGradient(0, -8, 0, 0, -8, 26);
+    gl.addColorStop(0, 'rgba(255,220,120,0.9)');
+    gl.addColorStop(1, 'rgba(255,220,120,0)');
+    g.fillStyle = gl;
+    g.fillRect(-30, -36, 60, 50);
+  }
+  const body = g.createLinearGradient(0, -12, 0, 18);
+  body.addColorStop(0, '#5f6b4a');
+  body.addColorStop(1, '#343b28');
+  g.fillStyle = body;
+  g.fillRect(-24, -10, 48, 28);
+  g.fillStyle = '#7a8760';
+  g.fillRect(-26, -16, 52, 8);
+  g.fillStyle = '#2a2f22';
+  g.fillRect(-24, -2, 48, 3);
+  g.fillStyle = '#c9cfd6';
+  g.fillRect(-26, -16, 5, 34);
+  g.fillRect(21, -16, 5, 34);
+  g.fillStyle = '#f2a93b';
+  g.fillRect(-5, -6, 10, 10);
+  g.strokeStyle = 'rgba(0,0,0,0.6)';
+  g.lineWidth = 1.2;
+  g.strokeRect(-24, -10, 48, 28);
+  g.strokeRect(-26, -16, 52, 8);
+  g.restore();
+}
+
+// Called every frame while a menu screen is visible.
+export function tickUI(t) {
+  if (current === 'menu') {
+    const f = fit($('hero'));
+    if (f) drawHero(f.g, f.w, f.h, settings.color, t);
+    const a = fit($('avatar-mini'));
+    if (a) drawHero(a.g, a.w, a.h * 1.08, settings.color, t * 0.4);
+    const ta = fit($('tile-avatar'));
+    if (ta) drawHero(ta.g, ta.w, ta.h * 1.1, settings.color, t * 0.5);
+  } else if (current === 'profile') {
+    const f = fit($('profile-hero'));
+    if (f) drawHero(f.g, f.w, f.h, settings.color, t);
+  } else if (current === 'loading') {
+    const f = fit($('load-hero'));
+    if (f) drawHero(f.g, f.w, f.h, settings.color, t * 1.5);
+  }
+}
+
+// ---------- lobby ----------
+function refreshLobby() {
+  const P = profile();
+  const L = levelInfo();
+  $('pc-name').textContent = settings.name || 'Player';
+  $('pc-rank').textContent = L.rank;
+  $('pc-level').textContent = L.level;
+  $('pc-xp').style.width = `${Math.round((L.into / L.need) * 100)}%`;
+  document.querySelectorAll('#coin-count, .coin-count').forEach((el) => { el.textContent = P.coins.toLocaleString('en-US'); });
+  $('loadout-name').textContent = WEAPONS[P.loadout].name;
+  $('best').textContent = P.survBest ? `Best ${P.survBest}` : 'Endless waves';
+  document.querySelectorAll('.mode').forEach((b) => b.classList.toggle('on', b.dataset.mode === settings.mode));
+  const pi = passInfo();
+  $('tile-pass-tier').textContent = pi.reached;
+  $('pass-badge').textContent = pi.claimable;
+  $('pass-badge').classList.toggle('hidden', !pi.claimable);
+  const ready = dailyReady();
+  $('daily-badge').classList.toggle('hidden', !ready);
+  $('daily-label').textContent = ready ? 'Free reward' : 'Come back tomorrow';
+  requestAnimationFrame(() => {
+    paintGun($('loadout-gun'), P.loadout);
+    paintGun($('tile-gun'), 'assault');
+    paintCrate($('tile-crate'), ready);
+  });
+}
+
+// ---------- armory ----------
+function renderArmory() {
+  const P = profile();
+  document.querySelectorAll('.coin-count').forEach((el) => { el.textContent = P.coins.toLocaleString('en-US'); });
+  $('armory-tabs').innerHTML = CATEGORIES.map((c) => `<button type="button" role="tab" data-tab="${c.id}" class="${c.id === activeTab ? 'on' : ''}">${c.name}</button>`).join('');
+  const cat = CATEGORIES.find((c) => c.id === activeTab) || CATEGORIES[0];
+  $('armory-cards').innerHTML = cat.keys.map((k) => {
+    const d = WEAPONS[k];
+    const stats = weaponStats(k)
+      .map(([label, pct, val]) => `<div class="statrow"><span>${label}</span><div class="statbar"><i style="width:${pct}%"></i><b>${escapeHtml(val)}</b></div></div>`)
+      .join('');
+    let act;
+    let tag;
+    if (k === 'pistol') {
+      tag = 'Sidearm';
+      act = '<button class="act done" type="button" disabled>Always carried</button>';
+    } else if (P.loadout === k) {
+      tag = 'Equipped';
+      act = '<button class="act done" type="button" disabled>Equipped</button>';
+    } else if (isUnlocked(k)) {
+      tag = 'Unlocked';
+      act = `<button class="act equip" type="button" data-equip="${k}">Equip</button>`;
+    } else {
+      tag = 'Locked';
+      const poor = P.coins < PRICES[k] ? ' poor' : '';
+      act = `<button class="act buy${poor}" type="button" data-buy="${k}"><i class="coin"></i>Unlock ${PRICES[k]}</button>`;
+    }
+    return `<div class="card${P.loadout === k ? ' equipped' : ''}"><h4>${d.name}</h4><div class="tag ${tag.toLowerCase()}">${tag}</div><canvas data-gun="${k}"></canvas>${stats}${act}</div>`;
+  }).join('');
+  requestAnimationFrame(() => document.querySelectorAll('#armory-cards canvas[data-gun]').forEach((c) => paintGun(c, c.dataset.gun)));
+}
+
+// ---------- profile ----------
+function renderProfile() {
+  const P = profile();
+  const L = levelInfo();
+  document.querySelectorAll('.coin-count').forEach((el) => { el.textContent = P.coins.toLocaleString('en-US'); });
+  $('pname').value = settings.name;
+  $('pf-level').textContent = L.level;
+  $('pf-rank').textContent = L.rank;
+  $('pf-xp').style.width = `${Math.round((L.into / L.need) * 100)}%`;
+  $('pf-xptext').textContent = `${L.into} / ${L.need} XP to level ${L.level + 1}`;
+  const kd = P.deaths ? (P.kills / P.deaths).toFixed(2) : P.kills.toFixed(2);
+  const acc = P.shots ? `${Math.round((100 * P.hits) / P.shots)}%` : '-';
+  const rows = [
+    ['Matches', P.matches], ['Wins', P.wins], ['Kills', P.kills], ['Deaths', P.deaths],
+    ['K/D', kd], ['Accuracy', acc], ['Best streak', P.bestStreak], ['Survival best', P.survBest],
+  ];
+  $('pf-stats').innerHTML = rows.map(([l, v]) => `<div class="stat"><small>${l}</small><b>${escapeHtml(String(v))}</b></div>`).join('');
+  const all = PLAYER_COLORS.concat(P.colors.filter((c) => !PLAYER_COLORS.includes(c)));
+  $('colors').innerHTML = all.map((c) => `<button type="button" data-v="${c}" style="background:${c}" aria-label="Colour ${c}" class="${c === settings.color ? 'on' : ''}"></button>`).join('');
+}
+
+// ---------- battle pass ----------
+function rewardLabel(t) {
+  if (t.kind === 'coins') return `${t.amount} coins`;
+  if (t.kind === 'color') return 'Soldier colour';
+  return `${WEAPONS[t.key].name} unlock`;
+}
+
+function renderPass() {
+  const P = profile();
+  const pi = passInfo();
+  document.querySelectorAll('.coin-count').forEach((el) => { el.textContent = P.coins.toLocaleString('en-US'); });
+  $('pass-tier').textContent = pi.reached;
+  $('pass-xp').style.width = `${Math.round((pi.into / pi.need) * 100)}%`;
+  $('pass-xptext').textContent = pi.reached >= PASS.length ? 'Pass complete' : `${pi.into} / ${pi.need} XP to tier ${pi.reached + 1}`;
+  $('pass-claim-all').disabled = !pi.claimable;
+  $('pass-track').innerHTML = PASS.map((t) => {
+    const claimed = P.passClaimed.includes(t.tier);
+    const ready = !claimed && t.tier <= pi.reached;
+    const state = claimed ? 'claimed' : ready ? 'ready' : 'locked';
+    let icon;
+    if (t.kind === 'coins') icon = '<i class="big-coin"></i>';
+    else if (t.kind === 'color') icon = `<i class="swatch" style="background:${t.color}"></i>`;
+    else icon = `<canvas data-gun="${t.key}"></canvas>`;
+    const btn = claimed ? 'Claimed' : ready ? 'Claim' : `Tier ${t.tier}`;
+    return `<div class="tier ${state}"><span class="tnum">TIER ${t.tier}</span><div class="reward">${icon}</div><span class="rlabel">${rewardLabel(t)}</span><button type="button" data-tier="${t.tier}" ${ready ? '' : 'disabled'}>${btn}</button></div>`;
+  }).join('');
+  requestAnimationFrame(() => document.querySelectorAll('#pass-track canvas[data-gun]').forEach((c) => paintGun(c, c.dataset.gun)));
+  const first = document.querySelector('#pass-track .tier.ready') || document.querySelectorAll('#pass-track .tier')[Math.max(0, pi.reached - 1)];
+  if (first) first.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+
+// ---------- settings ----------
+function syncSettings() {
+  document.querySelectorAll('#settings .seg[data-key]').forEach((seg) => {
+    seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === String(settings[seg.dataset.key])));
+  });
+  $('menu-mute').textContent = Snd.muted ? 'Off' : 'On';
+  $('menu-mute').classList.toggle('on', !Snd.muted);
+}
+
+// ---------- loading ----------
+const TIPS = [
+  'Push the left stick up to fire your jetpack.',
+  'Crouch to shrink your hitbox and steady your aim.',
+  'Headshots deal extra damage. The sniper doubles it.',
+  'Mines stick to walls and wait for enemies.',
+  'Health comes back on its own if you avoid damage for a few seconds.',
+  'Unlock new weapons in the Armory with the coins you earn.',
+];
+
+export function runLoading(steps, done) {
+  showScreen('loading');
+  let i = 0;
+  const start = performance.now();
+  const total = steps.length;
+  $('load-tip').textContent = TIPS[(Math.random() * TIPS.length) | 0];
+  const fill = $('load-fill');
+  const heroEl = $('load-hero');
+  const next = () => {
+    if (i < total) {
+      try { steps[i](); } catch (e) { /* asset warm-up is best effort */ }
+      i++;
+    }
+    const elapsed = performance.now() - start;
+    const k = Math.min(i / total, elapsed / 1400);
+    fill.style.width = `${Math.round(k * 100)}%`;
+    const track = heroEl.parentElement.getBoundingClientRect().width;
+    heroEl.style.transform = `translateX(${Math.max(0, k * track - 32)}px)`;
+    if (k >= 1) { setTimeout(done, 150); return; }
+    setTimeout(next, 30);
+  };
+  next();
+}
+
+// ---------- wiring ----------
+export function initUI(opts) {
+  settings = opts.settings;
+  onPlay = opts.onPlay;
+  saveSettings = opts.save;
+
+  document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { Snd.init(); Snd.play('ui', 0.8); showScreen(b.dataset.go); }));
+  $('profile-card').addEventListener('click', () => { Snd.init(); showScreen('profile'); });
+  $('settings-btn').addEventListener('click', () => { Snd.init(); showScreen('settings'); });
+
+  document.querySelectorAll('.mode').forEach((b) => b.addEventListener('click', () => {
+    settings.mode = b.dataset.mode;
+    saveSettings();
+    Snd.init();
+    Snd.play('ui', 0.8);
+    refreshLobby();
+  }));
+  $('battle').addEventListener('click', () => onPlay());
+
+  $('daily-tile').addEventListener('click', () => {
+    Snd.init();
+    const got = claimDaily();
+    if (got) { Snd.play('pickup', 1); toast(`+${got} coins`); } else toast('Next reward tomorrow');
+    refreshLobby();
+  });
+  $('help-btn').addEventListener('click', () => $('help').classList.remove('hidden'));
+  $('help-close').addEventListener('click', () => $('help').classList.add('hidden'));
+
+  $('armory-tabs').addEventListener('click', (e) => {
+    const t = e.target.closest('[data-tab]');
+    if (!t) return;
+    activeTab = t.dataset.tab;
+    Snd.play('ui', 0.6);
+    renderArmory();
+  });
+  $('armory-cards').addEventListener('click', (e) => {
+    const eq = e.target.closest('[data-equip]');
+    const buy = e.target.closest('[data-buy]');
+    if (eq) {
+      equip(eq.dataset.equip);
+      settings.loadout = profile().loadout;
+      saveSettings();
+      Snd.play('swap', 1);
+      toast(`${WEAPONS[eq.dataset.equip].name} equipped`);
+      renderArmory();
+    } else if (buy) {
+      const k = buy.dataset.buy;
+      if (unlock(k)) {
+        equip(k);
+        settings.loadout = k;
+        saveSettings();
+        Snd.play('pickup', 1);
+        toast(`${WEAPONS[k].name} unlocked`);
+      } else {
+        Snd.play('click', 1);
+        toast(`Need ${PRICES[k] - profile().coins} more coins`);
+      }
+      renderArmory();
+    }
+  });
+
+  $('pass-track').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tier]');
+    if (!b || b.disabled) return;
+    const t = claimTier(+b.dataset.tier);
+    if (t) { Snd.play('pickup', 1); toast(`Claimed: ${rewardLabel(t)}`); }
+    renderPass();
+  });
+  $('pass-claim-all').addEventListener('click', () => {
+    const got = claimAllTiers();
+    if (got.length) { Snd.play('pickup', 1); toast(`Claimed ${got.length} reward${got.length > 1 ? 's' : ''}`); }
+    renderPass();
+  });
+
+  const nameInput = $('pname');
+  nameInput.addEventListener('input', () => {
+    settings.name = nameInput.value.replace(/[^\w .-]/g, '').slice(0, 12);
+    saveSettings();
+  });
+  const colors = $('colors');
+  colors.innerHTML = PLAYER_COLORS.map((c) => `<button type="button" data-v="${c}" style="background:${c}" aria-label="Colour ${c}"></button>`).join('');
+  colors.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    settings.color = b.dataset.v;
+    saveSettings();
+    Snd.play('ui', 0.7);
+    renderProfile();
+  });
+
+  document.querySelectorAll('#settings .seg[data-key]').forEach((seg) => {
+    seg.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      settings[seg.dataset.key] = b.dataset.v;
+      saveSettings();
+      Snd.play('ui', 0.7);
+      syncSettings();
+    });
+  });
+  $('menu-mute').addEventListener('click', () => { Snd.setMuted(!Snd.muted); syncSettings(); opts.onMute && opts.onMute(); });
+  let resetArmed = false;
+  $('reset-progress').addEventListener('click', (e) => {
+    if (!resetArmed) {
+      resetArmed = true;
+      e.target.textContent = 'Tap again to confirm';
+      setTimeout(() => { resetArmed = false; e.target.textContent = 'Reset progress'; }, 3000);
+      return;
+    }
+    resetProgress();
+    settings.loadout = profile().loadout;
+    saveSettings();
+    resetArmed = false;
+    e.target.textContent = 'Reset progress';
+    toast('Progress reset');
+  });
+  $('version').textContent = VERSION;
+}
+
+export function renderRewards(r) {
+  const parts = [`<span>+${r.xp} XP</span>`, `<span><i class="coin" style="display:inline-block;width:12px;height:12px;vertical-align:-1px;margin-right:4px"></i>+${r.coins} coins</span>`];
+  if (r.won) parts.unshift('<span class="hl">Victory</span>');
+  if (r.levelUp) parts.push(`<span class="hl">Level up! Level ${r.levelUp}</span>`);
+  $('end-rewards').innerHTML = parts.join('');
+}

@@ -14,6 +14,8 @@ A 2D jetpack arena shooter that runs in any modern browser. Touch-first on iPhon
 - **Health regeneration** after 4 seconds without damage, health packs and ammo crates
 - **Bots** with three skill levels: target selection, line-of-sight checks, aim error and reaction time, platform-edge navigation, item seeking, grenade use, dodging
 - **HUD:** health and fuel bars, grenade selector, timer and score, minimap radar (enemies show when close or firing), kill feed with headshot tags, damage numbers, hit markers, damage direction indicators, multi-kill callouts, scoreboard, end-of-match stats (K/D, accuracy, best streak)
+- **Screens:** loading screen, lobby (profile card with level and XP, coins, daily free reward, loadout, mode select), Armory (weapon categories, stat bars, unlock with coins, equip starting weapon), Battle Pass (20 free tiers of coins, soldier colours and weapon unlocks), Profile (rank, level, career stats, soldier colour), Settings
+- **Progression:** XP, 16 ranks, coins earned from kills, wins and survival waves; all saved on the device
 - **PWA:** installable to the home screen, works offline after the first visit
 
 ## Controls
@@ -136,6 +138,8 @@ js/config.js          Tuning: physics, weapons, grenades, bot skill, match rules
 js/maps.js            Map geometry, spawns and pickup locations
 js/state.js           Shared game state
 js/util.js            Helpers and safe localStorage wrapper
+js/meta.js            Progression: XP, levels, ranks, coins, unlocks, battle pass, daily reward, career stats
+js/ui.js              Menu screens: loading, lobby, armory, battle pass, profile, settings
 sw.js                 Offline cache (network first)
 js/native.js          Native app hooks (status bar, orientation, haptics)
 android/, ios/        Capacitor native projects
