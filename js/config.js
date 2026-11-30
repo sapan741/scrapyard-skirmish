@@ -1,16 +1,16 @@
-export const VERSION = '3.6.0';
+export const VERSION = '3.6.1';
 
 export const PHYS = {
-  GRAV: 1250,
-  MOVE: 180,
-  CROUCH_MOVE: 90,
-  GROUND_ACC: 2000,
-  AIR_ACC: 1000,
+  GRAV: 1375,
+  MOVE: 210,
+  CROUCH_MOVE: 100,
+  GROUND_ACC: 2300,
+  AIR_ACC: 1150,
   KNOCK_DECAY: 1100,
-  JUMP_V: 440,
-  JET_ACC: 2150,
-  MAX_FALL: 760,
-  MAX_RISE: -430,
+  JUMP_V: 470,
+  JET_ACC: 2420,
+  MAX_FALL: 830,
+  MAX_RISE: -495,
   FUEL_USE: 26 / 3, // jetpack flight time x3
   FUEL_REGEN_GROUND: 60,
   FUEL_REGEN_AIR: 16,
