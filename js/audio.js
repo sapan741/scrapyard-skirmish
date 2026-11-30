@@ -51,10 +51,11 @@ export const Snd = {
     if (this.master) this.master.gain.value = m ? 0 : 0.5;
   },
 
-  setJet(on) {
+  setJet(level) {
     if (!this.jetGain) return;
+    const k = typeof level === 'number' ? level : level ? 1 : 0;
     const t = this.ac.currentTime;
-    this.jetGain.gain.setTargetAtTime(on && !this.muted ? 0.16 : 0, t, 0.05);
+    this.jetGain.gain.setTargetAtTime(!this.muted ? 0.17 * k : 0, t, 0.04);
   },
 
   silence() {
@@ -126,6 +127,7 @@ export const Snd = {
         case 'melee': this.burst(2500, 0.08, 0.3 * v, 'bandpass', 2); break;
         case 'spawn': this.tone(300, 900, 0.2, 0.1 * v, 'sine'); break;
         case 'wave': this.tone(440, 440, 0.15, 0.2 * v, 'triangle'); this.tone(660, 660, 0.25, 0.2 * v, 'triangle', 0.15); break;
+        case 'ignite': this.burst(700, 0.18, 0.25 * v, 'bandpass', 0.8); this.tone(120, 60, 0.12, 0.08 * v, 'sawtooth'); break;
         case 'ui': this.tone(700, 900, 0.05, 0.1 * v, 'triangle'); break;
         default: break;
       }

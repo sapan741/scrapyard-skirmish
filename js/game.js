@@ -4,10 +4,11 @@ import { MAPS } from './maps.js';
 import { clamp, approach, shuffle, pick, store, lerp } from './util.js';
 import { moveBody, overlapSolid } from './physics.js';
 import { Snd } from './audio.js';
-import { fire, updateParticles } from './fx.js';
+import { fire, updateParticles, exhaust, jetWash, ignitionFx, landingFx } from './fx.js';
+import { rayWall } from './physics.js';
 import {
   makeSoldier, spawnSoldier, tryFire, startReload, finishReload, swapWeapon, throwNade, melee, hurt, kill,
-  updateBullets, updateNades, updateItems, handlePickups, curW,
+  updateBullets, updateNades, updateItems, handlePickups, curW, jetNozzles, volAt,
 } from './combat.js';
 import { botThink } from './ai.js';
 
@@ -23,6 +24,36 @@ function setCrouch(s, want) {
       s.h = BODY.H;
       s.crouch = false;
     }
+  }
+}
+
+// Throttle, nozzle gimbal and body lean, smoothed so the jet reads as a physical engine.
+function updateThrusters(s, dt) {
+  const I = s.in;
+  const lowFuel = s.fuel < 12;
+  const target = s.jetting ? (lowFuel ? (Math.random() < 0.35 ? 0.15 : 0.75) : 1) : 0;
+  s.thrust += (target - s.thrust) * Math.min(1, dt * (target > s.thrust ? 14 : 7));
+  // Exhaust points away from where the pilot is pushing: fly right, flames angle back-left.
+  const angT = clamp(-(I.mx * 0.5 + s.vx / 700), -0.75, 0.75);
+  s.thrustAng += (angT - s.thrustAng) * Math.min(1, dt * 9);
+  const leanT = s.onGround ? clamp(s.vx / PHYS.MOVE, -1, 1) * 0.06 : clamp(s.vx / 260, -1, 1) * 0.22;
+  s.lean += (leanT - s.lean) * Math.min(1, dt * 8);
+  if (s.jetting && !s.wasJetting) {
+    const n = jetNozzles(s);
+    ignitionFx((n[0].x + n[1].x) / 2, (n[0].y + n[1].y) / 2);
+    Snd.play('ignite', s === G.player ? 0.8 : volAt(s.x, s.y) * 0.4);
+  }
+  s.wasJetting = s.jetting;
+  if (s.thrust > 0.25) {
+    const ex = Math.sin(s.thrustAng);
+    const ey = Math.cos(s.thrustAng);
+    const nz = jetNozzles(s);
+    for (const n of nz) if (Math.random() < 0.75 * s.thrust) exhaust(n.x + ex * 9, n.y + ey * 9, ex, ey, s.vx, s.vy, s.thrust);
+    const mx = (nz[0].x + nz[1].x) / 2;
+    const my = (nz[0].y + nz[1].y) / 2;
+    const reach = 120;
+    const t = rayWall(mx, my, ex * reach, ey * reach);
+    if (t < 1 && Math.random() < 0.8 * s.thrust) jetWash(mx + ex * reach * t, my + ey * reach * t, ex, s.thrust * (1 - t * 0.6));
   }
 }
 
@@ -58,7 +89,6 @@ function updateSoldier(s, dt) {
       s.vy -= PHYS.JET_ACC * dt;
       s.fuel = Math.max(0, s.fuel - PHYS.FUEL_USE * dt);
       s.jetting = true;
-      if (Math.random() < 0.6) fire(s.x + s.w / 2 - s.facing * 12, s.y + 34, 1, 5);
     }
   }
   s.vy = clamp(s.vy + PHYS.GRAV * dt, PHYS.MAX_RISE, PHYS.MAX_FALL);
@@ -68,7 +98,11 @@ function updateSoldier(s, dt) {
     if (s.fuelWait <= 0) s.fuel = Math.min(100, s.fuel + (s.onGround ? PHYS.FUEL_REGEN_GROUND : PHYS.FUEL_REGEN_AIR) * dt);
   }
 
+  const vyBefore = s.vy;
+  const wasGround = s.onGround;
   moveBody(s, dt);
+  if (!wasGround && s.onGround && vyBefore > 480) landingFx(s.x + s.w / 2, s.y + s.h, Math.min(1.5, vyBefore / 600));
+  updateThrusters(s, dt);
 
   s.facing = Math.cos(s.aim) >= 0 ? 1 : -1;
   if (s.onGround) s.walk += Math.abs(s.vx) * dt * 0.06;
@@ -276,7 +310,7 @@ export function frameTimers(dt) {
   for (let i = G.msgs.length - 1; i >= 0; i--) { G.msgs[i].t -= dt; if (G.msgs[i].t <= 0) G.msgs.splice(i, 1); }
   for (let i = G.feed.length - 1; i >= 0; i--) { G.feed[i].t -= dt; if (G.feed[i].t <= 0) G.feed.splice(i, 1); }
   for (let i = G.hurtDirs.length - 1; i >= 0; i--) { G.hurtDirs[i].t -= dt * 1.2; if (G.hurtDirs[i].t <= 0) G.hurtDirs.splice(i, 1); }
-  Snd.setJet(G.state === 'play' && !G.paused && G.player && G.player.jetting);
+  Snd.setJet(G.state === 'play' && !G.paused && G.player && G.player.alive ? G.player.thrust : 0);
 }
 
 export function computeScale() {

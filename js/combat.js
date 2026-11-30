@@ -15,6 +15,21 @@ export const shoulder = (s) => ({ x: s.x + s.w / 2, y: s.y + (s.crouch ? 11 : 15
 export const center = (s) => ({ x: s.x + s.w / 2, y: s.y + s.h / 2 });
 export const curW = (s) => s.weapons[s.cur];
 
+// World positions of the two jetpack nozzles, following the body's lean.
+export function jetNozzles(s) {
+  const f = s.facing;
+  const cx = s.x + s.w / 2;
+  const feet = s.y + s.h;
+  const hipY = s.crouch ? -11 : -18;
+  const torsoTop = hipY - (s.crouch ? 14 : 16);
+  const ly = torsoTop + 19;
+  const th = s.lean * f;
+  const c = Math.cos(th);
+  const sn = Math.sin(th);
+  const dy = ly - hipY;
+  return [-10.5, -6.5].map((lx) => ({ x: cx + f * (lx * c - dy * sn), y: feet + lx * sn + dy * c + hipY }));
+}
+
 export function volAt(x, y) {
   const d = Math.hypot(x - cam.x, y - cam.y);
   return Math.max(0, 1 - d / 1500);
@@ -40,7 +55,7 @@ export function makeSoldier(o) {
     lastHurt: -9, burnT: 0, burnBy: null,
     kills: 0, deaths: 0, streak: 0, bestStreak: 0, shots: 0, hits: 0,
     lastShot: -9, lastKillT: -9, multi: 0,
-    walk: 0, jetting: false,
+    walk: 0, jetting: false, wasJetting: false, thrust: 0, thrustAng: 0, lean: 0,
     lives: o.lives ?? Infinity,
     primary: o.primary || null,
     in: { mx: 0, jet: false, fire: false, crouch: false, nade: false, melee: false, reload: false, swap: false, pick: false },
@@ -86,6 +101,7 @@ export function spawnSoldier(s) {
   s.w = BODY.W; s.h = BODY.H; s.crouch = false;
   s.hp = s.maxHp; s.fuel = 100; s.fuelWait = 0;
   s.alive = true; s.spawnProt = MATCH.spawnProt;
+  s.thrust = 0; s.thrustAng = 0; s.lean = 0; s.jetting = false; s.wasJetting = false;
   s.reloadT = 0; s.fireCD = 0; s.burnT = 0; s.lastHurt = -9; s.latch = false;
   s.weapons = [null, null];
   giveWeapon(s, 0, starterFor(s));

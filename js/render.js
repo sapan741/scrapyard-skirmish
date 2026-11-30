@@ -2,7 +2,7 @@ import { G, cam, view } from './state.js';
 import { WEAPONS, NADES, NADE_TYPES, TEAM_COLORS, MATCH, BODY } from './config.js';
 import { formatTime, clamp } from './util.js';
 import { rayWall } from './physics.js';
-import { curW, shoulder, weaponLabel } from './combat.js';
+import { curW, shoulder, weaponLabel, jetNozzles } from './combat.js';
 import { standings } from './game.js';
 import { layoutButtons, sticks, STICK_R, isBtnDown, setHudButtons, mouseState } from './input.js';
 import { glowSprite, softSprite, scorchSprite, metalPattern, cratePattern, sandbagPattern, hazardPattern, trussPattern, backdrop, solidDeco, hexA } from './art.js';
@@ -208,52 +208,166 @@ function drawArena() {
 }
 
 // ---------- weapons ----------
-// Drawn pointing along +x with the grip at the origin.
+// Original weapon silhouettes. Grip at the origin, muzzle toward +x at about WEAPONS[key].len.
+const GM = '#2a3037'; // gunmetal
+const GM2 = '#3d454f';
+const OUT = 'rgba(6,8,10,0.85)';
+
+function poly(pts, fill, s, stroke = true) {
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0] * s, pts[0][1] * s);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0] * s, pts[i][1] * s);
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (stroke) {
+    ctx.strokeStyle = OUT;
+    ctx.lineWidth = Math.max(0.6, 0.8 * s);
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+  }
+}
+
+function box(x, y, w, h, fill, s, r = 0.8) {
+  rr(x * s, y * s, w * s, h * s, r * s);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = OUT;
+  ctx.lineWidth = Math.max(0.6, 0.8 * s);
+  ctx.stroke();
+}
+
+function shine(x, y, w, s, a = 0.28) {
+  ctx.fillStyle = `rgba(255,255,255,${a})`;
+  ctx.fillRect(x * s, y * s, w * s, Math.max(0.6, 0.8 * s));
+}
+
+function metalGrad(y0, y1, s, top, bottom) {
+  const g = ctx.createLinearGradient(0, y0 * s, 0, y1 * s);
+  g.addColorStop(0, top);
+  g.addColorStop(1, bottom);
+  return g;
+}
+
 export function drawGun(key, s = 1) {
   const d = WEAPONS[key];
-  const L = d.len * s;
-  const c = ctx;
-  const body = d.color;
-  const dark = '#1b1f24';
-  const hl = 'rgba(255,255,255,0.22)';
-  const part = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x * s, y * s, w * s, h * s); };
+  const acc = d.color;
   switch (key) {
-    case 'pistol':
-      part(-2, -3, 15, 5, body); part(-2, -3, 15, 1, hl); part(-1, 2, 4, 6, dark); part(13, -2, 3, 2, dark);
+    case 'pistol': {
+      poly([[-1, 1], [4, 1], [3.2, 8.5], [-2.2, 8.5]], '#1f2429', s); // grip
+      ctx.strokeStyle = OUT; ctx.lineWidth = 0.9 * s;
+      ctx.beginPath(); ctx.arc(4.2 * s, 2.2 * s, 2 * s, 0, Math.PI); ctx.stroke(); // trigger guard
+      box(-3, -4.2, 18, 5, metalGrad(-4.2, 0.8, s, '#aab4be', '#5d6670'), s, 1); // slide
+      shine(-2, -3.8, 15, s);
+      for (let i = 0; i < 3; i++) ctx.fillRect((-1.5 + i * 1.3) * s, -3 * s, 0.5 * s, 2.5 * s); // serrations
+      box(13.5, -3.6, 1.5, 3.2, GM, s, 0.3);
       break;
-    case 'smg':
-      part(-8, -2, 7, 3, dark); part(-1, -3.5, 16, 7, body); part(-1, -3.5, 16, 1, hl); part(15, -2, 7, 3, dark);
-      part(4, 3, 4, 8, dark); part(-1, 3, 3, 5, dark);
+    }
+    case 'smg': {
+      ctx.strokeStyle = '#1b1f24'; ctx.lineWidth = 1.4 * s;
+      ctx.beginPath(); ctx.moveTo(-1 * s, -2 * s); ctx.lineTo(-10 * s, -1.5 * s); ctx.lineTo(-10 * s, 2.5 * s); ctx.lineTo(-2 * s, 2 * s); ctx.stroke(); // wire stock
+      poly([[5, 2], [9, 2], [9.5, 12], [5.5, 12]], GM, s); // straight mag
+      poly([[-1.5, 2], [2.5, 2], [1.5, 8.5], [-3, 8.5]], '#1f2429', s); // grip
+      box(-2, -3.8, 17, 6.2, metalGrad(-3.8, 2.4, s, acc, GM), s, 1);
+      shine(-1, -3.4, 14, s);
+      box(15, -2, 6.5, 2.6, GM2, s, 0.4); // barrel
+      box(2, -5.6, 5, 1.8, GM, s, 0.3); // rear sight
       break;
-    case 'assault':
-      part(-11, -2.5, 10, 6, '#3a3f30'); part(-1, -4, 20, 7, body); part(-1, -4, 20, 1, hl); part(19, -2, 12, 3, dark);
-      part(6, 3, 5, 8, dark); part(-1, 3, 3, 6, dark); part(4, -7, 8, 3, dark); part(28, -4, 2, 3, dark);
+    }
+    case 'assault': {
+      poly([[-2, -3], [-13, -2.2], [-14, 4.5], [-9, 4.2], [-2, 2.5]], metalGrad(-3, 4.5, s, '#4b5240', '#2a2f24'), s); // stock
+      poly([[6, 2.4], [10.5, 2.4], [12.5, 12], [8.5, 13]], GM, s); // curved mag
+      poly([[-1, 2.4], [3, 2.4], [1.8, 9], [-2.6, 9]], '#1f2429', s); // grip
+      box(-2, -4, 18, 6.6, metalGrad(-4, 2.6, s, acc, '#3a4230'), s, 1); // receiver
+      shine(-1, -3.6, 16, s);
+      box(15.5, -3.2, 10, 5, metalGrad(-3.2, 1.8, s, '#59614a', '#2f3528'), s, 0.8); // handguard
+      ctx.fillStyle = 'rgba(0,0,0,0.5)';
+      for (let i = 0; i < 3; i++) ctx.fillRect((17.5 + i * 2.6) * s, -1.6 * s, 1.4 * s, 1.6 * s); // vents
+      box(25, -1.6, 6, 2.2, GM2, s, 0.3); // barrel
+      box(28.5, -4.2, 1.4, 2.8, GM, s, 0.2); // front sight
+      box(1, -6.6, 9, 2.6, GM, s, 0.5); // optic rail
+      ctx.fillStyle = 'rgba(140,220,255,0.9)'; ctx.fillRect(8.6 * s, -6 * s, 1 * s, 1.4 * s);
       break;
-    case 'shotgun':
-      part(-12, -2.5, 11, 6, '#4b3422'); part(-1, -3.5, 14, 7, body); part(13, -3, 16, 3, dark); part(13, 0, 15, 3, '#5b4330');
-      part(-1, 3, 3, 6, dark); part(-1, -3.5, 14, 1, hl);
+    }
+    case 'shotgun': {
+      poly([[-1, -3], [-14, -1.6], [-15, 4.2], [-9, 4.6], [-1, 2.8]], metalGrad(-3, 4.6, s, '#8a5f3a', '#4b3220'), s); // wood stock
+      poly([[-0.5, 2.8], [3.2, 2.8], [2, 8.6], [-2.4, 8.6]], '#1f2429', s);
+      box(-1, -3.6, 11, 6.6, metalGrad(-3.6, 3, s, '#6c747d', GM), s, 1); // receiver
+      shine(0, -3.2, 9, s);
+      box(9, -3.2, 20, 2.8, metalGrad(-3.2, -0.4, s, '#8a939c', '#3a4149'), s, 0.5); // barrel
+      box(9, -0.2, 16, 2.4, GM, s, 0.5); // tube mag
+      box(13, -1.2, 8, 4.4, metalGrad(-1.2, 3.2, s, '#9a6b42', '#5a3a22'), s, 1.2); // pump
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      for (let i = 0; i < 4; i++) ctx.fillRect((14 + i * 1.8) * s, -0.8 * s, 0.6 * s, 3.6 * s);
       break;
-    case 'sniper':
-      part(-14, -2.5, 13, 6, '#2b3329'); part(-1, -3, 22, 6, body); part(-1, -3, 22, 1, hl); part(21, -1.5, 22, 3, dark);
-      part(4, -9, 16, 5, '#11161a'); part(3, -10, 3, 7, '#11161a'); part(18, -10, 3, 7, '#11161a');
-      part(-1, 3, 3, 6, dark); part(8, 3, 4, 5, dark);
-      c.fillStyle = 'rgba(140,220,255,0.8)'; c.fillRect(19.5 * s, -8.5 * s, 1.5 * s, 4 * s);
+    }
+    case 'sniper': {
+      poly([[-1, -2.8], [-16, -2], [-17, 4.5], [-11, 4.5], [-9, 1.2], [-5, 1.2], [-1, 2.6]], metalGrad(-2.8, 4.5, s, '#3d4a38', '#20271d'), s); // thumbhole stock
+      poly([[-0.5, 2.6], [3, 2.6], [1.8, 8.6], [-2.4, 8.6]], '#1f2429', s);
+      box(7, 2.4, 4, 4.5, GM, s, 0.4); // mag
+      box(-1, -3.2, 19, 5.8, metalGrad(-3.2, 2.6, s, acc, '#222920'), s, 1);
+      shine(0, -2.9, 17, s);
+      box(17.5, -2, 25, 2.4, metalGrad(-2, 0.4, s, '#7c858e', '#2f353c'), s, 0.4); // long barrel
+      box(40.5, -2.6, 3.2, 3.6, GM, s, 0.4); // muzzle brake
+      // scope
+      box(3, -9.2, 15, 4.2, metalGrad(-9.2, -5, s, '#4a535c', '#14181c'), s, 2);
+      box(1, -10, 3.5, 5.8, '#14181c', s, 0.8);
+      box(16.5, -10.3, 4, 6.4, '#14181c', s, 0.8);
+      ctx.fillStyle = 'rgba(150,230,255,0.95)'; ctx.fillRect(19.6 * s, -9.4 * s, 1 * s, 4.6 * s);
+      shine(4, -8.9, 12, s, 0.35);
+      box(8, -5, 2, 2, GM, s, 0.2); box(13, -5, 2, 2, GM, s, 0.2); // rings
+      ctx.strokeStyle = GM2; ctx.lineWidth = 1.2 * s;
+      ctx.beginPath(); ctx.moveTo(12 * s, -0.6 * s); ctx.lineTo(13.5 * s, 3.5 * s); ctx.stroke(); // bolt handle
       break;
-    case 'rocket':
-      part(-14, -5.5, 46, 11, body); part(-14, -5.5, 46, 2, hl); part(-16, -6.5, 4, 13, dark); part(30, -6.5, 5, 13, dark);
-      part(2, 5, 4, 7, dark); part(10, 5, 4, 5, dark); part(6, -10, 7, 4, dark);
+    }
+    case 'rocket': {
+      box(-17, -5.8, 49, 11, metalGrad(-5.8, 5.2, s, '#7a8660', '#3a4230'), s, 2.5); // tube
+      shine(-15, -5.2, 44, s, 0.22);
+      box(-19, -7, 5, 13.5, GM, s, 1); // rear flare
+      box(30, -7, 5, 13.5, GM, s, 1); // front flare
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(4 * s, -5.8 * s, 2 * s, 11 * s); ctx.fillRect(18 * s, -5.8 * s, 2 * s, 11 * s); // bands
+      poly([[-0.5, 5], [3.5, 5], [2.4, 12], [-1.8, 12]], '#1f2429', s); // grip
+      poly([[9, 5], [12.5, 5], [12, 10], [8.8, 10]], '#1f2429', s); // fore grip
+      box(3, -10.5, 8, 4.6, GM2, s, 0.8); // sight box
+      ctx.fillStyle = 'rgba(255,90,70,0.9)'; ctx.fillRect(9.6 * s, -9.4 * s, 1 * s, 2 * s);
       break;
-    case 'flamer':
-      part(-8, -3, 30, 6, body); part(-8, -3, 30, 1, hl); part(22, -2, 8, 4, dark); part(0, 3, 12, 8, '#b2322a');
-      part(0, 3, 12, 2, 'rgba(255,255,255,0.2)'); part(-1, 3, 3, 6, dark);
-      if (Math.floor(G.time * 10) % 2) { c.fillStyle = 'rgba(120,190,255,0.9)'; c.fillRect(30 * s, -1 * s, 2 * s, 2 * s); }
+    }
+    case 'flamer': {
+      box(4, 3, 13, 7.6, metalGrad(3, 10.6, s, '#e0553f', '#7d2219'), s, 3.6); // fuel tank
+      shine(5.5, 3.6, 10, s, 0.35);
+      poly([[-0.5, 2.4], [3, 2.4], [2, 8.6], [-2.2, 8.6]], '#1f2429', s);
+      box(-8, -3.4, 25, 6.2, metalGrad(-3.4, 2.8, s, acc, '#4a2818'), s, 1.2); // body
+      shine(-7, -3, 22, s);
+      box(17, -2.4, 9, 4.2, GM2, s, 0.6); // barrel
+      box(25.5, -3.4, 3.4, 6.2, GM, s, 0.8); // nozzle ring
+      ctx.strokeStyle = '#1b1f24'; ctx.lineWidth = 1.1 * s;
+      ctx.beginPath(); ctx.moveTo(10 * s, 3 * s); ctx.quadraticCurveTo(13 * s, -0.5 * s, 17 * s, 2.8 * s); ctx.stroke(); // hose
+      ctx.globalCompositeOperation = 'lighter';
+      glow('110,170,255', 29.5 * s, 0, 7 * s, 0.6 + 0.4 * Math.sin(G.time * 18));
+      ctx.globalCompositeOperation = 'source-over';
       break;
-    case 'rail':
-      part(-10, -3, 9, 6, dark); part(-1, -4, 34, 8, body); part(-1, -4, 34, 1, hl); part(2, -1, 28, 2, '#8ff3ff');
-      part(-1, 4, 3, 6, dark); part(10, 4, 5, 4, dark);
+    }
+    case 'rail': {
+      poly([[-1, -2.6], [-11, -2], [-12, 3.8], [-1, 2.6]], '#1f2429', s); // stock
+      poly([[-0.5, 2.6], [3, 2.6], [1.8, 8.6], [-2.4, 8.6]], '#1f2429', s);
+      box(-1.5, -4.4, 14, 8.6, metalGrad(-4.4, 4.2, s, '#3f8fa8', '#173947'), s, 1.4); // body
+      shine(-0.5, -4, 12, s, 0.3);
+      box(12, -4, 23, 2.6, metalGrad(-4, -1.4, s, '#5f6a75', '#2a3038'), s, 0.4); // upper rail
+      box(12, 1.4, 23, 2.6, metalGrad(1.4, 4, s, '#5f6a75', '#2a3038'), s, 0.4); // lower rail
+      ctx.globalCompositeOperation = 'lighter';
+      const pulse = 0.6 + 0.4 * Math.sin(G.time * 10);
+      ctx.fillStyle = `rgba(120,240,255,${0.9 * pulse})`;
+      ctx.fillRect(12 * s, -1.2 * s, 22 * s, 2.4 * s);
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = `rgba(160,250,255,${0.8 * pulse})`;
+        ctx.fillRect((15 + i * 5) * s, -4.6 * s, 1.4 * s, 9.2 * s); // coils
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      box(3, -7, 7, 2.6, GM, s, 0.6);
       break;
+    }
     default:
-      part(0, -3, L / s, 6, body);
+      box(0, -3, d.len, 6, acc, s, 1);
   }
 }
 
@@ -289,6 +403,100 @@ function leg(hx, hy, thigh, knee, col, bootCol) {
   ctx.fillStyle = bootCol;
   rr(fx - 3, fy - 3, 8, 5, 2);
   ctx.fill();
+}
+
+
+// Gimballed nozzles with layered, throttle-driven exhaust.
+function drawThrusters(s) {
+  const nz = jetNozzles(s);
+  const a = s.thrustAng;
+  const k = s.thrust;
+  const ex = Math.sin(a);
+  const ey = Math.cos(a);
+  // warm light pool where the blast hits a surface
+  if (k > 0.2) {
+    const mx = (nz[0].x + nz[1].x) / 2;
+    const my = (nz[0].y + nz[1].y) / 2;
+    const reach = 140;
+    const t = rayWall(mx, my, ex * reach, ey * reach);
+    if (t < 1) {
+      const hx = mx + ex * reach * t;
+      const hy = my + ey * reach * t;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.scale(1, 0.35);
+      glow('255,150,70', 0, 0, 120 * k * (1 - t * 0.7), 0.55 * (1 - t * 0.6));
+      ctx.restore();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+  for (let i = 0; i < 2; i++) {
+    const n = nz[i];
+    ctx.save();
+    ctx.translate(n.x, n.y);
+    ctx.rotate(-a);
+    // nozzle bell
+    const bg = ctx.createLinearGradient(-3, 0, 3, 0);
+    bg.addColorStop(0, '#2a2f35');
+    bg.addColorStop(0.5, '#6d7681');
+    bg.addColorStop(1, '#22262b');
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.moveTo(-1.6, -1.5);
+    ctx.lineTo(1.6, -1.5);
+    ctx.lineTo(2.8, 3.5);
+    ctx.lineTo(-2.8, 3.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
+    if (k > 0.03) {
+      const flick = 0.85 + Math.random() * 0.3;
+      const speedStretch = 1 + Math.min(0.6, Math.abs(s.vy) / 1500);
+      const L = (17 + i * 2) * k * flick * speedStretch;
+      const w = 2.9 * (0.65 + 0.35 * k);
+      // outer cone
+      const og = ctx.createLinearGradient(0, 3, 0, 3 + L * 1.7);
+      og.addColorStop(0, `rgba(255,190,90,${0.95 * k})`);
+      og.addColorStop(0.4, `rgba(255,110,40,${0.7 * k})`);
+      og.addColorStop(1, 'rgba(200,40,10,0)');
+      ctx.fillStyle = og;
+      ctx.beginPath();
+      ctx.moveTo(-w, 3);
+      ctx.quadraticCurveTo(-w * 1.25, 3 + L * 0.55, 0, 3 + L * 1.7);
+      ctx.quadraticCurveTo(w * 1.25, 3 + L * 0.55, w, 3);
+      ctx.closePath();
+      ctx.fill();
+      // hot core
+      const cg = ctx.createLinearGradient(0, 3, 0, 3 + L * 0.8);
+      cg.addColorStop(0, `rgba(230,245,255,${k})`);
+      cg.addColorStop(0.5, `rgba(150,210,255,${0.6 * k})`);
+      cg.addColorStop(1, 'rgba(120,180,255,0)');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.5, 3);
+      ctx.quadraticCurveTo(-w * 0.55, 3 + L * 0.35, 0, 3 + L * 0.8);
+      ctx.quadraticCurveTo(w * 0.55, 3 + L * 0.35, w * 0.5, 3);
+      ctx.closePath();
+      ctx.fill();
+      // shock diamonds at full throttle
+      if (k > 0.8) {
+        for (let d = 1; d <= 3; d++) {
+          ctx.fillStyle = `rgba(255,240,210,${0.55 / d})`;
+          ctx.beginPath();
+          ctx.ellipse(0, 3 + L * 0.22 * d, w * 0.45, 1.4, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      glow('255,160,70', 0, 3 + L * 0.35, 34 * k, 0.6);
+      glow('255,230,190', 0, 4, 12 * k, 0.9);
+    } else if (!s.onGround) {
+      // pilot light while gliding
+      glow('110,170,255', 0, 4.5, 9, 0.7);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.restore();
+  }
 }
 
 function drawSoldier(s) {
@@ -338,28 +546,41 @@ function drawSoldier(s) {
 
   ctx.translate(cx, feet);
   ctx.scale(f, 1);
+  // lean into the direction of flight (world tilt mapped into the mirrored frame)
+  ctx.translate(0, hipY);
+  ctx.rotate(s.lean * f);
+  ctx.translate(0, -hipY);
 
   // back leg
   leg(-1.5, hipY, thighs[1][0], thighs[1][1], pantsBack, boots);
 
-  // jetpack
+  // jetpack: twin fuel tanks on a back frame
   const jx = -13;
   const jy = torsoTop + 1;
-  const jg = ctx.createLinearGradient(jx, 0, jx + 9, 0);
-  jg.addColorStop(0, '#59626d');
-  jg.addColorStop(0.5, '#8a95a1');
-  jg.addColorStop(1, '#3f464f');
-  ctx.fillStyle = jg;
-  rr(jx, jy, 9, 17, 3);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(0,0,0,0.55)';
-  ctx.lineWidth = 1;
+  for (const tx of [jx, jx + 4.5]) {
+    const jg = ctx.createLinearGradient(tx, 0, tx + 4.5, 0);
+    jg.addColorStop(0, '#4f5862');
+    jg.addColorStop(0.45, '#a3adb8');
+    jg.addColorStop(1, '#3a4149');
+    ctx.fillStyle = jg;
+    rr(tx, jy, 4.5, 18, 2.2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#2b3036';
+  ctx.fillRect(jx - 0.5, jy + 5, 10, 2);
+  ctx.fillRect(jx - 0.5, jy + 12, 10, 2);
+  ctx.fillStyle = s.thrust > 0.1 ? `rgba(255,${150 + 80 * s.thrust | 0},70,1)` : '#c0392b';
+  ctx.fillRect(jx + 3, jy + 2, 3, 1.6);
+  // strap over the shoulder
+  ctx.strokeStyle = '#23272d';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(jx + 8, jy + 1);
+  ctx.lineTo(3, hipY - 4);
   ctx.stroke();
-  ctx.fillStyle = '#2a2f35';
-  ctx.fillRect(jx + 1, jy + 17, 3, 3);
-  ctx.fillRect(jx + 5, jy + 17, 3, 3);
-  ctx.fillStyle = s.jetting ? '#ffb24a' : '#c0392b';
-  ctx.fillRect(jx + 3, jy + 3, 3, 2);
 
   // torso: armoured vest
   const tg = ctx.createLinearGradient(-8, torsoTop, 8, hipY);
@@ -449,28 +670,7 @@ function drawSoldier(s) {
   ctx.fill();
   ctx.restore();
 
-  // jet flames (additive)
-  if (s.jetting) {
-    const nx = cx - f * 8.5;
-    const ny = s.y + s.h - (crouch ? 20 : 26) + 22;
-    ctx.globalCompositeOperation = 'lighter';
-    for (const o of [-2, 2]) {
-      const fl = 14 + Math.random() * 12;
-      const g = ctx.createLinearGradient(0, ny, 0, ny + fl);
-      g.addColorStop(0, 'rgba(255,250,220,0.95)');
-      g.addColorStop(0.35, 'rgba(255,170,60,0.85)');
-      g.addColorStop(1, 'rgba(255,60,20,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.moveTo(nx + o - 2.2, ny);
-      ctx.lineTo(nx + o + 2.2, ny);
-      ctx.lineTo(nx + o, ny + fl);
-      ctx.closePath();
-      ctx.fill();
-    }
-    glow('255,150,60', nx, ny + 8, 46, 0.55);
-    ctx.globalCompositeOperation = 'source-over';
-  }
+  drawThrusters(s);
 
   // hit flash
   if (G.time - s.lastHurt < 0.08) {
@@ -540,8 +740,8 @@ function drawItems() {
     ctx.globalCompositeOperation = 'source-over';
     if (sp.kind === 'weapon') {
       ctx.save();
-      ctx.translate(sp.x - WEAPONS[sp.key].len * 0.4, y);
-      drawGun(sp.key, 0.95);
+      ctx.translate(sp.x - WEAPONS[sp.key].len * 0.5, y);
+      drawGun(sp.key, 1.15);
       ctx.restore();
       text(WEAPONS[sp.key].name, sp.x, y - 20, 10, '#d7ecff', 'center', 700);
     } else if (sp.kind === 'health') {
@@ -582,8 +782,8 @@ function drawItems() {
     ctx.globalCompositeOperation = 'lighter';
     glow('120,220,255', d.x, d.y, 36, 0.25);
     ctx.globalCompositeOperation = 'source-over';
-    ctx.translate(d.x - WEAPONS[d.key].len * 0.4, d.y);
-    drawGun(d.key, 0.85);
+    ctx.translate(d.x - WEAPONS[d.key].len * 0.45, d.y);
+    drawGun(d.key, 1);
     ctx.restore();
   }
 }
@@ -1075,8 +1275,8 @@ function drawWeaponPanel() {
   rr(cx - 120, y - 22, 240, 44, 12);
   ctx.fill();
   ctx.save();
-  ctx.translate(cx - 96, y);
-  drawGun(w.key, 1.1);
+  ctx.translate(cx - 92 - WEAPONS[w.key].len * 0.45, y + 1);
+  drawGun(w.key, 1.35);
   ctx.restore();
   text(d.name, cx - 40, y - 8, 13, '#fff', 'left', 800, false);
   const res = w.res < 0 ? 'INF' : String(w.res);
@@ -1181,7 +1381,7 @@ function drawDeath() {
   ctx.fillRect(0, H * 0.42, W, 76);
   const by = G.killer ? `Eliminated by ${G.killer.name}` : 'Eliminated';
   text(by, W / 2, H * 0.42 + 24, 22, '#ff8a7a', 'center', 900);
-  const sub = Number.isFinite(p.respawnT) ? `Respawning in ${Math.max(0, p.respawnT).toFixed(1)}` : G.mode === 'surv' ? 'No lives left' : '';
+  const sub = Number.isFinite(p.respawnT) ? `Respawning in ${Math.max(1, Math.ceil(p.respawnT))}s` : G.mode === 'surv' ? 'No lives left' : '';
   text(sub, W / 2, H * 0.42 + 54, 14, '#ddd', 'center', 700);
 }
 
