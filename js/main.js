@@ -4,8 +4,8 @@ import { store, escapeHtml } from './util.js';
 import { Snd } from './audio.js';
 import { startMatch, update, frameTimers, updateCamera } from './game.js';
 import { bindInput, readPlayerInput, clearInput } from './input.js';
-import { setContext, renderWorld, renderHUD, renderMenuScene } from './render.js';
-import { initUI, showScreen, hideScreens, tickUI, runLoading, renderRewards } from './ui.js';
+import { setContext, renderWorld, renderHUD, renderMenuScene, drawControlsEditor } from './render.js';
+import { initUI, showScreen, hideScreens, tickUI, runLoading, renderRewards, currentScreen, editorState, ensureControls } from './ui.js';
 import { profile, applyMatch } from './meta.js';
 import { metalPattern, cratePattern, sandbagPattern, trussPattern, hazardPattern, backdrop, glowSprite, scorchSprite } from './art.js';
 import { warmTerrain } from './terrain.js';
@@ -168,10 +168,15 @@ function frame(now) {
 function drawMenuBackdrop(t) {
   renderMenuScene(t, MAPS[0]);
   tickUI(t);
+  if (currentScreen() === 'editor' && editorState().work) {
+    ctx.setTransform(view.DPR, 0, 0, view.DPR, 0, 0);
+    drawControlsEditor(editorState().work, editorState().sel);
+  }
 }
 
 initNative();
 settings.loadout = profile().loadout;
+ensureControls(settings);
 initUI({ settings, save: saveSettings, onPlay: play, onMute: syncMute });
 bindInput(canvas);
 requestAnimationFrame(frame);

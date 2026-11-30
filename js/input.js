@@ -17,29 +17,55 @@ export function setHudButtons(list) { hudButtons = list; }
 function playing() { return G.state === 'play' && !G.paused && G.player; }
 
 // ----- Touch layout (CSS pixels) -----
-export function layoutButtons() {
+export const DEFAULT_CONTROLS = { swap: false, invL: 'none', invR: 'none', opacity: 0.85, layout: {} };
+export const controls = () => G.controls || DEFAULT_CONTROLS;
+
+// Default positions; the player's saved layout overrides them as screen fractions plus a size scale.
+function baseLayout() {
   const { W, H, safe } = view;
   const rx = W - safe.r - 150;
   const ry = H - safe.b - 130;
   const R = 122;
-  const at = (deg, r = R) => [rx + Math.cos((deg * Math.PI) / 180) * r, ry + Math.sin((deg * Math.PI) / 180) * r];
+  const at = (deg, r = R) => ({ x: rx + Math.cos((deg * Math.PI) / 180) * r, y: ry + Math.sin((deg * Math.PI) / 180) * r });
+  return {
+    stickL: { x: safe.l + 130, y: H - safe.b - 130, r: STICK_R, stick: true },
+    stickR: { x: rx, y: ry, r: STICK_R, stick: true },
+    jump: { ...at(195), r: 40 },
+    nade: { ...at(228), r: 27 },
+    melee: { ...at(258), r: 27 },
+    reload: { ...at(288), r: 27 },
+    swap: { ...at(318, R + 4), r: 27 },
+    zoom: { ...at(232, R + 78), r: 26 },
+    pick: { x: W / 2, y: H - safe.b - 112, r: 30, wide: true },
+  };
+}
+
+export function controlLayout(override) {
+  const base = baseLayout();
+  const o = (override || controls()).layout || {};
+  for (const id of Object.keys(base)) {
+    const v = o[id];
+    if (!v) continue;
+    base[id].x = v.fx * view.W;
+    base[id].y = v.fy * view.H;
+    base[id].r *= v.s || 1;
+  }
+  return base;
+}
+
+export function layoutButtons() {
+  const L = controlLayout();
   const p = G.player;
   const w = p && curW(p);
   const hasZoom = !!(w && WEAPONS[w.key].zoom);
-  const [jx, jy] = at(195);
-  const [nx, ny] = at(228);
-  const [mx, my] = at(258);
-  const [rlx, rly] = at(288);
-  const [sx, sy] = at(318, R + 4);
-  const [zx, zy] = at(232, R + 78);
   buttons = [
-    { id: 'jump', x: jx, y: jy, r: 40, label: 'JUMP', hold: true },
-    { id: 'nade', x: nx, y: ny, r: 27, label: 'NADE' },
-    { id: 'melee', x: mx, y: my, r: 27, label: 'MELEE' },
-    { id: 'reload', x: rlx, y: rly, r: 27, label: 'RELOAD' },
-    { id: 'swap', x: sx, y: sy, r: 27, label: 'SWAP' },
-    { id: 'zoom', x: zx, y: zy, r: 26, label: 'ZOOM', show: hasZoom },
-    { id: 'pick', x: W / 2, y: H - safe.b - 112, r: 30, label: 'PICK UP', show: !!G.pickPrompt, wide: true },
+    { id: 'jump', ...L.jump, label: 'JUMP', hold: true },
+    { id: 'nade', ...L.nade, label: 'NADE' },
+    { id: 'melee', ...L.melee, label: 'MELEE' },
+    { id: 'reload', ...L.reload, label: 'RELOAD' },
+    { id: 'swap', ...L.swap, label: 'SWAP' },
+    { id: 'zoom', ...L.zoom, label: 'ZOOM', show: hasZoom },
+    { id: 'pick', ...L.pick, label: 'PICK UP', show: !!G.pickPrompt },
   ];
   return buttons;
 }
@@ -109,8 +135,10 @@ export function bindInput(canvas) {
       return;
     }
     const st = { id: e.pointerId, ox: x, oy: y, x, y };
-    if (x < view.W * 0.45 && !sticks.L) sticks.L = st;
-    else if (x >= view.W * 0.45 && !sticks.R) sticks.R = st;
+    const Lh = controlLayout();
+    const split = (Lh.stickL.x + Lh.stickR.x) / 2;
+    if (x < split && !sticks.L) { st.r = Lh.stickL.r; sticks.L = st; }
+    else if (x >= split && !sticks.R) { st.r = Lh.stickR.r; sticks.R = st; }
   }, { passive: false });
 
   canvas.addEventListener('pointermove', (e) => {
@@ -122,7 +150,8 @@ export function bindInput(canvas) {
         st.x = x; st.y = y;
         // Floating stick: drag the origin along if the thumb travels past the rim.
         const dx = x - st.ox, dy = y - st.oy, d = Math.hypot(dx, dy);
-        if (d > STICK_R * 1.6) { st.ox = x - (dx / d) * STICK_R * 1.6; st.oy = y - (dy / d) * STICK_R * 1.6; }
+        const SR = st.r || STICK_R;
+        if (d > SR * 1.6) { st.ox = x - (dx / d) * SR * 1.6; st.oy = y - (dy / d) * SR * 1.6; }
       }
     }
   }, { passive: true });
@@ -195,22 +224,33 @@ export function readPlayerInput() {
   let crouch = k('KeyS') || k('ArrowDown') || k('ControlLeft') || k('KeyC');
   let fireOn = mouse.down || k('KeyF');
 
-  const L = sticks.L;
-  if (L) {
-    const dx = clamp((L.x - L.ox) / STICK_R, -1, 1);
-    const dy = clamp((L.y - L.oy) / STICK_R, -1, 1);
+  const C = controls();
+  // read a physical stick with its invert setting applied
+  const readStick = (st, mode) => {
+    if (!st) return null;
+    const SR = st.r || STICK_R;
+    let dx = st.x - st.ox;
+    let dy = st.y - st.oy;
+    if (mode === 'horizontal' || mode === 'both') dx = -dx;
+    if (mode === 'vertical' || mode === 'both') dy = -dy;
+    return { dx, dy, SR };
+  };
+  const left = readStick(sticks.L, C.invL);
+  const right = readStick(sticks.R, C.invR);
+  const move = C.swap ? right : left;
+  const aim = C.swap ? left : right;
+  if (move) {
+    const dx = clamp(move.dx / move.SR, -1, 1);
+    const dy = clamp(move.dy / move.SR, -1, 1);
     mx = Math.abs(dx) < 0.2 ? 0 : dx;
     if (dy < -0.45) jet = true;
     if (dy > 0.6 && Math.abs(dx) < 0.5) crouch = true;
   }
-  const R = sticks.R;
-  if (R) {
-    const dx = R.x - R.ox;
-    const dy = R.y - R.oy;
-    const mag = Math.hypot(dx, dy);
-    if (mag > 8) p.aim = Math.atan2(dy, dx);
-    lastAimMag = Math.min(1, mag / STICK_R);
-    if (mag > STICK_R * 0.55) fireOn = true;
+  if (aim) {
+    const mag = Math.hypot(aim.dx, aim.dy);
+    if (mag > 8) p.aim = Math.atan2(aim.dy, aim.dx);
+    lastAimMag = Math.min(1, mag / aim.SR);
+    if (mag > aim.SR * 0.55) fireOn = true;
   } else lastAimMag *= 0.95;
 
   if (!G.touch && mouse.inside) {

@@ -228,3 +228,28 @@
   .tier { flex-basis: 104px; padding: 6px; gap: 4px; }
   .tier .reward { height: 48px; }
 }
+
+/* ---------- controls editor ---------- */
+.set-head { margin: 8px 0 0; font-size: 13px; color: var(--orange); text-transform: uppercase; letter-spacing: 0.12em; }
+.editor { pointer-events: none; align-items: flex-start; justify-content: flex-start; }
+.ed-panel {
+  pointer-events: auto; width: min(300px, 44vw); padding: 12px 14px; border-radius: 14px;
+  background: rgba(20, 24, 31, 0.92); border: 1px solid var(--edge); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  display: flex; flex-direction: column; gap: 8px; touch-action: none;
+}
+.ed-title { text-align: center; color: var(--orange); font-size: 15px; letter-spacing: 0.06em; }
+.ed-row { display: flex; align-items: center; justify-content: space-between; font-weight: 800; font-size: 13px; }
+.ed-pair { display: grid; grid-template-columns: 52px 52px; }
+.ed-pair button { padding: 6px; font-size: 18px; border-radius: 0; }
+.ed-pair button:first-child { border-radius: 9px 0 0 9px; }
+.ed-pair button:last-child { border-radius: 0 9px 9px 0; }
+.ed-actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.ed-actions button { padding: 9px 6px; font-size: 13px; }
+.ed-reset { background: linear-gradient(180deg, #ffd27a, var(--orange-2)); color: #1b1308; border: none; }
+.ed-save { background: linear-gradient(180deg, #6fe08a, #2fa85a); color: #0d2a16; border: none; }
+#ed-hint { text-align: center; color: var(--muted); font-weight: 700; font-size: 11px; }
+@media (max-height: 480px) {
+  .ed-panel { padding: 8px 10px; gap: 5px; }
+  .ed-pair button { padding: 3px; }
+  .ed-actions button { padding: 6px 4px; }
+}

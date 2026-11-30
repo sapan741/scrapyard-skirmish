@@ -130,9 +130,26 @@
     <div class="settings-body">
       <div class="opt"><span>Bot skill</span><div class="seg" data-key="skill"><button type="button" data-v="0">Easy</button><button type="button" data-v="1">Normal</button><button type="button" data-v="2">Hard</button></div></div>
       <div class="opt"><span>Game speed</span><div class="seg" data-key="speed"><button type="button" data-v="slow">Slow</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="fast">Fast</button></div></div>
+      <h3 class="set-head">Controls</h3>
+      <div class="opt"><span>Left joystick</span><div class="seg" data-ctl="swap"><button type="button" data-v="false">Movement</button><button type="button" data-v="true">Aiming</button></div></div>
+      <div class="opt"><span>Invert left joystick</span><div class="seg" data-ctl="invL"><button type="button" data-v="none">None</button><button type="button" data-v="horizontal">Horizontal</button><button type="button" data-v="vertical">Vertical</button><button type="button" data-v="both">Both</button></div></div>
+      <div class="opt"><span>Invert right joystick</span><div class="seg" data-ctl="invR"><button type="button" data-v="none">None</button><button type="button" data-v="horizontal">Horizontal</button><button type="button" data-v="vertical">Vertical</button><button type="button" data-v="both">Both</button></div></div>
+      <div class="opt"><span>Custom controls</span><div class="seg"><button id="open-editor" type="button" class="on">Customize layout</button></div></div>
+      <h3 class="set-head">General</h3>
       <div class="opt"><span>Sound</span><div class="seg"><button id="menu-mute" type="button" class="on">On</button></div></div>
       <div class="opt"><span>Progress</span><div class="seg"><button id="reset-progress" type="button">Reset progress</button></div></div>
       <p class="foot-note">Version <span id="version"></span>. Progress is saved on this device.</p>
+    </div>
+  </div>
+
+  <!-- Controls layout editor (draws over the game canvas) -->
+  <div id="editor" class="screen editor hidden">
+    <div class="ed-panel">
+      <b class="ed-title">Adjust controls</b>
+      <div class="ed-row"><span>Size</span><div class="ed-pair"><button id="ed-size-down" type="button">-</button><button id="ed-size-up" type="button">+</button></div></div>
+      <div class="ed-row"><span>Opacity</span><div class="ed-pair"><button id="ed-op-down" type="button">-</button><button id="ed-op-up" type="button">+</button></div></div>
+      <div class="ed-actions"><button id="ed-reset" type="button" class="ed-reset">Reset</button><button id="ed-cancel" type="button">Cancel</button><button id="ed-save" type="button" class="ed-save">Save</button></div>
+      <small id="ed-hint">Drag controls to move them. Tap one to select it.</small>
     </div>
   </div>
 

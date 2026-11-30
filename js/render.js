@@ -4,7 +4,7 @@ import { formatTime, clamp } from './util.js';
 import { rayWall } from './physics.js';
 import { curW, shoulder, weaponLabel, jetNozzles } from './combat.js';
 import { standings } from './game.js';
-import { layoutButtons, sticks, STICK_R, isBtnDown, setHudButtons, mouseState } from './input.js';
+import { layoutButtons, sticks, STICK_R, isBtnDown, setHudButtons, mouseState, controlLayout, controls } from './input.js';
 import { drawTerrain } from './terrain.js';
 import { glowSprite, softSprite, scorchSprite, metalPattern, cratePattern, sandbagPattern, hazardPattern, trussPattern, backdrop, solidDeco, hexA } from './art.js';
 
@@ -1593,62 +1593,195 @@ function drawBoard() {
   });
 }
 
+// ---------- touch control icons (original line-art symbols) ----------
+function icon(id, x, y, size, col) {
+  const k = size / 24;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(k, k);
+  ctx.strokeStyle = col;
+  ctx.fillStyle = col;
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  switch (id) {
+    case 'jump': // stacked chevrons with a small flame
+      ctx.moveTo(-8, -1); ctx.lineTo(0, -9); ctx.lineTo(8, -1);
+      ctx.moveTo(-8, 6); ctx.lineTo(0, -2); ctx.lineTo(8, 6);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-3, 9); ctx.quadraticCurveTo(0, 15, 3, 9); ctx.quadraticCurveTo(0, 11, -3, 9);
+      ctx.fill();
+      break;
+    case 'nade': // grenade body, lever and pin ring
+      ctx.ellipse(0, 3, 7, 8.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-3, -6); ctx.lineTo(3, -6); ctx.lineTo(3, -9); ctx.lineTo(-3, -9); ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(3, -8); ctx.lineTo(9, -4);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(-6, -9, 2.6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-6, 3); ctx.lineTo(6, 3);
+      ctx.stroke();
+      break;
+    case 'melee': // combat blade
+      ctx.moveTo(-9, 9); ctx.lineTo(-5, 5);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-7, 3); ctx.lineTo(-3, 7);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-4, 4); ctx.lineTo(8, -8); ctx.lineTo(9, -9); ctx.lineTo(9, -6); ctx.lineTo(-2, 6); ctx.closePath();
+      ctx.fill();
+      break;
+    case 'reload': // two circular arrows
+      ctx.arc(0, 0, 8, -2.6, -0.3);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 8, 0.55, 2.85);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(8.5, -6); ctx.lineTo(7.6, -1.6); ctx.lineTo(3.4, -3.2);
+      ctx.moveTo(-8.5, 6); ctx.lineTo(-7.6, 1.6); ctx.lineTo(-3.4, 3.2);
+      ctx.stroke();
+      break;
+    case 'swap': // opposing arrows
+      ctx.moveTo(-9, -4); ctx.lineTo(8, -4); ctx.moveTo(4, -8); ctx.lineTo(8, -4); ctx.lineTo(4, 0);
+      ctx.moveTo(9, 5); ctx.lineTo(-8, 5); ctx.moveTo(-4, 1); ctx.lineTo(-8, 5); ctx.lineTo(-4, 9);
+      ctx.stroke();
+      break;
+    case 'zoom': // scope reticle
+      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.moveTo(0, -11); ctx.lineTo(0, -4); ctx.moveTo(0, 4); ctx.lineTo(0, 11);
+      ctx.moveTo(-11, 0); ctx.lineTo(-4, 0); ctx.moveTo(4, 0); ctx.lineTo(11, 0);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    case 'pick': // arrow down into a tray
+      ctx.moveTo(0, -10); ctx.lineTo(0, 3); ctx.moveTo(-5, -2); ctx.lineTo(0, 3); ctx.lineTo(5, -2);
+      ctx.moveTo(-9, 2); ctx.lineTo(-9, 8); ctx.lineTo(9, 8); ctx.lineTo(9, 2);
+      ctx.stroke();
+      break;
+    default:
+      break;
+  }
+  ctx.restore();
+}
+
+function drawStick(home, st, isAim, alpha, selected) {
+  const SR = home.r;
+  const ox = st ? st.ox : home.x;
+  const oy = st ? st.oy : home.y;
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = 'rgba(255,255,255,0.1)';
+  ctx.strokeStyle = selected ? '#f2a93b' : 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = selected ? 3 : 2;
+  ctx.beginPath();
+  ctx.arc(ox, oy, SR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  if (isAim) {
+    ctx.strokeStyle = 'rgba(255,90,70,0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(ox, oy, SR * 0.55, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  let kx = ox;
+  let ky = oy;
+  if (st) {
+    const dx = st.x - st.ox;
+    const dy = st.y - st.oy;
+    const d = Math.hypot(dx, dy);
+    const m = Math.min(d, SR);
+    if (d > 0) { kx = ox + (dx / d) * m; ky = oy + (dy / d) * m; }
+  }
+  ctx.fillStyle = st ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.32)';
+  ctx.beginPath();
+  ctx.arc(kx, ky, SR * 0.42, 0, Math.PI * 2);
+  ctx.fill();
+  // centre glyph: arrows for movement, reticle for aim
+  if (isAim) icon('zoom', kx, ky, SR * 0.42, 'rgba(20,24,30,0.55)');
+  else {
+    ctx.strokeStyle = 'rgba(20,24,30,0.5)';
+    ctx.lineWidth = 2.2;
+    const a = SR * 0.2;
+    ctx.beginPath();
+    for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+      const cx = kx + dx * a * 1.15;
+      const cy = ky + dy * a * 1.15;
+      ctx.moveTo(cx - dy * a * 0.35 - dx * a * 0.3, cy - dx * a * 0.35 - dy * a * 0.3);
+      ctx.lineTo(cx + dx * a * 0.25, cy + dy * a * 0.25);
+      ctx.lineTo(cx + dy * a * 0.35 - dx * a * 0.3, cy + dx * a * 0.35 - dy * a * 0.3);
+    }
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawControlButton(b, alpha, opts = {}) {
+  const down = opts.down;
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = down ? 'rgba(255,255,255,0.45)' : b.id === 'pick' ? 'rgba(60,140,220,0.75)' : 'rgba(10,14,20,0.42)';
+  ctx.strokeStyle = opts.selected ? '#f2a93b' : 'rgba(255,255,255,0.5)';
+  ctx.lineWidth = opts.selected ? 3 : 2;
+  if (b.wide) rr(b.x - b.r * 2.4, b.y - b.r * 0.7, b.r * 4.8, b.r * 1.4, b.r * 0.7);
+  else {
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+  }
+  ctx.fill();
+  ctx.stroke();
+  const col = opts.disabled ? 'rgba(255,255,255,0.35)' : '#ffffff';
+  if (b.wide) {
+    icon('pick', b.x - b.r * 1.55, b.y, b.r * 0.85, col);
+    text(opts.label || 'PICK UP', b.x + b.r * 0.35, b.y, Math.max(9, b.r * 0.36), col, 'center', 800, false);
+  } else {
+    icon(b.id, b.x, b.y - (opts.badge != null ? b.r * 0.08 : 0), b.r * 1.05, col);
+    if (opts.badge != null) text(String(opts.badge), b.x + b.r * 0.55, b.y + b.r * 0.5, Math.max(9, b.r * 0.42), '#ffd25a', 'center', 900, true);
+  }
+  ctx.globalAlpha = 1;
+}
+
 function drawTouch() {
   if (!G.touch) return;
   const btns = layoutButtons();
-  for (const k of ['L', 'R']) {
-    const st = sticks[k];
-    const { W, H, safe } = view;
-    const ox = st ? st.ox : k === 'L' ? safe.l + 130 : W - safe.r - 150;
-    const oy = st ? st.oy : H - safe.b - 130;
-    ctx.fillStyle = 'rgba(255,255,255,0.08)';
-    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(ox, oy, STICK_R, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    if (k === 'R') {
-      ctx.strokeStyle = 'rgba(255,90,70,0.35)';
-      ctx.beginPath();
-      ctx.arc(ox, oy, STICK_R * 0.55, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    let kx = ox;
-    let ky = oy;
-    if (st) {
-      const dx = st.x - st.ox;
-      const dy = st.y - st.oy;
-      const d = Math.hypot(dx, dy);
-      const m = Math.min(d, STICK_R);
-      if (d > 0) { kx = ox + (dx / d) * m; ky = oy + (dy / d) * m; }
-    }
-    ctx.fillStyle = st ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.3)';
-    ctx.beginPath();
-    ctx.arc(kx, ky, 26, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  const L = controlLayout();
+  const C = controls();
+  const alpha = C.opacity ?? 0.85;
+  drawStick(L.stickL, sticks.L, C.swap, alpha);
+  drawStick(L.stickR, sticks.R, !C.swap, alpha);
   const p = G.player;
   for (const b of btns) {
     if (b.show === false) continue;
-    const down = isBtnDown(b.id);
-    const disabled = b.id === 'nade' && !NADE_TYPES.some((t) => p.nades[t] > 0);
-    ctx.fillStyle = down ? 'rgba(255,255,255,0.45)' : b.id === 'pick' ? 'rgba(60,140,220,0.7)' : 'rgba(0,0,0,0.38)';
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-    ctx.lineWidth = 2;
-    if (b.wide) {
-      rr(b.x - b.r * 2.4, b.y - b.r * 0.7, b.r * 4.8, b.r * 1.4, b.r * 0.7);
-    } else {
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    const opts = { down: isBtnDown(b.id) };
+    if (b.id === 'nade') {
+      opts.disabled = !NADE_TYPES.some((t) => p.nades[t] > 0);
+      opts.badge = p.nades[p.nadeType];
     }
-    ctx.fill();
-    ctx.stroke();
-    let label = b.label;
-    if (b.id === 'pick' && G.pickPrompt) label = `PICK ${WEAPONS[G.pickPrompt.key].name.toUpperCase()}`;
-    if (b.id === 'nade') label = NADES[p.nadeType].name.toUpperCase();
-    if (b.id === 'zoom' && cam.zoom) label = 'UNZOOM';
-    text(label, b.x, b.y, b.r > 35 ? 13 : 9.5, disabled ? '#888' : '#fff', 'center', 800, false);
+    if (b.id === 'pick' && G.pickPrompt) opts.label = WEAPONS[G.pickPrompt.key].name.toUpperCase();
+    drawControlButton(b, alpha, opts);
+  }
+}
+
+// Layout editor preview: every control visible, the selected one highlighted.
+export function drawControlsEditor(work, selected) {
+  const L = controlLayout(work);
+  const alpha = work.opacity ?? 0.85;
+  ctx.fillStyle = 'rgba(8,10,14,0.25)';
+  ctx.fillRect(0, 0, view.W, view.H);
+  drawStick(L.stickL, null, work.swap, alpha, selected === 'stickL');
+  drawStick(L.stickR, null, !work.swap, alpha, selected === 'stickR');
+  for (const id of ['jump', 'nade', 'melee', 'reload', 'swap', 'zoom', 'pick']) {
+    drawControlButton({ id, ...L[id] }, alpha, { selected: selected === id, label: 'PICK UP' });
   }
 }
 
