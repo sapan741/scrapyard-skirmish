@@ -105,3 +105,36 @@ export function updateParticles(dt) {
     if (B[i].t <= 0) B.splice(i, 1);
   }
 }
+
+// Directed jet exhaust: hot core particles along the nozzle axis, inheriting the pilot's motion.
+export function exhaust(x, y, ex, ey, svx, svy, k) {
+  const sp = rand(260, 430) * (0.6 + 0.4 * k);
+  const jit = rand(-0.12, 0.12);
+  const dx = ex * Math.cos(jit) - ey * Math.sin(jit);
+  const dy = ex * Math.sin(jit) + ey * Math.cos(jit);
+  particle({ type: 'fire', x, y, vx: dx * sp + svx * 0.35, vy: dy * sp + svy * 0.35, life: rand(0.1, 0.2), size: rand(4.5, 7) * (0.7 + 0.3 * k), color: '#ff9a3c', g: 0 });
+  if (Math.random() < 0.12) {
+    particle({ type: 'smoke', x: x + dx * 14, y: y + dy * 14, vx: dx * sp * 0.25 + svx * 0.2, vy: dy * sp * 0.25 + svy * 0.2 - 20, life: rand(0.4, 0.8), size: rand(4, 7), color: 'rgba(150,140,130,', g: 0 });
+  }
+}
+
+// Jet blast hitting a surface: dust thrown sideways from the impact point.
+export function jetWash(x, y, ex, k) {
+  for (let i = 0; i < 2; i++) {
+    const side = Math.random() < 0.5 + ex * 0.4 ? 1 : -1;
+    particle({ type: 'smoke', x: x + rand(-4, 4), y: y - 3, vx: side * rand(120, 280) * k, vy: -rand(10, 70), life: rand(0.35, 0.7), size: rand(4, 8), color: 'rgba(170,150,120,', g: 0 });
+  }
+  if (Math.random() < 0.3) particle({ type: 'spark', x, y: y - 2, vx: rand(-200, 200), vy: -rand(60, 180), life: 0.2, size: 1, color: '#ffc070', g: 500 });
+}
+
+export function ignitionFx(x, y) {
+  for (let i = 0; i < 6; i++) particle({ type: 'fire', x, y: y + 4, vx: rand(-60, 60), vy: rand(80, 220), life: rand(0.12, 0.22), size: rand(5, 8), color: '#ff9a3c', g: 0 });
+  smoke(x, y + 8, 3, 6, 'rgba(150,140,130,');
+}
+
+export function landingFx(x, y, k) {
+  for (let i = 0; i < 8 * k; i++) {
+    const side = i % 2 ? 1 : -1;
+    particle({ type: 'smoke', x: x + side * rand(2, 8), y: y - 2, vx: side * rand(60, 200), vy: -rand(10, 60), life: rand(0.35, 0.6), size: rand(4, 7), color: 'rgba(170,150,120,', g: 0 });
+  }
+}
