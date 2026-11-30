@@ -1,6 +1,6 @@
-# Game server on Fly.io, Mumbai region.
+# Game server on Fly.io, Singapore region (Mumbai no longer takes new machines).
 app = "scrapyard-skirmish"
-primary_region = "bom"
+primary_region = "sin"
 
 [build]
   dockerfile = "Dockerfile"
