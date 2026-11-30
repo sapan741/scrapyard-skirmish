@@ -39,6 +39,7 @@ const DEFAULT = {
   passXp: 0,
   passClaimed: [],
   colors: [],
+  savedAt: 0,
 };
 
 let P = Object.assign({}, DEFAULT, store.get('profile', {}));
@@ -48,8 +49,23 @@ if (!Array.isArray(P.colors)) P.colors = [];
 // carry over the survival best from earlier versions
 P.survBest = Math.max(P.survBest || 0, store.get('survBest', 0));
 
-const save = () => store.set('profile', P);
+let onSave = null;
+export const setSaveHook = (fn) => { onSave = fn; };
+const save = () => {
+  P.savedAt = Date.now();
+  store.set('profile', P);
+  if (onSave) onSave();
+};
+// Replace the whole profile (used when the cloud copy is newer).
+export function loadProfile(data) {
+  P = Object.assign({}, DEFAULT, data || {});
+  if (!Array.isArray(P.unlocked)) P.unlocked = DEFAULT.unlocked.slice();
+  if (!Array.isArray(P.passClaimed)) P.passClaimed = [];
+  if (!Array.isArray(P.colors)) P.colors = [];
+  store.set('profile', P);
+}
 export const profile = () => P;
+export const touchProfile = () => save();
 
 export const xpForLevel = (lvl) => 100 + (lvl - 1) * 60;
 
