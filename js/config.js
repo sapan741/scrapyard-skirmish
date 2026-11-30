@@ -1,4 +1,4 @@
-export const VERSION = '3.3.0';
+export const VERSION = '3.4.0';
 
 export const PHYS = {
   GRAV: 1500,
@@ -29,7 +29,9 @@ export const MATCH = {
   respawn: 10,
   spawnProt: 2,
   regenDelay: 4,
-  regenRate: 14,
+  playerHp: 300, // the human player only
+  botHp: 100,
+  regenRate: 0.14, // fraction of max health per second
   survLives: 3,
 };
 

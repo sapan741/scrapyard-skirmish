@@ -45,7 +45,7 @@ export function makeSoldier(o) {
     skill: o.skill ?? 1,
     x: 0, y: 0, vx: 0, vy: 0, w: BODY.W, h: BODY.H,
     crouch: false, onGround: false, hitWall: 0, hitCeil: false,
-    maxHp: o.maxHp || 100, hp: 100, fuel: 100, fuelWait: 0,
+    maxHp: o.maxHp || (o.bot ? MATCH.botHp : MATCH.playerHp), hp: o.maxHp || (o.bot ? MATCH.botHp : MATCH.playerHp), fuel: 100, fuelWait: 0,
     alive: false, respawnT: 0.5, spawnProt: 0,
     aim: 0, facing: 1,
     weapons: [null, null], cur: 0,
@@ -596,11 +596,12 @@ export function handlePickups(s) {
     if (!sp.active || sp.kind === 'weapon') continue;
     if (Math.abs(sp.x - cx) > 26 || Math.abs(sp.y - 14 - cy) > 34) continue;
     if (sp.kind === 'health' && s.hp < s.maxHp) {
-      s.hp = Math.min(s.maxHp, s.hp + 50);
+      const heal = Math.round(s.maxHp * 0.5);
+      s.hp = Math.min(s.maxHp, s.hp + heal);
       s.burnT = 0;
       sp.active = false;
       sp.timer = sp.respawn;
-      if (s === G.player) { Snd.play('health', 0.9); message('+50 HP', '#7dff9a', 0.9, 20); }
+      if (s === G.player) { Snd.play('health', 0.9); message(`+${heal} HP`, '#7dff9a', 0.9, 20); }
     } else if (sp.kind === 'ammo' && needsAmmo(s)) {
       for (const w of s.weapons) if (w && w.res >= 0) w.res = Math.max(w.res, WEAPONS[w.key].reserve);
       for (const t of NADE_TYPES) s.nades[t] = Math.min(NADES[t].max, s.nades[t] + 1);
