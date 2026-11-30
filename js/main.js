@@ -13,7 +13,7 @@ const canvas = $('game');
 const ctx = canvas.getContext('2d');
 setContext(ctx);
 
-const DEFAULTS = { name: 'Player', mode: 'ffa', map: '2', bots: '5', skill: '1', color: PLAYER_COLORS[0] };
+const DEFAULTS = { name: 'Player', mode: 'ffa', map: '2', speed: 'normal', bots: '5', skill: '1', color: PLAYER_COLORS[0] };
 const settings = Object.assign({}, DEFAULTS, store.get('settings', {}));
 
 // ---------- sizing ----------
@@ -30,7 +30,9 @@ function measureSafe() {
 function resize() {
   view.W = window.innerWidth;
   view.H = window.innerHeight;
-  view.DPR = Math.min(window.devicePixelRatio || 1, 2);
+  // Phones render at up to 1.5x for smoother frame rates; desktops up to 2x.
+  const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+  view.DPR = Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2);
   canvas.width = Math.round(view.W * view.DPR);
   canvas.height = Math.round(view.H * view.DPR);
   canvas.style.width = view.W + 'px';
@@ -192,7 +194,7 @@ function frame(now) {
 }
 
 function drawMenuBackdrop(t) {
-  renderMenuScene(t, MAPS[0]);
+  renderMenuScene(t, MAPS[2]);
 }
 
 initNative();

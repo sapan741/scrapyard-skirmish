@@ -1,4 +1,4 @@
-// Solid format: [x, y, w, h, style]  style 0 = steel, 1 = hazard-striped steel, 2 = crate, 3 = sandbags.
+// Solid format: [x, y, w, h, style]  style 0 = steel, 1 = hazard-striped steel, 2 = crate, 3 = sandbags, 4 = storage tank, 5 = pipe.
 // Spawns and spots are [x, surfaceY, ...] where surfaceY is the top of the platform they stand on.
 
 function build(def) {
@@ -11,7 +11,9 @@ function build(def) {
     key: key || null,
     respawn: kind === 'weapon' ? 20 : kind === 'health' ? 18 : 15,
   }));
-  return { name: def.name, w: def.w, h: def.h, sky: def.sky, solids, spawns, spots };
+  const hazards = (def.hazards || []).map(([x, y, w, h, dps]) => ({ x, y, w, h, dps }));
+  const pads = (def.pads || []).map(([x, y, w, power]) => ({ x, y, w, power }));
+  return { name: def.name, w: def.w, h: def.h, sky: def.sky, solids, spawns, spots, hazards, pads };
 }
 
 const scrapyard = build({
@@ -120,4 +122,39 @@ const outpost = build({
   ],
 });
 
-export const MAPS = [scrapyard, catwalks, outpost];
+// Refinery: fuel tanks, a hollow central silo, pipe platforms, a toxic pit and jump pads.
+const RW = 3400;
+const refinery = build({
+  name: 'Refinery',
+  w: RW,
+  h: 1600,
+  sky: ['#0b1620', '#1d3a44', '#5f8a7a'],
+  solids: [
+    [0, 1540, RW, 60], [0, 0, RW, 30], [0, 0, 30, 1600], [RW - 30, 0, 30, 1600],
+    // toxic pit rims and the bridge over it
+    [1260, 1470, 40, 70], [2100, 1470, 40, 70], [1350, 1300, 700, 20, 1],
+    // central silo: hollow, entered at the bottom, rocket on the half floor, sniper on the roof
+    [1600, 620, 30, 430, 4], [1770, 620, 30, 430, 4], [1600, 1140, 200, 18], [1630, 880, 90, 18], [1580, 600, 240, 22, 1],
+    ...mirrored([
+      [250, 1100, 360, 440, 4], // storage tank
+      [620, 1200, 260, 20, 1], // catwalk
+      [1000, 1480, 60, 60, 2], // crate
+      [650, 900, 500, 26, 5], [100, 650, 420, 26, 5], [1000, 450, 400, 26, 5], // pipes
+    ], RW),
+  ],
+  hazards: [[1300, 1490, 800, 50, 35]],
+  pads: [[770, 1540, 60, 1150], [RW - 830, 1540, 60, 1150]],
+  spawns: [
+    [1700, 1140], [1450, 1300], [1950, 1300],
+    ...mirrorPts([[150, 1540], [700, 1540], [1150, 1540], [330, 1100], [800, 900], [200, 650]], RW),
+  ],
+  spots: [
+    [1700, 600, 'weapon', 'sniper'], [1670, 880, 'weapon', 'rocket'], [1700, 1300, 'health'],
+    [430, 1100, 'weapon', 'shotgun'], [RW - 430, 1100, 'weapon', 'smg'],
+    [1000, 900, 'weapon', 'assault'], [RW - 1000, 900, 'weapon', 'assault'],
+    [1200, 450, 'weapon', 'rail'], [RW - 1200, 450, 'weapon', 'flamer'],
+    ...mirrorPts([[450, 650, 'ammo'], [750, 1200, 'ammo'], [1100, 450, 'health']], RW),
+  ],
+});
+
+export const MAPS = [scrapyard, catwalks, outpost, refinery];

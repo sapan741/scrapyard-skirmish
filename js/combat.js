@@ -253,6 +253,7 @@ export function weaponLabel(key) {
   if (key === 'melee') return 'Melee';
   if (key === 'fall') return 'Fell';
   if (key === 'burn') return 'Flamer';
+  if (key === 'toxic') return 'Sludge';
   if (NADES[key]) return NADES[key].name;
   if (WEAPONS[key]) return WEAPONS[key].name;
   return String(key);

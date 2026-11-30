@@ -41,6 +41,7 @@ export const G = {
   sndBudget: 0,
   hooks: {},
   lowFx: false,
+  speed: 0.8,
 };
 
 export const cam = { x: 0, y: 0, scale: 1, vw: 1300, vh: 740, zoom: false };

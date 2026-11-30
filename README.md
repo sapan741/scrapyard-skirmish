@@ -5,11 +5,12 @@ A 2D jetpack arena shooter that runs in any modern browser. Touch-first on iPhon
 ## Features
 
 - **Modes:** Deathmatch (first to 20 kills or 5 minutes), Team Deathmatch (Red vs Blue, first to 40), Survival (endless bot waves, 3 lives, extra life every 5 waves, best score saved locally)
-- **Maps:** Outpost (two mirrored bases, central bunker with sniper nest, tunnel underneath), Scrapyard (wide arena) and Catwalks (tall, vertical layout)
+- **Maps:** Outpost (two mirrored bases, central bunker with sniper nest, tunnel underneath), Refinery (fuel tanks, hollow central silo, pipe platforms, toxic sludge pit, jump pads), Catwalks (tall, vertical layout) and Scrapyard (wide arena)
 - **Weapons (8):** Pistol, SMG, Assault, Shotgun, Sniper (scope zoom, 2x headshots), Rocket (splash), Flamer (burn damage), Railgun (piercing hitscan)
 - **Two weapon slots** with swap, reload, magazines and reserve ammo; dropped weapons on death; weapon spawns on the map
 - **Grenades:** Frag, proximity Mine (sticks to surfaces), Gas (damage cloud)
-- **Movement:** jetpack with fuel, jump, crouch (smaller hitbox, tighter spread), melee
+- **Game speed:** Slow, Normal or Fast (simulation only; respawn and match timers stay in real seconds)
+- **Movement:** jetpack with fuel and gimballed thrusters, jump, crouch (smaller hitbox, tighter spread), melee
 - **Health regeneration** after 4 seconds without damage, health packs and ammo crates
 - **Bots** with three skill levels: target selection, line-of-sight checks, aim error and reaction time, platform-edge navigation, item seeking, grenade use, dodging
 - **HUD:** health and fuel bars, grenade selector, timer and score, minimap radar (enemies show when close or firing), kill feed with headshot tags, damage numbers, hit markers, damage direction indicators, multi-kill callouts, scoreboard, end-of-match stats (K/D, accuracy, best streak)

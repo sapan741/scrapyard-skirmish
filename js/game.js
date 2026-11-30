@@ -1,10 +1,10 @@
 import { G, cam, view, resetWorld, message } from './state.js';
-import { PHYS, BODY, MATCH, WEAPONS, BOT_NAMES, FFA_COLORS, TEAM_COLORS, SURV_COLOR, SURV_POOL, NADES, NADE_TYPES } from './config.js';
+import { SPEEDS, PHYS, BODY, MATCH, WEAPONS, BOT_NAMES, FFA_COLORS, TEAM_COLORS, SURV_COLOR, SURV_POOL, NADES, NADE_TYPES } from './config.js';
 import { MAPS } from './maps.js';
 import { clamp, approach, shuffle, pick, store, lerp } from './util.js';
 import { moveBody, overlapSolid } from './physics.js';
 import { Snd } from './audio.js';
-import { fire, updateParticles, exhaust, jetWash, ignitionFx, landingFx } from './fx.js';
+import { fire, updateParticles, exhaust, jetWash, ignitionFx, landingFx, padFx } from './fx.js';
 import { rayWall } from './physics.js';
 import {
   makeSoldier, spawnSoldier, tryFire, startReload, finishReload, swapWeapon, throwNade, melee, hurt, kill,
@@ -60,7 +60,7 @@ function updateThrusters(s, dt) {
 function updateSoldier(s, dt) {
   if (!s.alive) {
     if (Number.isFinite(s.respawnT)) {
-      s.respawnT -= dt;
+      s.respawnT -= dt / G.speed;
       if (s.respawnT <= 0) spawnSoldier(s);
     }
     return;
@@ -126,6 +126,26 @@ function updateSoldier(s, dt) {
     if (Math.random() < 0.5) fire(s.x + Math.random() * s.w, s.y + Math.random() * s.h, 1, 6);
   }
   if (!s.alive) return;
+  // map features: toxic sludge and jump pads
+  for (const hz of G.map.hazards) {
+    if (s.x < hz.x + hz.w && s.x + s.w > hz.x && s.y < hz.y + hz.h && s.y + s.h > hz.y) {
+      s.lastHurt = G.time;
+      hurt(s, hz.dps * dt, null, 'toxic', { silent: true });
+      if (Math.random() < 0.3) fire(s.x + Math.random() * s.w, s.y + s.h - 4, 1, 4);
+      if (!s.alive) return;
+    }
+  }
+  if (s.onGround) {
+    const feet = s.y + s.h;
+    for (const pd of G.map.pads) {
+      if (Math.abs(feet - pd.y) < 3 && s.x + s.w > pd.x + 4 && s.x < pd.x + pd.w - 4) {
+        s.vy = -pd.power;
+        s.onGround = false;
+        padFx(pd.x + pd.w / 2, pd.y);
+        Snd.play('pad', s === G.player ? 0.9 : volAt(s.x, s.y) * 0.5);
+      }
+    }
+  }
   handlePickups(s);
   if (s.y > G.map.h + 200) kill(s, null, 'fall', false);
 }
@@ -140,6 +160,7 @@ export function startMatch(settings) {
   G.solids = G.map.solids;
   G.spots = G.map.spots.map((s) => ({ ...s, active: true, timer: 0 }));
   G.clock = MATCH.time;
+  G.speed = SPEEDS[settings.speed] || SPEEDS.normal;
   const skill = +settings.skill;
   const nb = clamp(+settings.bots || 5, 1, 11);
   const names = shuffle(BOT_NAMES);
@@ -271,15 +292,16 @@ export function endMatch() {
 
 // ---------------- Per-frame ----------------
 
-export function update(dt) {
+export function update(realDt) {
+  let dt = realDt * G.speed;
   if (G.ending > 0) {
-    G.ending -= dt;
+    G.ending -= realDt;
     if (G.ending <= 0) { endMatch(); return; }
     dt *= 0.35;
   }
   G.time += dt;
   if (G.mode !== 'surv' && !G.ending) {
-    G.clock -= dt;
+    G.clock -= realDt;
     if (G.clock <= 0) { G.clock = 0; G.ending = 1.5; }
   }
 
@@ -292,11 +314,11 @@ export function update(dt) {
   if (G.mode === 'surv' && !G.ending) {
     const alive = G.soldiers.filter((s) => s !== G.player && s.alive).length;
     if (G.waveQueue > 0) {
-      G.spawnT -= dt;
+      G.spawnT -= realDt;
       if (G.spawnT <= 0 && alive < 6) { spawnWaveBot(); G.waveQueue--; G.spawnT = 1.3; }
     } else if (alive === 0) {
       if (G.waveT <= 0) { G.waveT = 3.5; message('WAVE CLEARED', '#7dff9a', 2, 28); }
-      G.waveT -= dt;
+      G.waveT -= realDt;
       if (G.waveT <= 0.0001) startWave(G.wave + 1);
     }
   }

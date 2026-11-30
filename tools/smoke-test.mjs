@@ -47,7 +47,7 @@ G.hooks.onEnd = (res) => { ended = res; };
 
 function run(mode, map, bots, seconds, autopilot) {
   ended = null;
-  startMatch({ name: 'Tester', mode, map: String(map), bots: String(bots), skill: '2', color: '#f2a93b' });
+  startMatch({ name: 'Tester', mode, map: String(map), bots: String(bots), skill: '2', color: '#f2a93b', speed: 'normal' });
   if (autopilot) {
     // Let the AI drive the player too, so every system gets exercised.
     const p = G.player;
@@ -89,7 +89,7 @@ function run(mode, map, bots, seconds, autopilot) {
   return { kills, ended };
 }
 
-for (const map of [0, 1, 2]) {
+for (const map of [0, 1, 2, 3]) {
   run('ffa', map, 5, 240, true);
   run('tdm', map, 7, 240, true);
   run('surv', map, 0, 240, true);
