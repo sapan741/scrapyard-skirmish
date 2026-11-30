@@ -6,7 +6,7 @@ import { MAPS } from '../js/maps.js';
 import { BODY, WEAPONS } from '../js/config.js';
 import { overlapSolid, pointInSolid } from '../js/physics.js';
 import { startMatch, update, frameTimers, updateCamera } from '../js/game.js';
-import { setContext, renderWorld, renderHUD } from '../js/render.js';
+import { setContext, renderWorld, renderHUD, renderMenuScene } from '../js/render.js';
 import { makeSoldier } from '../js/combat.js';
 
 let failures = 0;
@@ -24,6 +24,7 @@ const ctxStub = new Proxy({}, {
   set(t, k, v) { t[k] = v; return true; },
 });
 setContext(ctxStub);
+globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctxStub }) };
 view.W = 900; view.H = 420;
 
 // ---- static map validation ----
@@ -93,6 +94,8 @@ for (const map of [0, 1]) {
   run('tdm', map, 7, 240, true);
   run('surv', map, 0, 240, true);
 }
+renderMenuScene(3, MAPS[0]);
+renderMenuScene(5, MAPS[1]);
 // Long FFA to make sure a match actually reaches its end condition.
 const long = run('ffa', 0, 9, 400, true);
 if (!long.ended) fail('long FFA did not end (kill limit or timer)');

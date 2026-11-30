@@ -14,6 +14,7 @@ export const G = {
   drops: [],
   spots: [],
   particles: [],
+  decals: [],
   corpses: [],
   beams: [],
   dmgNums: [],
@@ -39,6 +40,7 @@ export const G = {
   nextId: 1,
   sndBudget: 0,
   hooks: {},
+  lowFx: false,
 };
 
 export const cam = { x: 0, y: 0, scale: 1, vw: 1300, vh: 740, zoom: false };
@@ -51,6 +53,7 @@ export function resetWorld() {
   G.clouds = [];
   G.drops = [];
   G.particles = [];
+  G.decals = [];
   G.corpses = [];
   G.beams = [];
   G.dmgNums = [];

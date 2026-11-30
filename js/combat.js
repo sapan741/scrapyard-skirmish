@@ -3,7 +3,7 @@ import { BODY, MATCH, WEAPONS, NADES, NADE_TYPES } from './config.js';
 import { rand, pick } from './util.js';
 import { segRect, rayWall, los, overlapSolid, boxPhys } from './physics.js';
 import { Snd } from './audio.js';
-import { sparks, smoke, fire, debris, shell, flash, explosionFx, shakeAt, particle } from './fx.js';
+import { sparks, smoke, fire, debris, shell, flash, explosionFx, shakeAt, particle, decal } from './fx.js';
 
 export function isEnemy(a, b) {
   if (!a || !b || a === b) return false;
@@ -205,7 +205,7 @@ function railShot(s, sh, ang, d) {
   const ex = sh.x + dx * tw;
   const ey = sh.y + dy * tw;
   G.beams.push({ x0: sh.x, y0: sh.y, x1: ex, y1: ey, t: 0.35, max: 0.35 });
-  if (tw < 1) sparks(ex, ey, 10, '#8ff3ff', 320);
+  if (tw < 1) { sparks(ex, ey, 10, '#8ff3ff', 320); decal(ex, ey, 'hole', 4); }
 }
 
 export function hurt(v, dmg, a, key, o = {}) {
@@ -407,7 +407,7 @@ export function updateBullets(dt) {
         }
       } else if (b.kind === 'rocket') explode(bx, by, b.owner, 'rocket');
       else if (b.kind === 'flame') smoke(bx, by, 1, 6);
-      else sparks(bx, by, 4);
+      else { sparks(bx, by, 4); decal(hx, hy, 'hole', b.key === 'sniper' ? 4 : 2.6); }
       B.splice(i, 1);
       continue;
     }

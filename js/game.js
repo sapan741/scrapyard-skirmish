@@ -281,7 +281,7 @@ export function frameTimers(dt) {
 
 export function computeScale() {
   const { W, H } = view;
-  let s = G.touch ? Math.max(W / 1100, H / 600) : Math.max(W / 1300, H / 740);
+  let s = G.touch ? Math.max(W / 1100, H / 600) : Math.max(W / 1150, H / 660);
   const p = G.player;
   if (cam.zoom && p && p.alive && curW(p) && WEAPONS[curW(p).key].zoom) s /= 1.6;
   return s;
