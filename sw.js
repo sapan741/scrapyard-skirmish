@@ -1,9 +1,10 @@
 // Bump CACHE on every release so clients pick up new files.
-const CACHE = 'scrapyard-v2.5.0';
+const CACHE = 'scrapyard-v2.6.0';
 const ASSETS = [
   './',
   './index.html',
   './css/style.css',
+  './css/lobby.css',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-192.png',

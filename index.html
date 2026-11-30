@@ -18,57 +18,54 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/lobby.css">
 </head>
 <body>
   <canvas id="game" aria-label="Game"></canvas>
   <div id="safe-probe" aria-hidden="true"></div>
 
-  <div id="menu" class="overlay">
-    <div class="panel">
-      <header>
-        <h1>SCRAPYARD <span>SKIRMISH</span></h1>
-        <p class="sub">Jetpack arena shooter</p>
-      </header>
-      <div class="grid">
-        <div class="row"><label for="pname">Name</label><input id="pname" maxlength="12" autocomplete="off" spellcheck="false"></div>
-        <div class="row"><label>Mode</label>
-          <div class="seg" data-key="mode"><button type="button" data-v="ffa">Deathmatch</button><button type="button" data-v="tdm">Team DM</button><button type="button" data-v="surv">Survival</button></div>
-        </div>
-        <div class="row"><label>Map</label>
-          <div class="seg" data-key="map"><button type="button" data-v="2">Outpost</button><button type="button" data-v="3">Refinery</button><button type="button" data-v="1">Catwalks</button><button type="button" data-v="0">Scrapyard</button></div>
-        </div>
-        <div class="row" id="row-bots"><label>Bots</label>
-          <div class="seg" data-key="bots"><button type="button" data-v="3">3</button><button type="button" data-v="5">5</button><button type="button" data-v="7">7</button><button type="button" data-v="9">9</button></div>
-        </div>
-        <div class="row"><label>Skill</label>
-          <div class="seg" data-key="skill"><button type="button" data-v="0">Easy</button><button type="button" data-v="1">Normal</button><button type="button" data-v="2">Hard</button></div>
-        </div>
-        <div class="row"><label>Speed</label>
-          <div class="seg" data-key="speed"><button type="button" data-v="slow">Slow</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="fast">Fast</button></div>
-        </div>
-        <div class="row"><label>Color</label><div class="seg colors" id="colors" data-key="color"></div></div>
+  <div id="menu" class="overlay lobby">
+    <div class="lobby-grid">
+      <div class="hero-col">
+        <canvas id="hero" aria-label="Your soldier"></canvas>
+        <div class="seg colors" id="colors" data-key="color"></div>
+        <input id="pname" maxlength="12" autocomplete="off" spellcheck="false" aria-label="Player name">
       </div>
-      <p id="best" class="best"></p>
-      <button id="play" class="big" type="button">DROP IN</button>
-      <details class="help">
-        <summary>Controls</summary>
+      <div class="main-col">
+        <h1 class="logo"><span class="l1">SCRAPYARD</span><span class="l2">SKIRMISH</span></h1>
+        <button class="mode-btn primary" type="button" data-mode="ffa"><b>QUICK PLAY</b><small>Deathmatch vs 3 bots</small></button>
+        <button class="mode-btn" type="button" data-mode="tdm"><b>TEAM BATTLE</b><small>2 vs 2</small></button>
+        <button class="mode-btn" type="button" data-mode="surv"><b>SURVIVAL</b><small id="best">Endless waves</small></button>
+        <div class="opt-rows">
+          <div class="opt"><span>Skill</span><div class="seg" data-key="skill"><button type="button" data-v="0">Easy</button><button type="button" data-v="1">Normal</button><button type="button" data-v="2">Hard</button></div></div>
+          <div class="opt"><span>Speed</span><div class="seg" data-key="speed"><button type="button" data-v="slow">Slow</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="fast">Fast</button></div></div>
+        </div>
+        <div class="lobby-foot">
+          <button id="menu-mute" class="chip" type="button">Sound: On</button>
+          <button id="help-btn" class="chip" type="button">Controls</button>
+          <span id="version"></span>
+        </div>
+      </div>
+    </div>
+    <div id="help" class="help-pop hidden" role="dialog" aria-label="Controls">
+      <div class="panel">
         <div class="cols">
           <div>
             <h3>Touch</h3>
             <p>Left stick: move. Push up to jetpack, pull down to crouch.</p>
             <p>Right stick: aim. Push past the inner ring to fire.</p>
-            <p>JUMP (hold for jetpack), SWAP, RELOAD, MELEE, NADE. Tap the grenade bar to change type. ZOOM appears with the sniper.</p>
+            <p>JUMP (hold for jetpack), SWAP, RELOAD, MELEE, grenade. Tap the grenade box to change type. ZOOM appears with the sniper.</p>
           </div>
           <div>
             <h3>Keyboard and mouse</h3>
             <p>A/D move, W or Space jump and jetpack, S crouch.</p>
             <p>Mouse aim, click or F fire, right-click or Z zoom.</p>
-            <p>Q or wheel swap, 1/2 slots, R reload, G grenade, X grenade type, V melee, E pick up.</p>
+            <p>Q or wheel swap, R reload, G grenade, X grenade type, V melee, E pick up.</p>
             <p>Tab scoreboard, Esc pause, M mute.</p>
           </div>
         </div>
-      </details>
-      <p class="foot"><span id="version"></span></p>
+        <button id="help-close" class="big" type="button">Got it</button>
+      </div>
     </div>
   </div>
 

@@ -4,7 +4,7 @@ import { store, escapeHtml } from './util.js';
 import { Snd } from './audio.js';
 import { startMatch, update, frameTimers, updateCamera } from './game.js';
 import { bindInput, readPlayerInput, clearInput } from './input.js';
-import { setContext, renderWorld, renderHUD, renderMenuScene } from './render.js';
+import { setContext, renderWorld, renderHUD, renderMenuScene, drawHero } from './render.js';
 import { MAPS } from './maps.js';
 import { initNative, isNative, buzz } from './native.js';
 
@@ -13,7 +13,7 @@ const canvas = $('game');
 const ctx = canvas.getContext('2d');
 setContext(ctx);
 
-const DEFAULTS = { name: 'Player', mode: 'ffa', map: '2', speed: 'normal', bots: '5', skill: '1', color: PLAYER_COLORS[0] };
+const DEFAULTS = { name: 'Player', mode: 'ffa', map: '0', speed: 'normal', bots: '3', skill: '1', color: PLAYER_COLORS[0] };
 const settings = Object.assign({}, DEFAULTS, store.get('settings', {}));
 
 // ---------- sizing ----------
@@ -70,7 +70,14 @@ function initMenu() {
       });
     });
   });
-  $('play').addEventListener('click', play);
+  document.querySelectorAll('.mode-btn').forEach((btn) => btn.addEventListener('click', () => {
+    settings.mode = btn.dataset.mode;
+    store.set('settings', settings);
+    play();
+  }));
+  $('menu-mute').addEventListener('click', toggleMute);
+  $('help-btn').addEventListener('click', () => show('help', true));
+  $('help-close').addEventListener('click', () => show('help', false));
   $('resume').addEventListener('click', () => setPaused(false));
   $('restart').addEventListener('click', () => { show('pause', false); play(); });
   $('quit').addEventListener('click', toMenu);
@@ -83,13 +90,27 @@ function initMenu() {
 }
 
 function syncMenu() {
-  $('row-bots').classList.toggle('hidden', settings.mode === 'surv');
   const best = store.get('survBest', 0);
-  $('best').textContent = settings.mode === 'surv' && best ? `Best survival score: ${best}` : '';
+  $('best').textContent = best ? `Best score ${best}` : 'Endless waves';
+}
+
+// Lobby hero preview canvas
+const heroCanvas = $('hero');
+const heroCtx = heroCanvas.getContext('2d');
+function drawHeroFrame(t) {
+  const r = heroCanvas.getBoundingClientRect();
+  if (!r.width) return;
+  const w = Math.round(r.width * view.DPR);
+  const h = Math.round(r.height * view.DPR);
+  if (heroCanvas.width !== w || heroCanvas.height !== h) { heroCanvas.width = w; heroCanvas.height = h; }
+  heroCtx.setTransform(1, 0, 0, 1, 0, 0);
+  drawHero(heroCtx, w, h, settings.color, t);
 }
 
 function syncMute() {
-  $('mute').textContent = Snd.muted ? 'Sound: Off' : 'Sound: On';
+  const label = Snd.muted ? 'Sound: Off' : 'Sound: On';
+  $('mute').textContent = label;
+  $('menu-mute').textContent = label;
 }
 
 function toggleMute() {
@@ -112,6 +133,7 @@ function play() {
   tryFullscreen();
   clearInput();
   show('menu', false);
+  show('help', false);
   show('end', false);
   show('pause', false);
   G.touch = matchMedia('(pointer: coarse)').matches;
@@ -194,7 +216,8 @@ function frame(now) {
 }
 
 function drawMenuBackdrop(t) {
-  renderMenuScene(t, MAPS[2]);
+  renderMenuScene(t, MAPS[0]);
+  drawHeroFrame(t);
 }
 
 initNative();

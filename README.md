@@ -4,8 +4,8 @@ A 2D jetpack arena shooter that runs in any modern browser. Touch-first on iPhon
 
 ## Features
 
-- **Modes:** Deathmatch (first to 20 kills or 5 minutes), Team Deathmatch (Red vs Blue, first to 40), Survival (endless bot waves, 3 lives, extra life every 5 waves, best score saved locally)
-- **Maps:** Outpost (two mirrored bases, central bunker with sniper nest, tunnel underneath), Refinery (fuel tanks, hollow central silo, pipe platforms, toxic sludge pit, jump pads), Catwalks (tall, vertical layout) and Scrapyard (wide arena)
+- **Modes:** Quick Play deathmatch vs 3 bots (first to 20 kills or 5 minutes), Team Battle 2 vs 2 (first to 40), Survival (endless bot waves, 3 lives, extra life every 5 waves, best score saved locally)
+- **Map:** Outpost (two mirrored bases, central bunker with sniper nest, tunnel underneath)
 - **Weapons (8):** Pistol, SMG, Assault, Shotgun, Sniper (scope zoom, 2x headshots), Rocket (splash), Flamer (burn damage), Railgun (piercing hitscan)
 - **Two weapon slots** with swap, reload, magazines and reserve ammo; dropped weapons on death; weapon spawns on the map
 - **Grenades:** Frag, proximity Mine (sticks to surfaces), Gas (damage cloud)
