@@ -299,6 +299,7 @@ function renderAccount(st) {
   let msg;
   if (st.error && !u) msg = 'Cloud save is offline. Progress is kept on this device.';
   else if (!u) msg = 'Connecting...';
+  else if (u.guest && st.lost) msg = 'You were signed out on this device. Sign in with Google again to load your saved progress.';
   else if (u.guest && native) msg = 'Playing as <b>guest</b>. Progress is backed up to the cloud for this install.';
   else if (u.guest) msg = 'Playing as <b>guest</b>. Progress is backed up, but sign in to keep it if you change or reset your phone.';
   else msg = `Signed in as <b>${escapeHtml(u.email || u.name || 'player')}</b>. Progress syncs across your devices.`;

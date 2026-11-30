@@ -23,7 +23,18 @@ async function loadSdk() {
     import(`${SDK}/firebase-firestore.js`),
   ]);
   const a = app.initializeApp(FIREBASE_CONFIG);
-  fb = { app: a, A: auth, F: fs, auth: auth.getAuth(a), db: fs.getFirestore(a) };
+  // Keep the session in localStorage first: IndexedDB sessions are not reliably kept
+  // by iPhone home-screen apps between launches. IndexedDB remains the fallback.
+  let au;
+  try {
+    au = auth.initializeAuth(a, {
+      persistence: [auth.browserLocalPersistence, auth.indexedDBLocalPersistence],
+      popupRedirectResolver: auth.browserPopupRedirectResolver,
+    });
+  } catch (e) {
+    au = auth.getAuth(a);
+  }
+  fb = { app: a, A: auth, F: fs, auth: au, db: fs.getFirestore(a) };
   return fb;
 }
 
@@ -35,6 +46,8 @@ export async function initCloud(h) {
     const { A, auth } = await loadSdk();
     A.onAuthStateChanged(auth, async (u) => {
       state.user = u ? { uid: u.uid, guest: u.isAnonymous, email: u.email || '', name: u.displayName || '' } : null;
+      if (u && !u.isAnonymous) { try { localStorage.setItem('ssk_google', u.email || '1'); } catch (e) { /* ignore */ } }
+      state.lost = !!(u && u.isAnonymous && (() => { try { return localStorage.getItem('ssk_google'); } catch (e) { return null; } })());
       state.ready = true;
       emit();
       if (u) await pull();
@@ -121,5 +134,6 @@ export async function signInGoogle() {
 export async function signOutCloud() {
   if (!fb) return;
   await push(true);
+  try { localStorage.removeItem('ssk_google'); } catch (e) { /* ignore */ }
   await fb.A.signOut(fb.auth);
 }
