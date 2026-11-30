@@ -1612,3 +1612,18 @@ export function drawHero(c2d, w, h, color, t) {
   ctx = prev;
   G.solids = prevSolids;
 }
+
+// Weapon icon for menus, centred in its own canvas.
+export function drawGunIcon(c2d, w, h, key) {
+  const prev = ctx;
+  ctx = c2d;
+  ctx.clearRect(0, 0, w, h);
+  const d = WEAPONS[key];
+  const span = d.len + 30;
+  const sc = Math.min((w * 0.86) / span, (h * 0.8) / 22);
+  ctx.save();
+  ctx.translate(w / 2 - (d.len / 2 - 6) * sc, h / 2);
+  drawGun(key, sc);
+  ctx.restore();
+  ctx = prev;
+}

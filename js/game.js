@@ -171,6 +171,7 @@ export function startMatch(settings) {
     team: 'A',
     bot: false,
     lives: G.mode === 'surv' ? MATCH.survLives : Infinity,
+    primary: settings.loadout && WEAPONS[settings.loadout] ? settings.loadout : 'assault',
   });
   G.player = player;
   G.soldiers.push(player);
@@ -268,7 +269,7 @@ export function endMatch() {
   const res = {
     mode: G.mode,
     map: G.map.name,
-    rows: standings().map((s) => ({ name: s.name, color: s.color, team: s.team, kills: s.kills, deaths: s.deaths, you: s === p, acc: s.shots ? Math.round((100 * s.hits) / s.shots) : 0, streak: s.bestStreak })),
+    rows: standings().map((s) => ({ name: s.name, color: s.color, team: s.team, kills: s.kills, deaths: s.deaths, you: s === p, shots: s.shots, hits: s.hits, acc: s.shots ? Math.round((100 * s.hits) / s.shots) : 0, streak: s.bestStreak })),
     teamScore: { ...G.teamScore },
     wave: G.wave,
     score: G.score,

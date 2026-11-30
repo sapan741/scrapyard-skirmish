@@ -24,50 +24,140 @@
   <canvas id="game" aria-label="Game"></canvas>
   <div id="safe-probe" aria-hidden="true"></div>
 
-  <div id="menu" class="overlay lobby">
-    <div class="lobby-grid">
-      <div class="hero-col">
-        <canvas id="hero" aria-label="Your soldier"></canvas>
-        <div class="seg colors" id="colors" data-key="color"></div>
-        <input id="pname" maxlength="12" autocomplete="off" spellcheck="false" aria-label="Player name">
+  <!-- Loading -->
+  <div id="loading" class="screen loading">
+    <div class="load-inner">
+      <h1 class="logo"><span class="l1">SCRAPYARD</span><span class="l2">SKIRMISH</span></h1>
+      <div class="load-track"><canvas id="load-hero"></canvas><div class="load-bar"><i id="load-fill"></i></div></div>
+      <p id="load-tip" class="load-tip">Loading</p>
+    </div>
+  </div>
+
+  <!-- Lobby -->
+  <div id="menu" class="screen lobby hidden">
+    <div class="topbar">
+      <button id="profile-card" class="profile-card" type="button" aria-label="Open profile">
+        <canvas id="avatar-mini"></canvas>
+        <span class="pc-text"><b id="pc-name">Player</b><span class="pc-rank" id="pc-rank">Recruit</span>
+          <span class="xpline"><span class="lvl" id="pc-level">1</span><span class="xpbar"><i id="pc-xp"></i></span></span></span>
+      </button>
+      <button id="settings-btn" class="icon-btn" type="button" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.7 7.7 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.7 7.7 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+      </button>
+      <div class="lobby-logo"><span class="l1">SCRAPYARD</span><span class="l2">SKIRMISH</span></div>
+      <div class="coins" aria-label="Coins"><i class="coin"></i><b id="coin-count">0</b></div>
+    </div>
+
+    <div class="lobby-body">
+      <div class="side left">
+        <button class="tile" type="button" data-go="profile"><canvas id="tile-avatar"></canvas><span>Profile</span></button>
+        <button class="tile" type="button" data-go="armory"><canvas id="tile-gun"></canvas><span>Armory</span></button>
+        <button class="tile" type="button" data-go="pass"><span class="pass-ico"><b id="tile-pass-tier">0</b><small>TIER</small></span><span>Battle Pass</span><em id="pass-badge" class="badge hidden">0</em></button>
       </div>
-      <div class="main-col">
-        <h1 class="logo"><span class="l1">SCRAPYARD</span><span class="l2">SKIRMISH</span></h1>
-        <button class="mode-btn primary" type="button" data-mode="ffa"><b>QUICK PLAY</b><small>Deathmatch vs 3 bots</small></button>
-        <button class="mode-btn" type="button" data-mode="tdm"><b>TEAM BATTLE</b><small>2 vs 2</small></button>
-        <button class="mode-btn" type="button" data-mode="surv"><b>SURVIVAL</b><small id="best">Endless waves</small></button>
-        <div class="opt-rows">
-          <div class="opt"><span>Skill</span><div class="seg" data-key="skill"><button type="button" data-v="0">Easy</button><button type="button" data-v="1">Normal</button><button type="button" data-v="2">Hard</button></div></div>
-          <div class="opt"><span>Speed</span><div class="seg" data-key="speed"><button type="button" data-v="slow">Slow</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="fast">Fast</button></div></div>
-        </div>
-        <div class="lobby-foot">
-          <button id="menu-mute" class="chip" type="button">Sound: On</button>
-          <button id="help-btn" class="chip" type="button">Controls</button>
-          <span id="version"></span>
-        </div>
+      <div class="stage"><canvas id="hero"></canvas></div>
+      <div class="side right">
+        <button class="tile" id="daily-tile" type="button"><canvas id="tile-crate"></canvas><span id="daily-label">Free reward</span><em id="daily-badge" class="badge">FREE</em></button>
+        <button class="tile" type="button" id="help-btn"><span class="tile-q">?</span><span>How to play</span></button>
       </div>
     </div>
-    <div id="help" class="help-pop hidden" role="dialog" aria-label="Controls">
-      <div class="panel">
-        <div class="cols">
-          <div>
-            <h3>Touch</h3>
-            <p>Left stick: move. Push up to jetpack, pull down to crouch.</p>
-            <p>Right stick: aim. Push past the inner ring to fire.</p>
-            <p>JUMP (hold for jetpack), SWAP, RELOAD, MELEE, grenade. Tap the grenade box to change type. ZOOM appears with the sniper.</p>
-          </div>
-          <div>
-            <h3>Keyboard and mouse</h3>
-            <p>A/D move, W or Space jump and jetpack, S crouch.</p>
-            <p>Mouse aim, click or F fire, right-click or Z zoom.</p>
-            <p>Q or wheel swap, R reload, G grenade, X grenade type, V melee, E pick up.</p>
-            <p>Tab scoreboard, Esc pause, M mute.</p>
-          </div>
-        </div>
-        <button id="help-close" class="big" type="button">Got it</button>
+
+    <div class="lobby-bottom">
+      <button class="loadout" type="button" data-go="armory"><canvas id="loadout-gun"></canvas><span><small>Loadout</small><b id="loadout-name">Assault</b></span></button>
+      <div class="modes" role="radiogroup" aria-label="Game mode">
+        <button class="mode" type="button" data-mode="ffa"><b>Quick Play</b><small>vs 3 bots</small></button>
+        <button class="mode" type="button" data-mode="tdm"><b>Team Battle</b><small>2 vs 2</small></button>
+        <button class="mode" type="button" data-mode="surv"><b>Survival</b><small id="best">Endless waves</small></button>
+      </div>
+      <button id="battle" class="battle" type="button">BATTLE</button>
+    </div>
+  </div>
+
+  <!-- Armory -->
+  <div id="armory" class="screen page hidden">
+    <div class="page-top">
+      <button class="back" type="button" data-go="menu" aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M15.5 4 7.5 12l8 8 1.8-1.8L11.1 12l6.2-6.2z"/></svg></button>
+      <h2 class="page-title">Armory</h2>
+      <div class="coins"><i class="coin"></i><b class="coin-count">0</b></div>
+    </div>
+    <div class="tabs" id="armory-tabs" role="tablist"></div>
+    <div class="cards" id="armory-cards"></div>
+  </div>
+
+  <!-- Battle pass -->
+  <div id="pass" class="screen page hidden">
+    <div class="page-top">
+      <button class="back" type="button" data-go="menu" aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M15.5 4 7.5 12l8 8 1.8-1.8L11.1 12l6.2-6.2z"/></svg></button>
+      <h2 class="page-title">Battle Pass</h2>
+      <div class="coins"><i class="coin"></i><b class="coin-count">0</b></div>
+    </div>
+    <div class="pass-head">
+      <div class="pass-tier"><small>Tier</small><b id="pass-tier">0</b><small>of 20</small></div>
+      <div class="pass-prog"><span class="xpbar wide"><i id="pass-xp"></i></span><small id="pass-xptext">0 / 120 XP to next tier</small><small class="muted">Every match earns pass XP. Kills and wins earn more.</small></div>
+      <button id="pass-claim-all" class="act buy" type="button">Claim all</button>
+    </div>
+    <div class="pass-track" id="pass-track"></div>
+  </div>
+
+  <!-- Profile -->
+  <div id="profile" class="screen page hidden">
+    <div class="page-top">
+      <button class="back" type="button" data-go="menu" aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M15.5 4 7.5 12l8 8 1.8-1.8L11.1 12l6.2-6.2z"/></svg></button>
+      <h2 class="page-title">Profile</h2>
+      <div class="coins"><i class="coin"></i><b class="coin-count">0</b></div>
+    </div>
+    <div class="profile-body">
+      <div class="profile-hero">
+        <canvas id="profile-hero"></canvas>
+        <div class="seg colors" id="colors" data-key="color"></div>
+        <small class="hint">Tap a colour to repaint your soldier</small>
+      </div>
+      <div class="profile-info">
+        <div class="name-row"><input id="pname" maxlength="12" autocomplete="off" spellcheck="false" aria-label="Player name"></div>
+        <div class="rank-row"><span class="lvl big" id="pf-level">1</span><div><b id="pf-rank">Recruit</b><span class="xpbar wide"><i id="pf-xp"></i></span><small id="pf-xptext">0 / 100 XP</small></div></div>
+        <h3>Career</h3>
+        <div class="stats" id="pf-stats"></div>
       </div>
     </div>
   </div>
+
+  <!-- Settings -->
+  <div id="settings" class="screen page hidden">
+    <div class="page-top">
+      <button class="back" type="button" data-go="menu" aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M15.5 4 7.5 12l8 8 1.8-1.8L11.1 12l6.2-6.2z"/></svg></button>
+      <h2 class="page-title">Settings</h2>
+      <span></span>
+    </div>
+    <div class="settings-body">
+      <div class="opt"><span>Bot skill</span><div class="seg" data-key="skill"><button type="button" data-v="0">Easy</button><button type="button" data-v="1">Normal</button><button type="button" data-v="2">Hard</button></div></div>
+      <div class="opt"><span>Game speed</span><div class="seg" data-key="speed"><button type="button" data-v="slow">Slow</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="fast">Fast</button></div></div>
+      <div class="opt"><span>Sound</span><div class="seg"><button id="menu-mute" type="button" class="on">On</button></div></div>
+      <div class="opt"><span>Progress</span><div class="seg"><button id="reset-progress" type="button">Reset progress</button></div></div>
+      <p class="foot-note">Version <span id="version"></span>. Progress is saved on this device.</p>
+    </div>
+  </div>
+
+  <div id="help" class="help-pop hidden" role="dialog" aria-label="How to play">
+    <div class="panel">
+      <div class="cols">
+        <div>
+          <h3>Touch</h3>
+          <p>Left stick: move. Push up to jetpack, pull down to crouch.</p>
+          <p>Right stick: aim. Push past the inner ring to fire.</p>
+          <p>JUMP (hold for jetpack), SWAP, RELOAD, MELEE, grenade. Tap the grenade box to change type. ZOOM appears with the sniper.</p>
+        </div>
+        <div>
+          <h3>Keyboard and mouse</h3>
+          <p>A/D move, W or Space jump and jetpack, S crouch.</p>
+          <p>Mouse aim, click or F fire, right-click or Z zoom.</p>
+          <p>Q or wheel swap, R reload, G grenade, X grenade type, V melee, E pick up.</p>
+          <p>Tab scoreboard, Esc pause, M mute.</p>
+        </div>
+      </div>
+      <button id="help-close" class="big" type="button">Got it</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
 
   <div id="pause" class="overlay hidden">
     <div class="panel small">
@@ -83,10 +173,11 @@
     <div class="panel">
       <h2 id="end-title">Match over</h2>
       <p id="end-sub" class="sub"></p>
+      <div id="end-rewards" class="rewards"></div>
       <div class="table-wrap"><table id="end-table"></table></div>
       <div class="actions">
         <button id="again" class="big" type="button">Play again</button>
-        <button id="tomenu" type="button">Menu</button>
+        <button id="tomenu" type="button">Lobby</button>
       </div>
     </div>
   </div>
