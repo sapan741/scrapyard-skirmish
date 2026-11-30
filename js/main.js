@@ -9,6 +9,7 @@ import { initUI, showScreen, hideScreens, tickUI, runLoading, renderRewards, cur
 import { profile, applyMatch } from './meta.js';
 import { metalPattern, cratePattern, sandbagPattern, trussPattern, hazardPattern, backdrop, glowSprite, scorchSprite } from './art.js';
 import { warmTerrain } from './terrain.js';
+import { warmGuns } from './guns.js';
 import { MAPS } from './maps.js';
 import { initNative, isNative, buzz } from './native.js';
 
@@ -197,6 +198,7 @@ runLoading([
   () => warmTerrain(MAPS[0], (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }),
   () => { ['255,190,110', '255,150,60', '255,230,190', '120,240,255', '255,200,140'].forEach(glowSprite); },
   () => scorchSprite(),
+  () => warmGuns(),
 ], () => showScreen('menu'));
 
 // ---------- PWA ----------
