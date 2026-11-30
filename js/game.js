@@ -38,6 +38,13 @@ function updateThrusters(s, dt) {
   s.thrustAng += (angT - s.thrustAng) * Math.min(1, dt * 9);
   const leanT = s.onGround ? clamp(s.vx / PHYS.MOVE, -1, 1) * 0.06 : clamp(s.vx / 260, -1, 1) * 0.22;
   s.lean += (leanT - s.lean) * Math.min(1, dt * 8);
+  thrusterFx(s);
+}
+
+// Cosmetic exhaust for a soldier's current throttle. The server skips it; clients run it
+// for every soldier they draw, local or remote.
+export function thrusterFx(s) {
+  if (G.headless) { s.wasJetting = s.jetting; return; }
   if (s.jetting && !s.wasJetting) {
     const n = jetNozzles(s);
     ignitionFx((n[0].x + n[1].x) / 2, (n[0].y + n[1].y) / 2);
@@ -111,7 +118,7 @@ function updateSoldier(s, dt) {
   const vyBefore = s.vy;
   const wasGround = s.onGround;
   moveBody(s, dt);
-  if (!wasGround && s.onGround && vyBefore > 480) landingFx(s.x + s.w / 2, s.y + s.h, Math.min(1.5, vyBefore / 600));
+  if (!G.headless && !wasGround && s.onGround && vyBefore > 480) landingFx(s.x + s.w / 2, s.y + s.h, Math.min(1.5, vyBefore / 600));
   if (!wasGround && s.onGround && vyBefore > 260) Snd.play('land', s === G.player ? Math.min(1, vyBefore / 700) : volAt(s.x, s.y) * 0.4, s.x);
   updateThrusters(s, dt);
   // open sky: soft limit at the top of the world instead of a ceiling
@@ -261,6 +268,47 @@ function spawnWaveBot() {
   b.spawnProt = 1;
 }
 
+// Online match: every human from the room roster plus bots to fill, all on the server.
+export function startNetMatch(cfg) {
+  resetWorld();
+  G.settings = { mode: cfg.mode, map: '0', speed: 'normal', skill: String(cfg.skill ?? 1) };
+  G.mode = cfg.mode === 'tdm' ? 'tdm' : 'ffa';
+  G.map = MAPS[0];
+  G.solids = G.map.solids;
+  G.spots = G.map.spots.map((s) => ({ ...s, active: true, timer: 0 }));
+  G.clock = cfg.time || MATCH.time;
+  G.speed = SPEEDS.normal;
+  const humans = cfg.players || [];
+  const nb = Math.max(0, Math.min(10 - humans.length, cfg.bots ?? 0));
+  const names = shuffle(BOT_NAMES);
+  const colors = shuffle(FFA_COLORS);
+  let ci = 0;
+  const used = new Set();
+  humans.forEach((h, i) => {
+    const team = G.mode === 'tdm' ? (i % 2 === 0 ? 'A' : 'B') : 'p' + i;
+    let color = h.color || colors[ci++ % colors.length];
+    if (G.mode === 'ffa' && used.has(color)) color = colors[ci++ % colors.length];
+    used.add(color);
+    const s = makeSoldier({
+      name: String(h.name || 'Player').slice(0, 12), color: G.mode === 'tdm' ? TEAM_COLORS[team] : color, team, bot: false,
+      primary: h.loadout && WEAPONS[h.loadout] ? h.loadout : 'assault',
+    });
+    s.pid = h.pid;
+    G.soldiers.push(s);
+  });
+  let a = G.soldiers.filter((s) => s.team === 'A').length;
+  let b = G.soldiers.filter((s) => s.team === 'B').length;
+  for (let i = 0; i < nb; i++) {
+    let team = 'b' + i;
+    if (G.mode === 'tdm') { team = a <= b ? 'A' : 'B'; if (team === 'A') a++; else b++; }
+    let color = colors[ci++ % colors.length];
+    G.soldiers.push(makeSoldier({ name: names[i % names.length], color: G.mode === 'tdm' ? TEAM_COLORS[team] : color, team, bot: true, skill: +G.settings.skill }));
+  }
+  for (const s of G.soldiers) spawnSoldier(s);
+  message(G.mode === 'ffa' ? `DEATHMATCH  -  FIRST TO ${MATCH.ffaLimit}` : `TEAM DEATHMATCH  -  FIRST TO ${MATCH.tdmLimit}`, '#ffffff', 2.4, 24);
+  G.state = 'play';
+}
+
 function onKill(v, a) {
   if (G.mode === 'surv') {
     if (v !== G.player) v.respawnT = Infinity;
@@ -293,7 +341,7 @@ export function endMatch() {
   const res = {
     mode: G.mode,
     map: G.map.name,
-    rows: standings().map((s) => ({ name: s.name, color: s.color, team: s.team, kills: s.kills, deaths: s.deaths, you: s === p, shots: s.shots, hits: s.hits, acc: s.shots ? Math.round((100 * s.hits) / s.shots) : 0, streak: s.bestStreak })),
+    rows: standings().map((s) => ({ id: s.id, name: s.name, color: s.color, team: s.team, kills: s.kills, deaths: s.deaths, you: s === p, shots: s.shots, hits: s.hits, acc: s.shots ? Math.round((100 * s.hits) / s.shots) : 0, streak: s.bestStreak })),
     teamScore: { ...G.teamScore },
     wave: G.wave,
     score: G.score,

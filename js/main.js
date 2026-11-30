@@ -11,6 +11,8 @@ import { metalPattern, cratePattern, sandbagPattern, trussPattern, hazardPattern
 import { warmTerrain } from './terrain.js';
 import { warmGuns } from './guns.js';
 import * as Cloud from './cloud.js';
+import { net, netFrame, setNetHooks, leaveMatch } from './net.js';
+import { initOnlineUI, showOnlineScreen } from './online-ui.js';
 import { setSaveHook, loadProfile, touchProfile } from './meta.js';
 import { MAPS } from './maps.js';
 import { initNative, isNative, buzz } from './native.js';
@@ -73,6 +75,8 @@ function tryFullscreen() {
 }
 
 function play() {
+  online = false;
+  $('again').textContent = 'Play again';
   Snd.init();
   Snd.play('ui', 1);
   tryFullscreen();
@@ -86,12 +90,15 @@ function play() {
 }
 
 function toMenu() {
+  const wasOnline = G.net || online;
+  if (G.net) leaveMatch();
+  online = false;
   G.state = 'menu';
   G.paused = false;
   Snd.silence();
   show('pause', false);
   show('end', false);
-  showScreen('menu');
+  showScreen(wasOnline && net.room ? 'online' : 'menu');
 }
 
 function setPaused(p) {
@@ -99,7 +106,8 @@ function setPaused(p) {
   G.paused = p;
   clearInput();
   show('pause', p);
-  if (p) Snd.silence();
+  $('restart').classList.toggle('hidden', !!G.net);
+  if (p && !G.net) Snd.silence();
 }
 
 G.hooks.togglePause = () => setPaused(!G.paused);
@@ -126,13 +134,18 @@ G.hooks.onEnd = (res) => {
 $('resume').addEventListener('click', () => setPaused(false));
 $('restart').addEventListener('click', () => { show('pause', false); play(); });
 $('quit').addEventListener('click', toMenu);
-$('again').addEventListener('click', () => { show('end', false); play(); });
+
+$('again').addEventListener('click', () => {
+  show('end', false);
+  if (online) { G.state = 'menu'; showOnlineScreen(); return; }
+  play();
+});
 $('tomenu').addEventListener('click', toMenu);
 $('mute').addEventListener('click', toggleMute);
 syncMute();
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && G.state === 'play' && !G.paused) setPaused(true);
+  if (document.hidden && G.state === 'play' && !G.paused && !G.net) setPaused(true);
 });
 
 // ---------- loop ----------
@@ -153,7 +166,12 @@ function frame(now) {
 
   if (G.state === 'play' || G.state === 'end') {
     let look = { x: 0, y: 0 };
-    if (G.state === 'play' && !G.paused) {
+    if (G.state === 'play' && G.net) {
+      // online: the server simulates; we send input and draw its snapshots (no pausing)
+      look = readPlayerInput();
+      netFrame(dt);
+      frameTimers(dt);
+    } else if (G.state === 'play' && !G.paused) {
       look = readPlayerInput();
       if (G.hitStop > 0) {
         // brief freeze-frame on heavy melee impacts
@@ -164,7 +182,7 @@ function frame(now) {
       }
       frameTimers(dt);
     }
-    updateCamera(G.paused ? 0 : dt, look);
+    updateCamera(G.paused && !G.net ? 0 : dt, look);
     renderWorld();
     renderHUD();
   } else {
@@ -186,6 +204,26 @@ initNative();
 settings.loadout = profile().loadout;
 ensureControls(settings);
 initUI({ settings, save: saveSettings, onPlay: play, onMute: syncMute, cloud: Cloud });
+
+// ---------- online ----------
+let online = false; // the last match was an online one
+initOnlineUI({ settings, loadout: () => profile().loadout });
+setNetHooks({
+  onStart: () => {
+    online = true;
+    Snd.init();
+    tryFullscreen();
+    clearInput();
+    hideScreens();
+    show('end', false);
+    show('pause', false);
+    G.touch = matchMedia('(pointer: coarse)').matches;
+  },
+  onEnd: (res) => {
+    G.hooks.onEnd(res);
+    $('again').textContent = 'Back to room';
+  },
+});
 
 // Cloud save: push after every progress or settings change; adopt a newer cloud copy.
 setSaveHook(() => Cloud.push());

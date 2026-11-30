@@ -5,6 +5,7 @@ import { overlapSolid } from './physics.js';
 const MAX_PARTICLES = 700;
 
 export function particle(p) {
+  if (G.netOut) { G.netOut.push(p); return; } // server: forward to clients instead of simulating
   if (G.lowFx && p.type !== 'boom' && p.type !== 'ring' && Math.random() < 0.5) return;
   if (G.particles.length >= MAX_PARTICLES) G.particles.shift();
   p.max = p.life;
