@@ -828,6 +828,56 @@ function drawSoldier(s) {
   const offW = s.dual ? s.weapons[1 - s.cur] : null;
   ctx.save();
   if (s.spawnProt > 0 && Math.floor(t * 12) % 2 === 0) ctx.globalAlpha = 0.5;
+  if (s.meleeAnim > 0) {
+    // punch: the gun drops into the back hand while the front fist jabs straight out
+    const k = 1 - s.meleeAnim / 0.25;
+    const ext = k < 0.3 ? k / 0.3 : Math.max(0, 1 - (k - 0.3) / 0.7);
+    const am = Math.atan2(Math.sin(s.aim), Math.cos(s.aim));
+    const pa = f > 0 ? clamp(am, -0.35, 0.35) : am > 0 ? Math.max(am, Math.PI - 0.35) : Math.min(am, -Math.PI + 0.35);
+    const hx = sh.x - f * 2 - Math.cos(a) * ext * 4;
+    const hy = sh.y + 5;
+    const ga = a + f * (0.45 * ext + 0.12);
+    limb(sh.x - f * 3, sh.y, hx, hy, 4.5, backArm);
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.rotate(ga);
+    if (Math.cos(ga) < 0) ctx.scale(1, -1);
+    if (w) drawGun(w.key);
+    ctx.restore();
+    ctx.fillStyle = '#1d2126';
+    ctx.beginPath();
+    ctx.arc(hx, hy, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    const reach = 7 + 19 * ext;
+    const fx2 = sh.x + Math.cos(pa) * reach;
+    const fy2 = sh.y + 1 + Math.sin(pa) * reach;
+    // speed streaks behind the fist at full stretch
+    if (ext > 0.55) {
+      ctx.strokeStyle = `rgba(255,255,255,${0.7 * ext})`;
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (const o of [-4, 0, 4]) {
+        ctx.moveTo(fx2 - Math.cos(pa) * 8, fy2 + o - Math.sin(pa) * 8);
+        ctx.lineTo(fx2 - Math.cos(pa) * (18 + Math.abs(o) * -1), fy2 + o * 1.3 - Math.sin(pa) * 18);
+      }
+      ctx.stroke();
+    }
+    limb(sh.x + f * 1, sh.y, fx2, fy2, 5.5, sleeve);
+    // fist: glove with knuckles facing the punch
+    ctx.save();
+    ctx.translate(fx2, fy2);
+    ctx.rotate(pa);
+    ctx.fillStyle = '#1d2126';
+    rr(-3, -3.6, 7.5, 7.2, 2.6);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(8,10,14,0.9)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    for (const ky of [-2.2, 0, 2.2]) ctx.fillRect(3, ky - 0.7, 1.3, 1.4);
+    ctx.restore();
+  } else {
   if (offW) {
     // second gun held in the back hand, slightly lower
     const ogx = sh.x + dx * 8 - f * 2;
@@ -860,6 +910,7 @@ function drawSoldier(s) {
   ctx.arc(gx, gy2, 2.6, 0, Math.PI * 2);
   if (!offW) ctx.arc(fgx, fgy, 2.4, 0, Math.PI * 2);
   ctx.fill();
+  }
   // shoulder pad
   ctx.fillStyle = robot ? '#9aa3ad' : darkC;
   ctx.beginPath();
@@ -905,17 +956,6 @@ function drawSoldier(s) {
       }
       ctx.stroke();
     }
-  }
-
-  // melee swipe
-  if (s.meleeAnim > 0) {
-    const k = 1 - s.meleeAnim / 0.25;
-    ctx.strokeStyle = `rgba(255,255,255,${0.85 * (1 - k)})`;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    const b0 = f > 0 ? -1.2 : Math.PI + 1.2;
-    ctx.arc(sh.x, sh.y, 30, b0, b0 + f * 2.4 * k, f < 0);
-    ctx.stroke();
   }
 
   if (s !== G.player && !s.preview) {
@@ -1391,7 +1431,7 @@ function drawTopLeft(hud) {
   const x = W * 0.262;
   const pw = W * 0.42 - x;
   const h = 46;
-  ctx.fillStyle = 'rgba(10,14,20,0.5)';
+  ctx.fillStyle = 'rgba(10,14,20,0.66)';
   rr(x, T, pw, h, 9);
   ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.35)';
@@ -1423,7 +1463,7 @@ function drawTopLeft(hud) {
   const ny = T + h + 5;
   const t = p.nadeType;
   const sw = 74;
-  ctx.fillStyle = 'rgba(10,14,20,0.5)';
+  ctx.fillStyle = 'rgba(10,14,20,0.66)';
   rr(x, ny, sw, 24, 8);
   ctx.fill();
   const col = t === 'frag' ? '#6f9a5a' : t === 'gas' ? '#c8d65a' : '#9aa1aa';
@@ -1463,7 +1503,7 @@ function drawTopCenter(hud) {
   const cx = W / 2;
   const T = safe.t + 4;
   const pw = 128;
-  ctx.fillStyle = 'rgba(10,14,20,0.5)';
+  ctx.fillStyle = 'rgba(10,14,20,0.66)';
   rr(cx - pw / 2, T, pw, 22, 8);
   ctx.fill();
   hud.push({ id: 'board', x: cx - pw / 2, y: T, w: pw, h: 22 });
@@ -1534,7 +1574,7 @@ function drawWeaponPanel() {
   const x = W * 0.57;
   const pw = W * 0.757 - x;
   const h = 46;
-  ctx.fillStyle = 'rgba(10,14,20,0.5)';
+  ctx.fillStyle = 'rgba(10,14,20,0.66)';
   rr(x, T, pw, h, 9);
   ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.35)';
@@ -1681,7 +1721,7 @@ function drawDeath() {
 }
 
 function drawBoard() {
-  if (!G.showBoard && G.state === 'play') return;
+  if (!G.showBoard || G.state !== 'play') return;
   const { W, H } = view;
   const rows = standings();
   const w = Math.min(520, W - 40);
@@ -1899,14 +1939,16 @@ function drawControlButton(b, alpha, opts = {}) {
 }
 
 function drawTouch() {
-  if (!G.touch) return;
+  if (!G.touch || G.state !== 'play') return;
   const btns = layoutButtons();
   const L = controlLayout();
   const C = controls();
-  const alpha = C.opacity ?? 0.85;
+  const p = G.player;
+  // while waiting to respawn only faint sticks remain, like a spectator view
+  const alpha = (C.opacity ?? 0.85) * (p && p.alive ? 1 : 0.35);
   drawStick(L.stickL, sticks.L, C.swap, alpha);
   drawStick(L.stickR, sticks.R, !C.swap, alpha);
-  const p = G.player;
+  if (!p || !p.alive) { ctx.globalAlpha = 1; return; }
   for (const b of btns) {
     if (b.show === false) continue;
     const opts = { down: isBtnDown(b.id) };

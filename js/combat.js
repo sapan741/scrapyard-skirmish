@@ -104,7 +104,7 @@ export function spawnSoldier(s) {
   s.thrust = 0; s.thrustAng = 0; s.lean = 0; s.jetting = false; s.wasJetting = false;
   s.reloadT = 0; s.fireCD = 0; s.burnT = 0; s.lastHurt = -9; s.latch = false;
   s.reloadT2 = 0; s.fireCD2 = 0; s.latch2 = false; s.reloadDur2 = 1;
-  s.dual = !s.bot;
+  s.dual = false; // two guns carried, one in hand at a time
   s.weapons = [null, null];
   giveWeapon(s, 0, starterFor(s));
   giveWeapon(s, 1, 'pistol');
@@ -378,8 +378,8 @@ export function melee(s) {
   s.spawnProt = 0;
   const sh = shoulder(s);
   const dir = Math.cos(s.aim) >= 0 ? 1 : -1;
-  // lunge into the strike
-  s.vx += dir * 160;
+  // lunge into the strike, a short hop forward like a boxer's step
+  s.vx += dir * 220;
   // rushing air cone in the push direction
   for (let k = 0; k < 9; k++) {
     const a = (Math.random() - 0.5) * 0.7;
@@ -392,7 +392,7 @@ export function melee(s) {
     const c = center(v);
     const dx = c.x - sh.x;
     const dy = c.y - sh.y;
-    if (Math.abs(dy) < 38 && dx * dir > -8 && Math.abs(dx) < 50) {
+    if (Math.abs(dy) < 38 && dx * dir > -8 && Math.abs(dx) < 54) {
       // shove: strong horizontal push plus a lift, then a short stagger
       v.vx = dir * 560;
       v.vy = Math.min(v.vy, -280);
@@ -400,8 +400,8 @@ export function melee(s) {
       v.stunT = 0.35;
       hurt(v, 50, s, 'melee', {});
       hit = true;
-      sparks(c.x - dir * 6, c.y - 4, 10, '#ffffff', 260);
-      particle({ type: 'ring', x: c.x - dir * 8, y: c.y - 2, vx: 0, vy: 0, life: 0.22, size: 26, color: '#ffffff', g: 0 });
+      sparks(c.x - dir * 8, c.y - 6, 12, '#fff2c0', 300);
+      particle({ type: 'ring', x: c.x - dir * 8, y: c.y - 6, vx: 0, vy: 0, life: 0.22, size: 26, color: '#ffffff', g: 0 });
       particle({ type: 'boom', x: c.x - dir * 6, y: c.y - 2, vx: 0, vy: 0, life: 0.12, size: 70, color: '255,255,255', g: 0 });
       {
         for (let k = 0; k < 6; k++) particle({ type: 'smoke', x: v.x + v.w / 2, y: v.y + v.h - 2, vx: -dir * (40 + Math.random() * 120), vy: -(10 + Math.random() * 50), life: 0.5 + Math.random() * 0.3, size: 5 + Math.random() * 4, color: 'rgba(170,150,120,', g: 0 });

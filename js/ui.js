@@ -22,7 +22,9 @@ export function ensureControls(settings) {
   const c = Object.assign({}, DEFAULT_CONTROLS, settings.controls || {});
   c.layout = Object.assign({}, c.layout || {});
   // layout v2 moved every default position; drop positions saved against the old one
-  if (c.layoutVer !== 2) { c.layout = {}; c.layoutVer = 2; }
+  if (!c.layoutVer || c.layoutVer < 2) { c.layout = {}; c.layoutVer = 2; }
+  // v3 moved the pick-up button to the bottom centre
+  if (c.layoutVer < 3) { delete c.layout.pick; c.layoutVer = 3; }
   settings.controls = c;
   G.controls = c;
   return c;
@@ -164,7 +166,7 @@ function renderArmory() {
   $('armory-cards').innerHTML = cat.keys.map((k) => {
     const d = WEAPONS[k];
     const stats = weaponStats(k)
-      .map(([label, pct, val]) => `<div class="statrow"><span>${label}</span><div class="statbar"><i style="width:${pct}%"></i><b>${escapeHtml(val)}</b></div></div>`)
+      .map(([label, pct, val]) => `<div class="statrow"><span>${label}</span><div class="statbar"><i style="width:max(${pct}%, 30px)"></i><b>${escapeHtml(val)}</b></div></div>`)
       .join('');
     let act;
     let tag;
@@ -231,7 +233,7 @@ function renderPass() {
     if (t.kind === 'coins') icon = '<i class="big-coin"></i>';
     else if (t.kind === 'color') icon = `<i class="swatch" style="background:${t.color}"></i>`;
     else icon = `<canvas data-gun="${t.key}"></canvas>`;
-    const btn = claimed ? 'Claimed' : ready ? 'Claim' : `Tier ${t.tier}`;
+    const btn = claimed ? 'Claimed' : ready ? 'Claim' : 'Locked';
     return `<div class="tier ${state}"><span class="tnum">TIER ${t.tier}</span><div class="reward">${icon}</div><span class="rlabel">${rewardLabel(t)}</span><button type="button" data-tier="${t.tier}" ${ready ? '' : 'disabled'}>${btn}</button></div>`;
   }).join('');
   requestAnimationFrame(() => document.querySelectorAll('#pass-track canvas[data-gun]').forEach((c) => paintGun(c, c.dataset.gun)));

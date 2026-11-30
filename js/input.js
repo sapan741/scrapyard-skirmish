@@ -37,7 +37,7 @@ function baseLayout() {
     swap: { x: W * 0.462, y: top + mid + 34, r: mid },
     reload: { x: W * 0.54, y: top + mid + 34, r: mid },
     melee: { x: W * 0.815, y: top + big + 6, r: big },
-    pick: { x: W - safe.r - Math.max(34, W * 0.055), y: top + Math.max(34, H * 0.11), r: mid },
+    pick: { x: W / 2, y: H - safe.b - Math.max(48, H * 0.17), r: Math.max(30, u * 0.085) },
     jump: { x: W * 0.69, y: H * 0.82, r: Math.max(26, u * 0.08) },
   };
 }
