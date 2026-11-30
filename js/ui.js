@@ -416,6 +416,7 @@ export function initUI(opts) {
     toast('Progress reset');
   });
   $('version').textContent = VERSION;
+  $('lobby-version').textContent = `v${VERSION}`;
 }
 
 export function renderRewards(r) {
