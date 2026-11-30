@@ -354,6 +354,75 @@ export function backdrop(map) {
   const [skyTop, skyMid, skyLow] = map.sky;
   const T = map.theme || {};
 
+  if (T.jungle) {
+    // Far: soft rolling hills fading into haze.
+    {
+      const { c, g } = makeCanvas(W * RES, H * RES);
+      g.scale(RES, RES);
+      const base = H - 120;
+      const p1 = r() * 6;
+      const p2 = r() * 6;
+      g.fillStyle = T.far;
+      g.beginPath();
+      g.moveTo(0, H);
+      for (let x = 0; x <= W; x += 20) g.lineTo(x, base - 200 - 120 * Math.sin(x * 0.0021 + p1) - 60 * Math.sin(x * 0.0057 + p2));
+      g.lineTo(W, H);
+      g.closePath();
+      g.fill();
+      const fog = g.createLinearGradient(0, base - 380, 0, H);
+      fog.addColorStop(0, hexA(skyLow, 0.0));
+      fog.addColorStop(1, hexA(skyLow, 0.45));
+      g.fillStyle = fog;
+      g.fillRect(0, 0, W, H);
+      layers.push({ canvas: c, f: 0.22, baseRow: 120, hz: 0.5, fill: T.far, H });
+    }
+    // Mid: jungle canopy of spiky bushes and palm silhouettes.
+    {
+      const { c, g } = makeCanvas(W * RES, H * RES);
+      g.scale(RES, RES);
+      const base = H - 80;
+      const col = T.mid;
+      g.fillStyle = col;
+      g.fillRect(0, base - 60, W, H);
+      for (let x = -40; x < W + 60; x += 30 + r() * 36) {
+        const rad = 34 + r() * 46;
+        const y = base - 60 - r() * 70;
+        g.beginPath();
+        g.arc(x, y, rad, 0, Math.PI * 2);
+        g.arc(x + rad * 0.6, y + rad * 0.3, rad * 0.7, 0, Math.PI * 2);
+        g.fill();
+        g.fillRect(x - 4, y, 8, base - y);
+      }
+      for (let i = 0; i < W / 260; i++) {
+        const x = r() * W;
+        const h = 160 + r() * 140;
+        g.strokeStyle = col;
+        g.lineWidth = 10;
+        g.beginPath();
+        g.moveTo(x, base);
+        g.quadraticCurveTo(x + 10, base - h / 2, x + (r() - 0.5) * 60, base - h);
+        g.stroke();
+        const tx = x + (r() - 0.5) * 60;
+        const ty = base - h;
+        g.fillStyle = col;
+        for (let k = 0; k < 7; k++) {
+          const a = -Math.PI / 2 + (k - 3) * 0.5;
+          const L = 60 + r() * 20;
+          g.beginPath();
+          g.moveTo(tx, ty);
+          g.quadraticCurveTo(tx + Math.cos(a) * L * 0.5, ty + Math.sin(a) * L * 0.5 - 14, tx + Math.cos(a) * L, ty + Math.sin(a) * L * 0.5 + L * 0.35);
+          g.quadraticCurveTo(tx + Math.cos(a) * L * 0.5, ty + Math.sin(a) * L * 0.5 + 4, tx, ty);
+          g.fill();
+        }
+      }
+      const haze = g.createLinearGradient(0, base - 260, 0, H);
+      haze.addColorStop(0, hexA(skyLow, 0.05));
+      haze.addColorStop(1, hexA(skyLow, 0.18));
+      g.fillStyle = haze;
+      g.fillRect(0, 0, W, H);
+      layers.push({ canvas: c, f: 0.48, baseRow: 80, hz: 0.7, fill: col, H });
+    }
+  } else
   // Far: industrial skyline with cranes and lit windows.
   {
     const { c, g } = makeCanvas(W * RES, H * RES);
@@ -397,7 +466,7 @@ export function backdrop(map) {
   }
 
   // Mid: scrap heaps with cars, tires, barrels and girders, rim-lit from the sky.
-  {
+  if (!T.jungle) {
     const { c, g } = makeCanvas(W * RES, H * RES);
     g.scale(RES, RES);
     const base = H - 80;

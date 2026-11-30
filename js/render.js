@@ -5,6 +5,7 @@ import { rayWall } from './physics.js';
 import { curW, shoulder, weaponLabel, jetNozzles } from './combat.js';
 import { standings } from './game.js';
 import { layoutButtons, sticks, STICK_R, isBtnDown, setHudButtons, mouseState } from './input.js';
+import { drawTerrain } from './terrain.js';
 import { glowSprite, softSprite, scorchSprite, metalPattern, cratePattern, sandbagPattern, hazardPattern, trussPattern, backdrop, solidDeco, hexA } from './art.js';
 
 let ctx = null;
@@ -116,8 +117,62 @@ function drawDust(dt) {
 }
 
 // ---------- arena ----------
+const makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+function drawPlanks() {
+  for (const r of G.solids) {
+    if (!inView(r.x, r.y, r.w, r.h)) continue;
+    // rope ends
+    ctx.strokeStyle = '#4a3a26';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(r.x + 6, r.y + 2);
+    ctx.lineTo(r.x - 4, r.y - 30);
+    ctx.moveTo(r.x + r.w - 6, r.y + 2);
+    ctx.lineTo(r.x + r.w + 4, r.y - 30);
+    ctx.stroke();
+    for (let x = r.x; x < r.x + r.w; x += 24) {
+      const w = Math.min(22, r.x + r.w - x);
+      const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
+      g.addColorStop(0, '#b58a57');
+      g.addColorStop(1, '#7a5634');
+      ctx.fillStyle = g;
+      ctx.fillRect(x, r.y, w, r.h);
+      ctx.strokeStyle = '#3b2a18';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 1, r.y + 1, w - 2, r.h - 2);
+    }
+    ctx.strokeStyle = '#5a4128';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(r.x, r.y + r.h / 2);
+    ctx.lineTo(r.x + r.w, r.y + r.h / 2);
+    ctx.stroke();
+  }
+}
+
+function drawTerrainArena() {
+  const m = G.map;
+  const hw = cam.vw / 2 + 40;
+  const hh = cam.vh / 2 + 40;
+  drawTerrain(ctx, m, { x0: cam.x - hw, x1: cam.x + hw, y0: cam.y - hh, y1: cam.y + hh }, makeCanvas, 3);
+  drawPlanks();
+  const sc = scorchSprite();
+  for (const d of G.decals) {
+    if (!inView(d.x - 40, d.y - 40, 80, 80)) continue;
+    if (d.kind === 'scorch') ctx.drawImage(sc, d.x - d.size, d.y - d.size * 0.7, d.size * 2, d.size * 1.4);
+    else {
+      ctx.fillStyle = 'rgba(30,24,18,0.75)';
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.size * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
 function drawArena() {
   const m = G.map;
+  if (m.terrain) { drawTerrainArena(); return; }
   // clouds drifting in the open sky above the structure
   if (m.skyTop) {
     const cs = softSprite('255,255,255', 'cloud');
@@ -517,12 +572,9 @@ export function drawGun(key, s = 1) {
 
 // ---------- soldier ----------
 function groundBelow(x, feet) {
-  let best = Infinity;
-  for (const r of G.solids) {
-    if (x < r.x || x > r.x + r.w || r.y < feet - 2) continue;
-    if (r.y < best) best = r.y;
-  }
-  return best;
+  if (!G.map) return Infinity;
+  const t = rayWall(x, feet + 1, 0, 230);
+  return t < 1 ? feet + 1 + 230 * t : Infinity;
 }
 
 function limb(x0, y0, x1, y1, w, col) {
