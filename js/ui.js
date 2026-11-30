@@ -8,7 +8,7 @@ import { DEFAULT_CONTROLS, controlLayout } from './input.js';
 import { profile, levelInfo, isUnlocked, unlock, equip, PRICES, CATEGORIES, weaponStats, dailyReady, claimDaily, resetProgress, PASS, passInfo, claimTier, claimAllTiers } from './meta.js';
 
 const $ = (id) => document.getElementById(id);
-const SCREENS = ['loading', 'menu', 'armory', 'pass', 'profile', 'settings', 'editor'];
+const SCREENS = ['loading', 'menu', 'armory', 'pass', 'profile', 'settings', 'editor', 'online'];
 let current = 'loading';
 let settings = null;
 let onPlay = null;

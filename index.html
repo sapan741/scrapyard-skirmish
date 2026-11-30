@@ -67,6 +67,7 @@
         <button class="mode" type="button" data-mode="ffa"><b>Quick Play</b><small>vs 3 bots</small></button>
         <button class="mode" type="button" data-mode="tdm"><b>Team Battle</b><small>2 vs 2</small></button>
         <button class="mode" type="button" data-mode="surv"><b>Survival</b><small id="best">Endless waves</small></button>
+        <button class="mode online" type="button" id="online-btn" data-go="online"><b>Online</b><small>with friends</small></button>
       </div>
       <button id="battle" class="battle" type="button">BATTLE</button>
     </div>
@@ -123,6 +124,40 @@
             <button id="acct-google" class="act buy" type="button">Sign in with Google</button>
             <button id="acct-out" class="act done hidden" type="button">Sign out</button>
           </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Online -->
+  <div id="online" class="screen page hidden">
+    <div class="page-top">
+      <button class="back" type="button" data-go="menu" aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M15.5 4 7.5 12l8 8 1.8-1.8L11.1 12l6.2-6.2z"/></svg></button>
+      <h2 class="page-title">Play Online</h2>
+      <span class="ol-ping" id="ol-ping"></span>
+    </div>
+    <div class="online-body">
+      <p class="ol-status" id="ol-status"></p>
+      <div id="ol-entry" class="ol-card">
+        <button id="ol-create" class="act buy" type="button">Create room</button>
+        <div class="ol-or">or join a friend's room</div>
+        <div class="ol-joinrow">
+          <input id="ol-code" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code">
+          <button id="ol-join" class="act equip" type="button">Join</button>
+        </div>
+      </div>
+      <div id="ol-room" class="ol-card hidden">
+        <div class="ol-coderow"><small>Room code</small><b id="ol-roomcode">----</b><button id="ol-share" class="act done" type="button">Share</button></div>
+        <div class="ol-players" id="ol-players"></div>
+        <div class="ol-cfg" id="ol-cfg">
+          <div class="opt"><span>Mode</span><div class="seg" data-olk="mode"><button type="button" data-v="ffa">Free for all</button><button type="button" data-v="tdm">Teams</button></div></div>
+          <div class="opt"><span>Bots</span><div class="stepper"><button type="button" id="ol-bots-dn" aria-label="Fewer bots">-</button><b id="ol-bots">3</b><button type="button" id="ol-bots-up" aria-label="More bots">+</button></div></div>
+          <div class="opt"><span>Bot skill</span><div class="seg" data-olk="skill"><button type="button" data-v="0">Easy</button><button type="button" data-v="1">Normal</button><button type="button" data-v="2">Hard</button></div></div>
+        </div>
+        <p id="ol-wait" class="hint"></p>
+        <div class="acct-row">
+          <button id="ol-start" class="act buy" type="button">Start match</button>
+          <button id="ol-leave" class="act done" type="button">Leave room</button>
         </div>
       </div>
     </div>

@@ -263,7 +263,7 @@ export function hurt(v, dmg, a, key, o = {}) {
   v.hp -= dmg;
   v.lastHurt = G.time;
   if (!o.silent) {
-    G.dmgNums.push({ x: v.x + v.w / 2 + rand(-8, 8), y: v.y - 6, v: Math.round(dmg), t: 0.9, head: !!o.head, mine: a === G.player });
+    G.dmgNums.push({ x: v.x + v.w / 2 + rand(-8, 8), y: v.y - 6, v: Math.round(dmg), t: 0.9, head: !!o.head, mine: a === G.player, by: a ? a.id : 0, vid: v.id });
   }
   if (a === G.player && v !== G.player) {
     G.hitMark = o.head ? 0.3 : 0.18;
@@ -314,7 +314,7 @@ export function kill(v, a, key, head) {
   } else if (G.mode === 'ffa') {
     v.kills = Math.max(0, v.kills - 1);
   }
-  G.feed.push({ a: realKill ? a.name : null, ac: realKill ? a.color : null, v: v.name, vc: v.color, w: weaponLabel(key), k: key, head, t: 6 });
+  G.feed.push({ aid: a ? a.id : 0, vid: v.id, a: realKill ? a.name : null, ac: realKill ? a.color : null, v: v.name, vc: v.color, w: weaponLabel(key), k: key, head, t: 6 });
   if (G.feed.length > 6) G.feed.shift();
 
   const pw = v.weapons[0];

@@ -86,7 +86,8 @@
 .loadout canvas { width: 76px; height: 40px; }
 .loadout small { display: block; font-size: 10px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
 .loadout b { font-size: 15px; }
-.modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.mode.online { background: linear-gradient(180deg, rgba(92,196,106,0.35), rgba(30,80,40,0.35)); }
 .mode { padding: 8px 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 .mode b { font-size: 14px; }
 .mode small { font-size: 11px; font-weight: 700; color: var(--muted); }
@@ -261,3 +262,28 @@
 .account p b { color: #fff; }
 .acct-row { display: flex; gap: 8px; }
 .acct-row .act { flex: 1; min-height: 40px; }
+
+/* online */
+.online-body { max-width: 560px; margin: 0 auto; width: 100%; padding: 4px 12px 16px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+.ol-status { margin: 0; min-height: 18px; font-size: 13px; color: var(--muted); text-align: center; }
+.ol-status.err { color: #ff8a7a; }
+.ol-ping { font-size: 12px; font-weight: 800; color: var(--muted); justify-self: end; }
+.ol-card { display: flex; flex-direction: column; gap: 10px; }
+.ol-card .act { min-height: 44px; }
+.ol-or { text-align: center; font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.ol-joinrow { display: flex; gap: 8px; }
+.ol-joinrow input { flex: 1; min-width: 0; font: 900 22px/1 inherit; letter-spacing: 0.3em; text-align: center; text-transform: uppercase; padding: 8px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.18); background: rgba(0,0,0,0.35); color: #fff; }
+.ol-joinrow .act { flex: 0 0 110px; }
+.ol-coderow { display: flex; align-items: center; gap: 10px; }
+.ol-coderow small { font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase; }
+.ol-coderow b { font-size: 30px; font-weight: 900; letter-spacing: 0.25em; color: var(--orange); flex: 1; }
+.ol-coderow .act { flex: 0 0 90px; min-height: 36px; }
+.ol-players { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.ol-player { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: rgba(0,0,0,0.3); font-weight: 800; font-size: 13px; }
+.ol-player i { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 12px; }
+.ol-player em { margin-left: auto; font-style: normal; font-size: 10px; color: var(--orange); text-transform: uppercase; }
+.ol-cfg .opt { margin: 0 0 6px; }
+.ol-cfg.locked { opacity: 0.6; pointer-events: none; }
+.stepper { display: flex; align-items: center; gap: 10px; }
+.stepper button { width: 36px; height: 32px; border-radius: 8px; border: 0; font: 900 18px/1 inherit; color: #fff; background: rgba(255,255,255,0.12); }
+.stepper b { min-width: 22px; text-align: center; font-size: 16px; }
