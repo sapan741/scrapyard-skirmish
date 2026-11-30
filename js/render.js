@@ -6,6 +6,7 @@ import { curW, shoulder, weaponLabel, jetNozzles } from './combat.js';
 import { standings } from './game.js';
 import { layoutButtons, sticks, STICK_R, isBtnDown, setHudButtons, mouseState, controlLayout, controls } from './input.js';
 import { drawTerrain } from './terrain.js';
+import { drawGunSprite } from './guns.js';
 import { glowSprite, softSprite, scorchSprite, metalPattern, cratePattern, sandbagPattern, hazardPattern, trussPattern, backdrop, solidDeco, hexA } from './art.js';
 
 let ctx = null;
@@ -449,124 +450,19 @@ function metalGrad(y0, y1, s, top, bottom) {
 }
 
 export function drawGun(key, s = 1) {
-  const d = WEAPONS[key];
-  const acc = d.color;
-  switch (key) {
-    case 'pistol': {
-      poly([[-1, 1], [4, 1], [3.2, 8.5], [-2.2, 8.5]], '#1f2429', s); // grip
-      ctx.strokeStyle = OUT; ctx.lineWidth = 0.9 * s;
-      ctx.beginPath(); ctx.arc(4.2 * s, 2.2 * s, 2 * s, 0, Math.PI); ctx.stroke(); // trigger guard
-      box(-3, -4.2, 18, 5, metalGrad(-4.2, 0.8, s, '#aab4be', '#5d6670'), s, 1); // slide
-      shine(-2, -3.8, 15, s);
-      for (let i = 0; i < 3; i++) ctx.fillRect((-1.5 + i * 1.3) * s, -3 * s, 0.5 * s, 2.5 * s); // serrations
-      box(13.5, -3.6, 1.5, 3.2, GM, s, 0.3);
-      break;
-    }
-    case 'smg': {
-      ctx.strokeStyle = '#1b1f24'; ctx.lineWidth = 1.4 * s;
-      ctx.beginPath(); ctx.moveTo(-1 * s, -2 * s); ctx.lineTo(-10 * s, -1.5 * s); ctx.lineTo(-10 * s, 2.5 * s); ctx.lineTo(-2 * s, 2 * s); ctx.stroke(); // wire stock
-      poly([[5, 2], [9, 2], [9.5, 12], [5.5, 12]], GM, s); // straight mag
-      poly([[-1.5, 2], [2.5, 2], [1.5, 8.5], [-3, 8.5]], '#1f2429', s); // grip
-      box(-2, -3.8, 17, 6.2, metalGrad(-3.8, 2.4, s, acc, GM), s, 1);
-      shine(-1, -3.4, 14, s);
-      box(15, -2, 6.5, 2.6, GM2, s, 0.4); // barrel
-      box(2, -5.6, 5, 1.8, GM, s, 0.3); // rear sight
-      break;
-    }
-    case 'assault': {
-      poly([[-2, -3], [-13, -2.2], [-14, 4.5], [-9, 4.2], [-2, 2.5]], metalGrad(-3, 4.5, s, '#4b5240', '#2a2f24'), s); // stock
-      poly([[6, 2.4], [10.5, 2.4], [12.5, 12], [8.5, 13]], GM, s); // curved mag
-      poly([[-1, 2.4], [3, 2.4], [1.8, 9], [-2.6, 9]], '#1f2429', s); // grip
-      box(-2, -4, 18, 6.6, metalGrad(-4, 2.6, s, acc, '#3a4230'), s, 1); // receiver
-      shine(-1, -3.6, 16, s);
-      box(15.5, -3.2, 10, 5, metalGrad(-3.2, 1.8, s, '#59614a', '#2f3528'), s, 0.8); // handguard
-      ctx.fillStyle = 'rgba(0,0,0,0.5)';
-      for (let i = 0; i < 3; i++) ctx.fillRect((17.5 + i * 2.6) * s, -1.6 * s, 1.4 * s, 1.6 * s); // vents
-      box(25, -1.6, 6, 2.2, GM2, s, 0.3); // barrel
-      box(28.5, -4.2, 1.4, 2.8, GM, s, 0.2); // front sight
-      box(1, -6.6, 9, 2.6, GM, s, 0.5); // optic rail
-      ctx.fillStyle = 'rgba(140,220,255,0.9)'; ctx.fillRect(8.6 * s, -6 * s, 1 * s, 1.4 * s);
-      break;
-    }
-    case 'shotgun': {
-      poly([[-1, -3], [-14, -1.6], [-15, 4.2], [-9, 4.6], [-1, 2.8]], metalGrad(-3, 4.6, s, '#8a5f3a', '#4b3220'), s); // wood stock
-      poly([[-0.5, 2.8], [3.2, 2.8], [2, 8.6], [-2.4, 8.6]], '#1f2429', s);
-      box(-1, -3.6, 11, 6.6, metalGrad(-3.6, 3, s, '#6c747d', GM), s, 1); // receiver
-      shine(0, -3.2, 9, s);
-      box(9, -3.2, 20, 2.8, metalGrad(-3.2, -0.4, s, '#8a939c', '#3a4149'), s, 0.5); // barrel
-      box(9, -0.2, 16, 2.4, GM, s, 0.5); // tube mag
-      box(13, -1.2, 8, 4.4, metalGrad(-1.2, 3.2, s, '#9a6b42', '#5a3a22'), s, 1.2); // pump
-      ctx.fillStyle = 'rgba(0,0,0,0.35)';
-      for (let i = 0; i < 4; i++) ctx.fillRect((14 + i * 1.8) * s, -0.8 * s, 0.6 * s, 3.6 * s);
-      break;
-    }
-    case 'sniper': {
-      poly([[-1, -2.8], [-16, -2], [-17, 4.5], [-11, 4.5], [-9, 1.2], [-5, 1.2], [-1, 2.6]], metalGrad(-2.8, 4.5, s, '#3d4a38', '#20271d'), s); // thumbhole stock
-      poly([[-0.5, 2.6], [3, 2.6], [1.8, 8.6], [-2.4, 8.6]], '#1f2429', s);
-      box(7, 2.4, 4, 4.5, GM, s, 0.4); // mag
-      box(-1, -3.2, 19, 5.8, metalGrad(-3.2, 2.6, s, acc, '#222920'), s, 1);
-      shine(0, -2.9, 17, s);
-      box(17.5, -2, 25, 2.4, metalGrad(-2, 0.4, s, '#7c858e', '#2f353c'), s, 0.4); // long barrel
-      box(40.5, -2.6, 3.2, 3.6, GM, s, 0.4); // muzzle brake
-      // scope
-      box(3, -9.2, 15, 4.2, metalGrad(-9.2, -5, s, '#4a535c', '#14181c'), s, 2);
-      box(1, -10, 3.5, 5.8, '#14181c', s, 0.8);
-      box(16.5, -10.3, 4, 6.4, '#14181c', s, 0.8);
-      ctx.fillStyle = 'rgba(150,230,255,0.95)'; ctx.fillRect(19.6 * s, -9.4 * s, 1 * s, 4.6 * s);
-      shine(4, -8.9, 12, s, 0.35);
-      box(8, -5, 2, 2, GM, s, 0.2); box(13, -5, 2, 2, GM, s, 0.2); // rings
-      ctx.strokeStyle = GM2; ctx.lineWidth = 1.2 * s;
-      ctx.beginPath(); ctx.moveTo(12 * s, -0.6 * s); ctx.lineTo(13.5 * s, 3.5 * s); ctx.stroke(); // bolt handle
-      break;
-    }
-    case 'rocket': {
-      box(-17, -5.8, 49, 11, metalGrad(-5.8, 5.2, s, '#7a8660', '#3a4230'), s, 2.5); // tube
-      shine(-15, -5.2, 44, s, 0.22);
-      box(-19, -7, 5, 13.5, GM, s, 1); // rear flare
-      box(30, -7, 5, 13.5, GM, s, 1); // front flare
-      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(4 * s, -5.8 * s, 2 * s, 11 * s); ctx.fillRect(18 * s, -5.8 * s, 2 * s, 11 * s); // bands
-      poly([[-0.5, 5], [3.5, 5], [2.4, 12], [-1.8, 12]], '#1f2429', s); // grip
-      poly([[9, 5], [12.5, 5], [12, 10], [8.8, 10]], '#1f2429', s); // fore grip
-      box(3, -10.5, 8, 4.6, GM2, s, 0.8); // sight box
-      ctx.fillStyle = 'rgba(255,90,70,0.9)'; ctx.fillRect(9.6 * s, -9.4 * s, 1 * s, 2 * s);
-      break;
-    }
-    case 'flamer': {
-      box(4, 3, 13, 7.6, metalGrad(3, 10.6, s, '#e0553f', '#7d2219'), s, 3.6); // fuel tank
-      shine(5.5, 3.6, 10, s, 0.35);
-      poly([[-0.5, 2.4], [3, 2.4], [2, 8.6], [-2.2, 8.6]], '#1f2429', s);
-      box(-8, -3.4, 25, 6.2, metalGrad(-3.4, 2.8, s, acc, '#4a2818'), s, 1.2); // body
-      shine(-7, -3, 22, s);
-      box(17, -2.4, 9, 4.2, GM2, s, 0.6); // barrel
-      box(25.5, -3.4, 3.4, 6.2, GM, s, 0.8); // nozzle ring
-      ctx.strokeStyle = '#1b1f24'; ctx.lineWidth = 1.1 * s;
-      ctx.beginPath(); ctx.moveTo(10 * s, 3 * s); ctx.quadraticCurveTo(13 * s, -0.5 * s, 17 * s, 2.8 * s); ctx.stroke(); // hose
-      ctx.globalCompositeOperation = 'lighter';
-      glow('110,170,255', 29.5 * s, 0, 7 * s, 0.6 + 0.4 * Math.sin(G.time * 18));
-      ctx.globalCompositeOperation = 'source-over';
-      break;
-    }
-    case 'rail': {
-      poly([[-1, -2.6], [-11, -2], [-12, 3.8], [-1, 2.6]], '#1f2429', s); // stock
-      poly([[-0.5, 2.6], [3, 2.6], [1.8, 8.6], [-2.4, 8.6]], '#1f2429', s);
-      box(-1.5, -4.4, 14, 8.6, metalGrad(-4.4, 4.2, s, '#3f8fa8', '#173947'), s, 1.4); // body
-      shine(-0.5, -4, 12, s, 0.3);
-      box(12, -4, 23, 2.6, metalGrad(-4, -1.4, s, '#5f6a75', '#2a3038'), s, 0.4); // upper rail
-      box(12, 1.4, 23, 2.6, metalGrad(1.4, 4, s, '#5f6a75', '#2a3038'), s, 0.4); // lower rail
-      ctx.globalCompositeOperation = 'lighter';
-      const pulse = 0.6 + 0.4 * Math.sin(G.time * 10);
-      ctx.fillStyle = `rgba(120,240,255,${0.9 * pulse})`;
-      ctx.fillRect(12 * s, -1.2 * s, 22 * s, 2.4 * s);
-      for (let i = 0; i < 4; i++) {
-        ctx.fillStyle = `rgba(160,250,255,${0.8 * pulse})`;
-        ctx.fillRect((15 + i * 5) * s, -4.6 * s, 1.4 * s, 9.2 * s); // coils
-      }
-      ctx.globalCompositeOperation = 'source-over';
-      box(3, -7, 7, 2.6, GM, s, 0.6);
-      break;
-    }
-    default:
-      box(0, -3, d.len, 6, acc, s, 1);
+  drawGunSprite(ctx, key, s);
+  // live parts layered over the cached sprite
+  if (key === 'flamer') {
+    ctx.globalCompositeOperation = 'lighter';
+    glow('110,170,255', 30.5 * s, 2.4 * s, 7 * s, 0.6 + 0.4 * Math.sin(G.time * 18));
+    ctx.globalCompositeOperation = 'source-over';
+  } else if (key === 'rail') {
+    const pulse = 0.55 + 0.45 * Math.sin(G.time * 10);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = `rgba(110,235,255,${0.75 * pulse})`;
+    ctx.fillRect(12.8 * s, -1.2 * s, 23.4 * s, 2.2 * s);
+    for (let k = 0; k < 4; k++) glow('120,240,255', (15.8 + k * 5) * s, -0.1 * s, 6 * s, 0.6 * pulse);
+    ctx.globalCompositeOperation = 'source-over';
   }
 }
 
