@@ -294,14 +294,17 @@ function renderAccount(st) {
   box.classList.toggle('hidden', !st.enabled);
   if (!st.enabled) return;
   const u = st.user;
+  // Google sign-in uses a popup, which app WebViews block; native sign-in comes separately.
+  const native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   let msg;
   if (st.error && !u) msg = 'Cloud save is offline. Progress is kept on this device.';
   else if (!u) msg = 'Connecting...';
+  else if (u.guest && native) msg = 'Playing as <b>guest</b>. Progress is backed up to the cloud for this install.';
   else if (u.guest) msg = 'Playing as <b>guest</b>. Progress is backed up, but sign in to keep it if you change or reset your phone.';
   else msg = `Signed in as <b>${escapeHtml(u.email || u.name || 'player')}</b>. Progress syncs across your devices.`;
   if (st.syncing) msg += ' Syncing...';
   $('acct-status').innerHTML = msg;
-  $('acct-google').classList.toggle('hidden', !!(u && !u.guest));
+  $('acct-google').classList.toggle('hidden', native || !!(u && !u.guest));
   $('acct-out').classList.toggle('hidden', !(u && !u.guest));
 }
 
