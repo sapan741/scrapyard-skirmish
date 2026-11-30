@@ -162,7 +162,7 @@ export function startMatch(settings) {
   G.clock = MATCH.time;
   G.speed = SPEEDS[settings.speed] || SPEEDS.normal;
   const skill = +settings.skill;
-  const nb = clamp(+settings.bots || 5, 1, 11);
+  const nb = 3; // fixed: Deathmatch is you vs 3 bots, Team Battle is 2 vs 2
   const names = shuffle(BOT_NAMES);
 
   const player = makeSoldier({

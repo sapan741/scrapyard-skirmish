@@ -801,8 +801,8 @@ function drawSoldier(s) {
     ctx.stroke();
   }
 
-  if (s !== G.player) {
-    const friendly = G.mode === 'tdm' && s.team === G.player.team;
+  if (s !== G.player && !s.preview) {
+    const friendly = G.mode === 'tdm' && G.player && s.team === G.player.team;
     const top = s.y - (crouch ? 14 : 10);
     ctx.font = '700 10px ui-sans-serif, system-ui, sans-serif';
     const tw = ctx.measureText(s.name).width + 10;
@@ -1580,3 +1580,35 @@ export function renderHUD() {
 }
 
 export { weaponLabel, BODY };
+
+// Lobby hero: an idle, hovering trooper drawn into its own canvas.
+const hero = {
+  preview: true, name: '', x: -11, y: -42, w: 22, h: 42, vx: 0, vy: 0, facing: 1, crouch: false, onGround: false,
+  walk: 0, spawnProt: 0, jetting: true, thrust: 0.8, thrustAng: 0, lean: 0, reloadT: 0, fireCD: 0, meleeAnim: 0,
+  lastHurt: -9, burnT: 0, weapons: [{ key: 'assault', mag: 30, res: 120 }], cur: 0, aim: -0.12, maxHp: 100, hp: 100,
+};
+export function drawHero(c2d, w, h, color, t) {
+  const prev = ctx;
+  const prevSolids = G.solids;
+  ctx = c2d;
+  G.solids = [];
+  ctx.clearRect(0, 0, w, h);
+  const sc = Math.min(w, h) / 95;
+  const bob = Math.sin(t * 2.2) * 4;
+  hero.color = color;
+  hero.thrust = 0.7 + 0.15 * Math.sin(t * 7);
+  hero.thrustAng = Math.sin(t * 0.9) * 0.18;
+  hero.lean = Math.sin(t * 0.9) * -0.06;
+  hero.aim = -0.12 + Math.sin(t * 0.7) * 0.08;
+  ctx.save();
+  ctx.translate(w * 0.5, h * 0.62 + bob);
+  ctx.scale(sc, sc);
+  // soft spotlight under the hero
+  ctx.globalCompositeOperation = 'lighter';
+  glow('255,170,80', 0, 30 - bob / sc, 70, 0.35);
+  ctx.globalCompositeOperation = 'source-over';
+  drawSoldier(hero);
+  ctx.restore();
+  ctx = prev;
+  G.solids = prevSolids;
+}

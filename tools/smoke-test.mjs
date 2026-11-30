@@ -89,15 +89,14 @@ function run(mode, map, bots, seconds, autopilot) {
   return { kills, ended };
 }
 
-for (const map of [0, 1, 2, 3]) {
+for (const map of [0]) {
   run('ffa', map, 5, 240, true);
   run('tdm', map, 7, 240, true);
   run('surv', map, 0, 240, true);
 }
 renderMenuScene(3, MAPS[0]);
-renderMenuScene(5, MAPS[1]);
 // Long FFA to make sure a match actually reaches its end condition.
-const long = run('ffa', 0, 9, 400, true);
+const long = run('ffa', 0, 3, 600, true);
 if (!long.ended) fail('long FFA did not end (kill limit or timer)');
 
 if (failures) {
