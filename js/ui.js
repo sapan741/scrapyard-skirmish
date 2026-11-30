@@ -21,12 +21,14 @@ export function currentScreen() { return current; }
 export function ensureControls(settings) {
   const c = Object.assign({}, DEFAULT_CONTROLS, settings.controls || {});
   c.layout = Object.assign({}, c.layout || {});
+  // layout v2 moved every default position; drop positions saved against the old one
+  if (c.layoutVer !== 2) { c.layout = {}; c.layoutVer = 2; }
   settings.controls = c;
   G.controls = c;
   return c;
 }
 
-const editor = { work: null, sel: 'jump', drag: null };
+const editor = { work: null, sel: 'melee', drag: null };
 export const editorState = () => editor;
 
 export function showScreen(id) {

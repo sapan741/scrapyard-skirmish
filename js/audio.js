@@ -4,15 +4,43 @@ import { G, cam } from './state.js';
 // Procedural audio engine: layered synthesis, stereo panning, distance colouring and reverb.
 // No audio files are loaded, so nothing needs licensing and the game stays tiny.
 
-// Per-weapon voice: crack (transient), body (filtered noise), thump (pitched low end), tail (echo).
+// Per-weapon voices. Each gun is a layered recipe:
+//   crack  [hp freq, vol, dur]        supersonic snap at the muzzle
+//   body   [lp freq, vol, dur, sweep] the main blast
+//   thump  [f0, f1, vol, dur]         low-end punch felt in the chest
+//   ring   [freq, vol, dur]           metallic resonance of the action
+//   tail   [bp freq, vol, dur]        outdoor slap-back
+//   echo   [[delay, vol], ...]        distant reflections off the terrain
+//   mech   [[delay, freq, vol, dur]]  bolt, slide or pump movement after the shot
 const GUNS = {
-  pistol: { crack: [5200, 0.35, 0.03], body: [2600, 0.5, 0.09], thump: [220, 70, 0.35, 0.08], tail: [900, 0.12, 0.35], mech: 0 },
-  smg: { crack: [6000, 0.25, 0.02], body: [3200, 0.32, 0.05], thump: [260, 90, 0.18, 0.05], tail: [1100, 0.06, 0.2], mech: 0.05 },
-  rifle: { crack: [5000, 0.35, 0.025], body: [2200, 0.45, 0.08], thump: [170, 55, 0.4, 0.09], tail: [800, 0.1, 0.4], mech: 0.06 },
-  shotgun: { crack: [4200, 0.45, 0.04], body: [1300, 0.75, 0.2], thump: [120, 40, 0.7, 0.2], tail: [600, 0.18, 0.7], mech: 0 },
-  sniper: { crack: [6500, 0.6, 0.04], body: [1700, 0.8, 0.22], thump: [110, 35, 0.75, 0.25], tail: [500, 0.25, 1.1], mech: 0 },
+  pistol: {
+    crack: [4800, 0.42, 0.028], body: [2900, 0.55, 0.075, 900], thump: [240, 80, 0.32, 0.07],
+    ring: [3100, 0.05, 0.06], tail: [1000, 0.12, 0.3], echo: [[0.16, 0.05]],
+    mech: [[0.045, 3400, 0.07, 0.015], [0.075, 2600, 0.05, 0.012]],
+  },
+  smg: {
+    crack: [6800, 0.22, 0.016], body: [3800, 0.3, 0.04, 1500], thump: [300, 120, 0.15, 0.035],
+    ring: [4200, 0.035, 0.03], tail: [1400, 0.05, 0.14], echo: [],
+    mech: [[0.022, 1900, 0.06, 0.012]],
+  },
+  rifle: {
+    crack: [5600, 0.5, 0.022], body: [2100, 0.5, 0.09, 600], thump: [160, 50, 0.45, 0.1],
+    ring: [2300, 0.04, 0.05], tail: [750, 0.13, 0.45], echo: [[0.22, 0.05]],
+    mech: [[0.035, 2200, 0.05, 0.014]],
+  },
+  shotgun: {
+    crack: [3600, 0.4, 0.045], body: [1100, 0.85, 0.24, 300], thump: [105, 36, 0.8, 0.24],
+    ring: [1600, 0.03, 0.08], tail: [520, 0.2, 0.8], echo: [[0.24, 0.08], [0.5, 0.04]],
+    // pump: back then forward
+    mech: [[0.36, 900, 0.18, 0.05], [0.37, 2600, 0.1, 0.03], [0.5, 1200, 0.2, 0.05], [0.51, 3000, 0.12, 0.03]],
+  },
+  sniper: {
+    crack: [7200, 0.75, 0.035], body: [1500, 0.9, 0.26, 250], thump: [90, 30, 0.9, 0.32],
+    ring: [1900, 0.04, 0.12], tail: [420, 0.3, 1.3], echo: [[0.3, 0.12], [0.62, 0.07], [1.0, 0.04]],
+    // bolt cycle: lift, pull back, push forward, lock
+    mech: [[0.55, 1500, 0.12, 0.03], [0.65, 800, 0.14, 0.06], [0.82, 1000, 0.14, 0.06], [0.9, 2400, 0.1, 0.025]],
+  },
 };
-
 export const Snd = {
   ac: null,
   master: null,
@@ -217,14 +245,78 @@ export const Snd = {
 
   gun(def, v, pan, far) {
     const t = this.ac.currentTime;
-    const p = 1 + (Math.random() - 0.5) * 0.12;
-    const out = this.out(pan, 0.35 + far * 0.6);
-    const crackVol = def.crack[1] * v * (1 - far * 0.8);
-    if (crackVol > 0.01) this.noiseHit(out, 'highpass', def.crack[0] * p, crackVol, def.crack[2], t, 0.7);
-    this.noiseHit(out, 'lowpass', def.body[0] * p * (1 - far * 0.5), def.body[1] * v, def.body[2], t, 0.9, def.body[0] * 0.35);
-    this.tone(out, 'sine', def.thump[0] * p, def.thump[1], def.thump[2] * v, def.thump[3], t);
-    this.noiseHit(out, 'bandpass', def.tail[0] * p, def.tail[1] * v * (1 + far), def.tail[2], t + 0.01, 0.6);
-    if (def.mech) this.tone(out, 'square', 2400 * p, 1800, def.mech * v, 0.018, t + 0.03);
+    const p = 1 + (Math.random() - 0.5) * 0.1;
+    const out = this.out(pan, 0.3 + far * 0.6);
+    const near = 1 - far * 0.8;
+    const c = def.crack;
+    if (c[1] * v * near > 0.01) this.noiseHit(out, 'highpass', c[0] * p, c[1] * v * near, c[2], t, 0.7);
+    const b = def.body;
+    this.noiseHit(out, 'lowpass', b[0] * p * (1 - far * 0.55), b[1] * v, b[2], t, 0.9, b[3]);
+    const th = def.thump;
+    this.tone(out, 'sine', th[0] * p, th[1], th[2] * v, th[3], t);
+    this.tone(out, 'triangle', th[0] * p * 0.5, th[1] * 0.5, th[2] * v * 0.4, th[3] * 1.2, t);
+    const r = def.ring;
+    if (r && near > 0.3) this.tone(out, 'triangle', r[0] * p, r[0] * p * 0.97, r[1] * v, r[2], t + 0.004);
+    const tl = def.tail;
+    this.noiseHit(out, 'bandpass', tl[0] * p, tl[1] * v * (1 + far), tl[2], t + 0.012, 0.6);
+    for (const [d, ev] of def.echo) this.noiseHit(out, 'bandpass', tl[0] * 0.8, ev * v * (1 + far), tl[2] * 0.7, t + d, 0.5);
+    // mechanical action is close-range detail: only audible near the listener
+    if (near > 0.6) {
+      for (const [d, f, mv, md] of def.mech) {
+        this.noiseHit(out, 'bandpass', f, mv * v * near, md, t + d, 3);
+        this.tone(out, 'square', f * 0.9, f * 0.7, mv * v * near * 0.25, md, t + d);
+      }
+    }
+  },
+
+  // Bullet-connect sounds, one character per weapon.
+  impact(key, v, pan, far) {
+    const t = this.ac.currentTime;
+    const o = this.out(pan, 0.12);
+    const n = 1 - far * 0.6;
+    switch (key) {
+      case 'pistol': // firm slap with a tick
+        this.noiseHit(o, 'lowpass', 1100, 0.32 * v, 0.06, t, 1);
+        this.tone(o, 'triangle', 1700, 1300, 0.12 * v * n, 0.035, t);
+        break;
+      case 'smg': // light, fast ticks
+        this.noiseHit(o, 'bandpass', 1800, 0.2 * v, 0.035, t, 1.4);
+        this.tone(o, 'square', 2400, 2000, 0.05 * v * n, 0.02, t);
+        break;
+      case 'assault': // solid thud with a sharp edge
+        this.noiseHit(o, 'lowpass', 800, 0.4 * v, 0.08, t, 1);
+        this.tone(o, 'sine', 210, 90, 0.3 * v, 0.07, t);
+        this.noiseHit(o, 'highpass', 3500, 0.08 * v * n, 0.02, t, 0.8);
+        break;
+      case 'shotgun': // heavy body blow made of a few pellet thumps
+        this.tone(o, 'sine', 150, 50, 0.55 * v, 0.14, t);
+        this.noiseHit(o, 'lowpass', 600, 0.5 * v, 0.12, t, 0.8);
+        for (let i = 0; i < 3; i++) this.noiseHit(o, 'bandpass', 1200 + Math.random() * 800, 0.14 * v, 0.03, t + 0.008 + i * 0.012, 2);
+        break;
+      case 'sniper': // deep punch and a ringing smack
+        this.tone(o, 'sine', 120, 38, 0.75 * v, 0.22, t);
+        this.noiseHit(o, 'lowpass', 700, 0.55 * v, 0.16, t, 0.9);
+        this.tone(o, 'triangle', 2900, 2700, 0.1 * v * n, 0.2, t + 0.01);
+        break;
+      case 'flamer': // sizzle
+        this.noiseHit(o, 'highpass', 4200, 0.12 * v, 0.12, t, 0.6);
+        this.noiseHit(o, 'bandpass', 900, 0.08 * v, 0.08, t, 1.5);
+        break;
+      case 'rail': // electric zap through the body
+        this.tone(o, 'sawtooth', 1800, 300, 0.16 * v, 0.12, t);
+        this.noiseHit(o, 'bandpass', 4500, 0.2 * v, 0.08, t, 3, 1500);
+        this.tone(o, 'sine', 160, 60, 0.3 * v, 0.1, t);
+        break;
+      case 'rocket':
+      case 'frag':
+      case 'prox': // blast damage: low body hit, the explosion carries the rest
+        this.tone(o, 'sine', 110, 45, 0.4 * v, 0.12, t);
+        this.noiseHit(o, 'lowpass', 500, 0.3 * v, 0.1, t, 0.8);
+        break;
+      default: // melee, gas, falls and anything else
+        this.noiseHit(o, 'lowpass', 900, 0.22 * v, 0.05, t, 1);
+        this.tone(o, 'triangle', 1900, 1500, 0.1 * v, 0.04, t);
+    }
   },
 
   bird(pan) {
@@ -248,6 +340,7 @@ export const Snd = {
     const far = x == null ? 0 : clamp(Math.abs(x - cam.x) / 1400, 0, 1);
     const t = this.ac.currentTime;
     try {
+      if (name.startsWith('hit:')) { this.impact(name.slice(4), v, pan, far); return; }
       switch (name) {
         case 'pistol': this.gun(GUNS.pistol, v, pan, far); break;
         case 'smg': this.gun(GUNS.smg, v, pan, far); break;
@@ -255,22 +348,36 @@ export const Snd = {
         case 'shotgun': this.gun(GUNS.shotgun, v, pan, far); break;
         case 'sniper': this.gun(GUNS.sniper, v, pan, far); break;
         case 'rocket': {
-          const o = this.out(pan, 0.4);
-          this.noiseHit(o, 'bandpass', 900, 0.6 * v, 0.6, t, 0.6, 260);
-          this.tone(o, 'sawtooth', 140, 50, 0.18 * v, 0.45, t);
-          this.noiseHit(o, 'lowpass', 400, 0.4 * v, 0.9, t + 0.05, 0.5);
+          // launch: tube thump, ignition crack, then the motor hiss pulling away
+          const o = this.out(pan, 0.45);
+          this.tone(o, 'sine', 95, 38, 0.8 * v, 0.3, t);
+          this.noiseHit(o, 'highpass', 3000, 0.3 * v * (1 - far), 0.04, t, 0.7);
+          this.noiseHit(o, 'lowpass', 900, 0.55 * v, 0.2, t, 0.8, 200);
+          this.noiseHit(o, 'bandpass', 1400, 0.4 * v, 0.9, t + 0.05, 0.9, 380);
+          this.noiseHit(o, 'highpass', 4500, 0.12 * v, 0.7, t + 0.08, 0.5);
+          this.tone(o, 'sawtooth', 180, 70, 0.06 * v, 0.8, t + 0.05);
           break;
         }
         case 'flame': {
+          // continuous roar built from overlapping short bursts: low rumble, mid flutter, gas hiss
           const o = this.out(pan, 0.15);
-          this.noiseHit(o, 'bandpass', 450 + Math.random() * 200, 0.18 * v, 0.12, t, 0.5);
+          this.noiseHit(o, 'lowpass', 260 + Math.random() * 80, 0.28 * v, 0.14, t, 0.7);
+          this.noiseHit(o, 'bandpass', 700 + Math.random() * 300, 0.12 * v, 0.09, t, 0.9);
+          this.noiseHit(o, 'highpass', 5200, 0.04 * v, 0.06, t, 0.5);
+          if (Math.random() < 0.2) this.noiseHit(o, 'bandpass', 2400, 0.08 * v, 0.02, t + Math.random() * 0.03, 4);
           break;
         }
         case 'rail': {
-          const o = this.out(pan, 0.5);
-          this.tone(o, 'sawtooth', 2400, 180, 0.22 * v, 0.4, t);
-          this.tone(o, 'sine', 900, 3200, 0.12 * v, 0.12, t);
-          this.noiseHit(o, 'highpass', 5000, 0.3 * v, 0.18, t, 0.7);
+          // capacitor dump: electric snap, magnetic sweep down, metallic ring and crackle
+          const o = this.out(pan, 0.55);
+          this.noiseHit(o, 'highpass', 6000, 0.45 * v, 0.05, t, 0.8);
+          this.tone(o, 'square', 3200, 140, 0.16 * v, 0.32, t);
+          this.tone(o, 'sawtooth', 1600, 90, 0.14 * v, 0.45, t + 0.01);
+          this.tone(o, 'sine', 120, 40, 0.6 * v, 0.3, t);
+          this.tone(o, 'triangle', 5200, 5000, 0.06 * v, 0.5, t + 0.02);
+          for (let i = 0; i < 5; i++) this.noiseHit(o, 'bandpass', 3000 + Math.random() * 3000, 0.07 * v, 0.02, t + 0.04 + Math.random() * 0.3, 5);
+          // recharge whine
+          if (far < 0.4) this.tone(o, 'sine', 300, 2400, 0.04 * v, 0.7, t + 0.25);
           break;
         }
         case 'boom': {

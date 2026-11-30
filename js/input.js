@@ -21,22 +21,24 @@ export const DEFAULT_CONTROLS = { swap: false, invL: 'none', invR: 'none', opaci
 export const controls = () => G.controls || DEFAULT_CONTROLS;
 
 // Default positions; the player's saved layout overrides them as screen fractions plus a size scale.
+// Default arrangement: movement and aim sticks low on each side, action buttons
+// along the top edge around the status and weapon panels.
 function baseLayout() {
   const { W, H, safe } = view;
-  const rx = W - safe.r - 150;
-  const ry = H - safe.b - 130;
-  const R = 122;
-  const at = (deg, r = R) => ({ x: rx + Math.cos((deg * Math.PI) / 180) * r, y: ry + Math.sin((deg * Math.PI) / 180) * r });
+  const u = Math.min(H, W * 0.5);
+  const top = safe.t;
+  const big = Math.max(34, u * 0.11);
+  const mid = Math.max(24, u * 0.072);
   return {
-    stickL: { x: safe.l + 130, y: H - safe.b - 130, r: STICK_R, stick: true },
-    stickR: { x: rx, y: ry, r: STICK_R, stick: true },
-    jump: { ...at(195), r: 40 },
-    nade: { ...at(228), r: 27 },
-    melee: { ...at(258), r: 27 },
-    reload: { ...at(288), r: 27 },
-    swap: { ...at(318, R + 4), r: 27 },
-    zoom: { ...at(232, R + 78), r: 26 },
-    pick: { x: W / 2, y: H - safe.b - 112, r: 30, wide: true },
+    stickL: { x: Math.max(safe.l + STICK_R + 18, W * 0.15), y: H * 0.69, r: STICK_R, stick: true },
+    stickR: { x: Math.min(W - safe.r - STICK_R - 18, W * 0.845), y: H * 0.69, r: STICK_R, stick: true },
+    zoom: { x: safe.l + Math.max(30, W * 0.04), y: top + Math.max(30, H * 0.075), r: Math.max(22, u * 0.06) },
+    nade: { x: W * 0.2, y: top + big + 6, r: big },
+    swap: { x: W * 0.462, y: top + mid + 34, r: mid },
+    reload: { x: W * 0.54, y: top + mid + 34, r: mid },
+    melee: { x: W * 0.815, y: top + big + 6, r: big },
+    pick: { x: W - safe.r - Math.max(34, W * 0.055), y: top + Math.max(34, H * 0.11), r: mid },
+    jump: { x: W * 0.69, y: H * 0.82, r: Math.max(26, u * 0.08) },
   };
 }
 
@@ -77,8 +79,7 @@ function hitButton(x, y) {
   for (const b of hudButtons) if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b;
   for (const b of buttons) {
     if (b.show === false) continue;
-    const rr = b.wide ? b.r * 2.4 : b.r + 8;
-    if (b.wide ? Math.abs(x - b.x) < rr && Math.abs(y - b.y) < b.r + 6 : Math.hypot(x - b.x, y - b.y) < rr) return b;
+    if (Math.hypot(x - b.x, y - b.y) < b.r + 8) return b;
   }
   return null;
 }
