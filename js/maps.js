@@ -2,18 +2,23 @@
 // Spawns and spots are [x, surfaceY, ...] where surfaceY is the top of the platform they stand on.
 
 function build(def) {
-  const solids = def.solids.map(([x, y, w, h, s = 0]) => ({ x, y, w, h, s }));
-  const spawns = def.spawns.map(([x, y]) => ({ x, y }));
+  // skyTop: open air added above the level; every y shifts down by this amount.
+  const oy = def.skyTop || 0;
+  const solids = def.solids.map(([x, y, w, h, s = 0]) => ({ x, y: y + oy, w, h, s }));
+  const spawns = def.spawns.map(([x, y]) => ({ x, y: y + oy }));
   const spots = def.spots.map(([x, y, kind, key]) => ({
     x,
-    y,
+    y: y + oy,
     kind,
     key: key || null,
     respawn: kind === 'weapon' ? 20 : kind === 'health' ? 18 : 15,
   }));
-  const hazards = (def.hazards || []).map(([x, y, w, h, dps]) => ({ x, y, w, h, dps }));
-  const pads = (def.pads || []).map(([x, y, w, power]) => ({ x, y, w, power }));
-  return { name: def.name, w: def.w, h: def.h, sky: def.sky, solids, spawns, spots, hazards, pads };
+  const hazards = (def.hazards || []).map(([x, y, w, h, dps]) => ({ x, y: y + oy, w, h, dps }));
+  const pads = (def.pads || []).map(([x, y, w, power]) => ({ x, y: y + oy, w, power }));
+  // the structure starts at the highest non-border solid; above it is open sky
+  const inner = solids.filter((r) => r.w < def.w * 0.9 && r.h < (def.h + oy) * 0.9);
+  const structureTop = inner.length ? Math.min(...inner.map((r) => r.y)) : 0;
+  return { name: def.name, w: def.w, h: def.h + oy, skyTop: oy, structureTop, sky: def.sky, theme: def.theme || {}, solids, spawns, spots, hazards, pads };
 }
 
 // Military outpost: two mirrored bases, a central bunker with a sniper nest, and a tunnel underneath.
@@ -30,9 +35,12 @@ const outpost = build({
   name: 'Outpost',
   w: OW,
   h: 1500,
-  sky: ['#16202c', '#4f6270', '#d9a066'],
+  skyTop: 700,
+  sky: ['#6fa8d6', '#b9dcef', '#f2e6c8'],
+  // bright daytime theme: light backdrop layers, barely tinted back wall
+  theme: { far: '#adc0ce', mid: '#91a2ad', detail: '#9eaeb8', wall: 'rgba(40,54,66,0.14)', windows: false, vignette: 0.18 },
   solids: [
-    [0, 1440, OW, 60], [0, 0, OW, 30], [0, 0, 30, 1500], [OW - 30, 0, 30, 1500],
+    [0, 1440, OW, 60], [0, -700, 30, 2200], [OW - 30, -700, 30, 2200],
     // centre: tunnel roof, crates inside, bunker, tower and sniper nest
     [1300, 1240, 1000, 60], [1700, 1380, 60, 60, 2], [1840, 1380, 60, 60, 2],
     [1580, 1066, 440, 24, 1], [1600, 1090, 24, 90], [1976, 1090, 24, 90],

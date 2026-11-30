@@ -103,6 +103,8 @@ function updateSoldier(s, dt) {
   moveBody(s, dt);
   if (!wasGround && s.onGround && vyBefore > 480) landingFx(s.x + s.w / 2, s.y + s.h, Math.min(1.5, vyBefore / 600));
   updateThrusters(s, dt);
+  // open sky: soft limit at the top of the world instead of a ceiling
+  if (s.y < 12) { s.y = 12; if (s.vy < 0) s.vy = 0; }
 
   s.facing = Math.cos(s.aim) >= 0 ? 1 : -1;
   if (s.onGround) s.walk += Math.abs(s.vx) * dt * 0.06;
