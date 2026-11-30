@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="description" content="Scrapyard Skirmish - a fast jetpack arena shooter for phone and desktop. Deathmatch, team deathmatch and survival against bots.">
+  <meta name="theme-color" content="#14181d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Scrapyard">
+  <meta property="og:title" content="Scrapyard Skirmish">
+  <meta property="og:description" content="Jetpack arena shooter. Play in your browser.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="icons/icon-512.png">
+  <title>Scrapyard Skirmish</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="game" aria-label="Game"></canvas>
+  <div id="safe-probe" aria-hidden="true"></div>
+
+  <div id="menu" class="overlay">
+    <div class="panel">
+      <header>
+        <h1>SCRAPYARD <span>SKIRMISH</span></h1>
+        <p class="sub">Jetpack arena shooter</p>
+      </header>
+      <div class="grid">
+        <div class="row"><label for="pname">Name</label><input id="pname" maxlength="12" autocomplete="off" spellcheck="false"></div>
+        <div class="row"><label>Mode</label>
+          <div class="seg" data-key="mode"><button type="button" data-v="ffa">Deathmatch</button><button type="button" data-v="tdm">Team DM</button><button type="button" data-v="surv">Survival</button></div>
+        </div>
+        <div class="row"><label>Map</label>
+          <div class="seg" data-key="map"><button type="button" data-v="0">Scrapyard</button><button type="button" data-v="1">Catwalks</button></div>
+        </div>
+        <div class="row" id="row-bots"><label>Bots</label>
+          <div class="seg" data-key="bots"><button type="button" data-v="3">3</button><button type="button" data-v="5">5</button><button type="button" data-v="7">7</button><button type="button" data-v="9">9</button></div>
+        </div>
+        <div class="row"><label>Skill</label>
+          <div class="seg" data-key="skill"><button type="button" data-v="0">Easy</button><button type="button" data-v="1">Normal</button><button type="button" data-v="2">Hard</button></div>
+        </div>
+        <div class="row"><label>Color</label><div class="seg colors" id="colors" data-key="color"></div></div>
+      </div>
+      <p id="best" class="best"></p>
+      <button id="play" class="big" type="button">DROP IN</button>
+      <details class="help">
+        <summary>Controls</summary>
+        <div class="cols">
+          <div>
+            <h3>Touch</h3>
+            <p>Left stick: move. Push up to jetpack, pull down to crouch.</p>
+            <p>Right stick: aim. Push past the inner ring to fire.</p>
+            <p>JUMP (hold for jetpack), SWAP, RELOAD, MELEE, NADE. Tap the grenade bar to change type. ZOOM appears with the sniper.</p>
+          </div>
+          <div>
+            <h3>Keyboard and mouse</h3>
+            <p>A/D move, W or Space jump and jetpack, S crouch.</p>
+            <p>Mouse aim, click or F fire, right-click or Z zoom.</p>
+            <p>Q or wheel swap, 1/2 slots, R reload, G grenade, X grenade type, V melee, E pick up.</p>
+            <p>Tab scoreboard, Esc pause, M mute.</p>
+          </div>
+        </div>
+      </details>
+      <p class="foot"><span id="version"></span></p>
+    </div>
+  </div>
+
+  <div id="pause" class="overlay hidden">
+    <div class="panel small">
+      <h2>Paused</h2>
+      <button id="resume" class="big" type="button">Resume</button>
+      <button id="restart" type="button">Restart match</button>
+      <button id="mute" type="button">Sound: On</button>
+      <button id="quit" type="button">Quit to menu</button>
+    </div>
+  </div>
+
+  <div id="end" class="overlay hidden">
+    <div class="panel">
+      <h2 id="end-title">Match over</h2>
+      <p id="end-sub" class="sub"></p>
+      <div class="table-wrap"><table id="end-table"></table></div>
+      <div class="actions">
+        <button id="again" class="big" type="button">Play again</button>
+        <button id="tomenu" type="button">Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="rotate">Rotate your device to landscape</div>
+
+  <noscript><p class="noscript">Scrapyard Skirmish needs JavaScript enabled.</p></noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

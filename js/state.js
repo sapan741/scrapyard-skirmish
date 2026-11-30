@@ -1,0 +1,82 @@
+// Shared mutable game state. Kept in one place so systems stay decoupled.
+export const G = {
+  state: 'menu', // menu | play | end
+  paused: false,
+  mode: 'ffa', // ffa | tdm | surv
+  settings: null,
+  map: null,
+  solids: [],
+  soldiers: [],
+  player: null,
+  bullets: [],
+  nades: [],
+  clouds: [],
+  drops: [],
+  spots: [],
+  particles: [],
+  corpses: [],
+  beams: [],
+  dmgNums: [],
+  feed: [],
+  msgs: [],
+  hurtDirs: [],
+  time: 0,
+  clock: 0,
+  teamScore: { A: 0, B: 0 },
+  wave: 0,
+  waveQueue: 0,
+  waveT: 0,
+  spawnT: 0,
+  score: 0,
+  ending: 0,
+  shake: 0,
+  hitMark: 0,
+  hurtFlash: 0,
+  killer: null,
+  pickPrompt: null,
+  touch: false,
+  showBoard: false,
+  nextId: 1,
+  sndBudget: 0,
+  hooks: {},
+};
+
+export const cam = { x: 0, y: 0, scale: 1, vw: 1300, vh: 740, zoom: false };
+
+export const view = { W: 800, H: 450, DPR: 1, safe: { l: 0, r: 0, t: 0, b: 0 } };
+
+export function resetWorld() {
+  G.bullets = [];
+  G.nades = [];
+  G.clouds = [];
+  G.drops = [];
+  G.particles = [];
+  G.corpses = [];
+  G.beams = [];
+  G.dmgNums = [];
+  G.feed = [];
+  G.msgs = [];
+  G.hurtDirs = [];
+  G.soldiers = [];
+  G.player = null;
+  G.killer = null;
+  G.pickPrompt = null;
+  G.time = 0;
+  G.teamScore = { A: 0, B: 0 };
+  G.wave = 0;
+  G.waveQueue = 0;
+  G.waveT = 0;
+  G.spawnT = 0;
+  G.score = 0;
+  G.ending = 0;
+  G.shake = 0;
+  G.hitMark = 0;
+  G.hurtFlash = 0;
+  G.showBoard = false;
+  G.paused = false;
+}
+
+export function message(text, color = '#fff', dur = 1.6, size = 28) {
+  G.msgs.push({ text, color, t: dur, dur, size });
+  if (G.msgs.length > 3) G.msgs.shift();
+}

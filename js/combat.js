@@ -1,0 +1,613 @@
+import { G, cam, message } from './state.js';
+import { BODY, MATCH, WEAPONS, NADES, NADE_TYPES } from './config.js';
+import { rand, pick } from './util.js';
+import { segRect, rayWall, los, overlapSolid, boxPhys } from './physics.js';
+import { Snd } from './audio.js';
+import { sparks, smoke, fire, debris, shell, flash, explosionFx, shakeAt, particle } from './fx.js';
+
+export function isEnemy(a, b) {
+  if (!a || !b || a === b) return false;
+  if (G.mode === 'ffa') return true;
+  return a.team !== b.team;
+}
+
+export const shoulder = (s) => ({ x: s.x + s.w / 2, y: s.y + (s.crouch ? 11 : 15) });
+export const center = (s) => ({ x: s.x + s.w / 2, y: s.y + s.h / 2 });
+export const curW = (s) => s.weapons[s.cur];
+
+export function volAt(x, y) {
+  const d = Math.hypot(x - cam.x, y - cam.y);
+  return Math.max(0, 1 - d / 1500);
+}
+
+export function makeSoldier(o) {
+  return {
+    id: G.nextId++,
+    name: o.name,
+    color: o.color,
+    team: o.team,
+    bot: !!o.bot,
+    skill: o.skill ?? 1,
+    x: 0, y: 0, vx: 0, vy: 0, w: BODY.W, h: BODY.H,
+    crouch: false, onGround: false, hitWall: 0, hitCeil: false,
+    maxHp: o.maxHp || 100, hp: 100, fuel: 100, fuelWait: 0,
+    alive: false, respawnT: 0.5, spawnProt: 0,
+    aim: 0, facing: 1,
+    weapons: [null, null], cur: 0,
+    reloadT: 0, reloadDur: 1, fireCD: 0, latch: false,
+    nades: { frag: 2, prox: 1, gas: 1 }, nadeType: 'frag', nadeCD: 0,
+    meleeCD: 0, meleeAnim: 0,
+    lastHurt: -9, burnT: 0, burnBy: null,
+    kills: 0, deaths: 0, streak: 0, bestStreak: 0, shots: 0, hits: 0,
+    lastShot: -9, lastKillT: -9, multi: 0,
+    walk: 0, jetting: false,
+    lives: o.lives ?? Infinity,
+    primary: o.primary || null,
+    in: { mx: 0, jet: false, fire: false, crouch: false, nade: false, melee: false, reload: false, swap: false, pick: false },
+    ai: o.bot ? { t: 0, target: null, vis: false, seeSince: -1, lastT: null, goalX: 0, goalY: 0, strafeT: 0, strafeDir: 1, dodgeT: 0, stuckT: 0, lastX: 0, fuelLock: false, err: 0, errT: 0, errTarget: 0, sideT: 0, sideDir: 1, mode: 'hunt', wanderT: 0 } : null,
+  };
+}
+
+export function giveWeapon(s, slot, key, mag, res) {
+  const d = WEAPONS[key];
+  s.weapons[slot] = { key, mag: mag ?? d.mag, res: res ?? d.reserve };
+}
+
+function starterFor(s) {
+  if (s.primary) return s.primary;
+  if (!s.bot) return 'assault';
+  return pick(['smg', 'assault', 'shotgun', 'smg', 'assault']);
+}
+
+export function chooseSpawn(s) {
+  const pts = G.map.spawns;
+  let best = null;
+  let bs = -1;
+  for (let i = 0; i < 10; i++) {
+    const p = pick(pts);
+    if (overlapSolid(p.x - BODY.W / 2, p.y - BODY.H - 1, BODY.W, BODY.H)) continue;
+    let md = 4000;
+    for (const e of G.soldiers) {
+      if (!e.alive || e === s || !isEnemy(s, e)) continue;
+      const d = Math.hypot(e.x - p.x, e.y - p.y);
+      if (d < md) md = d;
+    }
+    md += Math.random() * 250;
+    if (md > bs) { bs = md; best = p; }
+  }
+  return best || pts[0];
+}
+
+export function spawnSoldier(s) {
+  const p = chooseSpawn(s);
+  s.x = p.x - BODY.W / 2;
+  s.y = p.y - BODY.H - 0.5;
+  s.vx = 0; s.vy = 0;
+  s.w = BODY.W; s.h = BODY.H; s.crouch = false;
+  s.hp = s.maxHp; s.fuel = 100; s.fuelWait = 0;
+  s.alive = true; s.spawnProt = MATCH.spawnProt;
+  s.reloadT = 0; s.fireCD = 0; s.burnT = 0; s.lastHurt = -9; s.latch = false;
+  s.weapons = [null, null];
+  giveWeapon(s, 0, starterFor(s));
+  giveWeapon(s, 1, 'pistol');
+  s.cur = 0;
+  s.nades = { frag: 2, prox: 1, gas: 1 };
+  s.aim = s.x < G.map.w / 2 ? 0 : Math.PI;
+  s.facing = Math.cos(s.aim) >= 0 ? 1 : -1;
+  if (s.ai) { s.ai.target = null; s.ai.seeSince = -1; s.ai.stuckT = 0; s.ai.lastX = s.x; }
+  Snd.play('spawn', s === G.player ? 0.8 : volAt(s.x, s.y) * 0.4);
+}
+
+export function startReload(s) {
+  const w = curW(s);
+  if (!w || s.reloadT > 0) return;
+  const d = WEAPONS[w.key];
+  if (w.mag >= d.mag || w.res === 0) return;
+  s.reloadT = d.reload;
+  s.reloadDur = d.reload;
+  Snd.play('reload', s === G.player ? 0.8 : volAt(s.x, s.y) * 0.4);
+}
+
+export function finishReload(s) {
+  const w = curW(s);
+  if (!w) return;
+  const d = WEAPONS[w.key];
+  const need = d.mag - w.mag;
+  const take = w.res < 0 ? need : Math.min(need, w.res);
+  w.mag += take;
+  if (w.res > 0) w.res -= take;
+}
+
+export function swapWeapon(s, to) {
+  const target = to ?? 1 - s.cur;
+  if (target === s.cur || !s.weapons[target]) return;
+  s.cur = target;
+  s.reloadT = 0;
+  s.fireCD = Math.max(s.fireCD, 0.25);
+  if (s === G.player) {
+    if (!WEAPONS[s.weapons[s.cur].key].zoom) cam.zoom = false;
+    Snd.play('swap', 0.7);
+  }
+}
+
+export function tryFire(s) {
+  const w = curW(s);
+  if (!w) return;
+  const d = WEAPONS[w.key];
+  if (s.reloadT > 0 || s.fireCD > 0) return;
+  if (!d.auto && s.latch) return;
+  s.latch = true;
+  if (w.mag <= 0) {
+    if (w.res !== 0) startReload(s);
+    else {
+      s.fireCD = 0.3;
+      if (s === G.player) Snd.play('click', 0.8);
+    }
+    return;
+  }
+  s.fireCD = d.rate;
+  w.mag--;
+  s.lastShot = G.time;
+  s.spawnProt = 0;
+  const sh = shoulder(s);
+  const ang = s.aim;
+  const spreadMul = s.crouch ? 0.55 : s.onGround ? 1 : 1.25;
+  if (d.hitscan) {
+    s.shots++;
+    railShot(s, sh, ang, d);
+  } else {
+    const n = d.pellets || 1;
+    s.shots += n;
+    for (let i = 0; i < n; i++) {
+      const a = ang + (Math.random() - 0.5) * 2 * d.spread * spreadMul;
+      const sp = d.speed * (n > 1 ? rand(0.85, 1.1) : 1);
+      G.bullets.push({
+        x: sh.x + Math.cos(a) * 6, y: sh.y + Math.sin(a) * 6,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        life: d.life * (n > 1 ? rand(0.8, 1.1) : 1),
+        owner: s, key: w.key, dmg: d.dmg, kind: d.proj || 'b',
+      });
+    }
+  }
+  const mx = sh.x + Math.cos(ang) * (d.len + 10);
+  const my = sh.y + Math.sin(ang) * (d.len + 10);
+  if (d.proj === 'flame') fire(mx, my, 1, 6);
+  else {
+    flash(mx, my, ang, d.proj === 'rocket' ? 18 : 12);
+    if (d.proj !== 'rocket' && !d.hitscan) shell(sh.x, sh.y, s.facing);
+    if (d.proj === 'rocket') smoke(mx, my, 3, 10);
+  }
+  s.vx -= Math.cos(ang) * d.kick;
+  if (!s.onGround) s.vy -= Math.sin(ang) * d.kick * 0.6;
+  const isP = s === G.player;
+  Snd.play(d.snd, isP ? 1 : volAt(mx, my) * 0.6);
+  if (isP) G.shake = Math.max(G.shake, d.shake);
+}
+
+function railShot(s, sh, ang, d) {
+  const dx = Math.cos(ang) * d.range;
+  const dy = Math.sin(ang) * d.range;
+  const tw = rayWall(sh.x, sh.y, dx, dy);
+  const hits = [];
+  for (const v of G.soldiers) {
+    if (!v.alive || v === s || !isEnemy(s, v)) continue;
+    const t = segRect(sh.x, sh.y, dx, dy, v.x, v.y, v.w, v.h);
+    if (t >= 0 && t < tw) hits.push([t, v]);
+  }
+  hits.sort((a, b) => a[0] - b[0]);
+  for (const [t, v] of hits) {
+    const hy = sh.y + dy * t;
+    const head = hy < v.y + BODY.HEAD;
+    s.hits++;
+    sparks(sh.x + dx * t, hy, 6, '#8ff3ff', 300);
+    hurt(v, d.dmg * (head ? d.headMult : 1), s, 'rail', { head, kx: Math.cos(ang) * 200, ky: -60 });
+  }
+  const ex = sh.x + dx * tw;
+  const ey = sh.y + dy * tw;
+  G.beams.push({ x0: sh.x, y0: sh.y, x1: ex, y1: ey, t: 0.35, max: 0.35 });
+  if (tw < 1) sparks(ex, ey, 10, '#8ff3ff', 320);
+}
+
+export function hurt(v, dmg, a, key, o = {}) {
+  if (!v.alive || dmg <= 0) return;
+  if (v.spawnProt > 0 && a !== v) return;
+  if (a && a !== v && !isEnemy(a, v)) return;
+  if (a === v) dmg *= 0.5;
+  v.hp -= dmg;
+  v.lastHurt = G.time;
+  if (!o.silent) {
+    G.dmgNums.push({ x: v.x + v.w / 2 + rand(-8, 8), y: v.y - 6, v: Math.round(dmg), t: 0.9, head: !!o.head, mine: a === G.player });
+  }
+  if (a === G.player && v !== G.player) {
+    G.hitMark = o.head ? 0.3 : 0.18;
+    G.hitHead = !!o.head;
+    if (!o.silent) Snd.play('hit', 0.7);
+  }
+  if (v === G.player && a && a !== v) {
+    G.hurtDirs.push({ ang: Math.atan2(a.y - v.y, a.x - v.x), t: 1 });
+    if (G.hurtDirs.length > 4) G.hurtDirs.shift();
+    G.hurtFlash = Math.min(0.5, G.hurtFlash + dmg / 120);
+  }
+  if (o.kx) { v.vx += o.kx; v.vy += o.ky || 0; }
+  if (v.hp <= 0) kill(v, a, key, !!o.head);
+}
+
+export function weaponLabel(key) {
+  if (key === 'melee') return 'Melee';
+  if (key === 'fall') return 'Fell';
+  if (key === 'burn') return 'Flamer';
+  if (NADES[key]) return NADES[key].name;
+  if (WEAPONS[key]) return WEAPONS[key].name;
+  return String(key);
+}
+
+export function kill(v, a, key, head) {
+  v.alive = false;
+  v.hp = 0;
+  v.deaths++;
+  v.streak = 0;
+  v.jetting = false;
+  v.burnT = 0;
+  const realKill = a && a !== v;
+  if (realKill) {
+    a.kills++;
+    a.streak++;
+    a.bestStreak = Math.max(a.bestStreak, a.streak);
+    if (G.mode === 'tdm') G.teamScore[a.team]++;
+    if (G.mode === 'surv' && a === G.player) G.score += head ? 150 : 100;
+  } else if (G.mode === 'ffa') {
+    v.kills = Math.max(0, v.kills - 1);
+  }
+  G.feed.push({ a: realKill ? a.name : null, ac: realKill ? a.color : null, v: v.name, vc: v.color, w: weaponLabel(key), head, t: 6 });
+  if (G.feed.length > 6) G.feed.shift();
+
+  const pw = v.weapons[0];
+  if (pw && pw.key !== 'pistol' && (pw.mag > 0 || pw.res !== 0)) {
+    G.drops.push({ key: pw.key, mag: pw.mag, res: pw.res, x: v.x + v.w / 2, y: v.y + 12, vx: v.vx * 0.3 + rand(-60, 60), vy: -220, life: 20 });
+  }
+  G.corpses.push({ x: v.x + v.w / 2, y: v.y + v.h / 2, vx: v.vx * 0.5 + rand(-80, 80), vy: -260, rot: 0, vr: rand(-7, 7), color: v.color, t: 4 });
+  debris(v.x + v.w / 2, v.y + v.h / 2, v.color);
+  Snd.play('death', v === G.player ? 1 : volAt(v.x, v.y) * 0.7);
+
+  if (v === G.player) {
+    G.killer = realKill ? a : null;
+    cam.zoom = false;
+  }
+  if (realKill && a === G.player) {
+    a.multi = G.time - a.lastKillT < 4 ? a.multi + 1 : 1;
+    a.lastKillT = G.time;
+    Snd.play('kill', 0.9);
+    const multiNames = [null, null, 'DOUBLE KILL', 'TRIPLE KILL', 'QUAD KILL', 'UNSTOPPABLE'];
+    if (a.multi >= 2) message(multiNames[Math.min(a.multi, 5)], '#ffd25a', 1.6, 30);
+    else if (head) message('HEADSHOT', '#ff6b5a', 1.1, 24);
+    if (a.streak === 5) message('5 KILL STREAK', '#7fd3ff', 1.8, 26);
+    if (a.streak === 10) message('10 KILL STREAK', '#7fd3ff', 1.8, 26);
+  }
+  v.respawnT = MATCH.respawn;
+  if (G.hooks.onKill) G.hooks.onKill(v, a);
+}
+
+export function explode(x, y, owner, key, direct = null) {
+  const N = key === 'rocket' ? { r: WEAPONS.rocket.splash, dmg: WEAPONS.rocket.dmg } : NADES[key];
+  for (const s of G.soldiers) {
+    if (!s.alive) continue;
+    const c = center(s);
+    const d = Math.hypot(c.x - x, c.y - y);
+    const rr = N.r + 12;
+    if (d > rr) continue;
+    if (s !== direct && !los(x, y, c.x, c.y) && !los(x, y, c.x, s.y + 4)) continue;
+    const f = s === direct ? 1 : 1 - (d / rr) * 0.65;
+    const nx = (c.x - x) / (d || 1);
+    const ny = (c.y - y) / (d || 1);
+    hurt(s, N.dmg * f, owner, key, { kx: nx * 420 * f, ky: ny * 420 * f - 160 * f });
+  }
+  for (const n of G.nades) {
+    if (n.type === 'prox' && !n.tripped && Math.hypot(n.x - x, n.y - y) < N.r) { n.tripped = true; n.trig = 0.15; }
+  }
+  for (const dr of G.drops) {
+    const d = Math.hypot(dr.x - x, dr.y - y);
+    if (d < N.r) { dr.vx += (dr.x - x) * 3; dr.vy -= 250; }
+  }
+  explosionFx(x, y, N.r);
+  shakeAt(x, y, 9);
+  Snd.play('boom', volAt(x, y));
+}
+
+export function melee(s) {
+  if (s.meleeCD > 0) return;
+  s.meleeCD = 0.55;
+  s.meleeAnim = 0.25;
+  s.spawnProt = 0;
+  const sh = shoulder(s);
+  const dir = Math.cos(s.aim) >= 0 ? 1 : -1;
+  let hit = false;
+  for (const v of G.soldiers) {
+    if (!v.alive || v === s || !isEnemy(s, v)) continue;
+    const c = center(v);
+    const dx = c.x - sh.x;
+    const dy = c.y - sh.y;
+    if (Math.abs(dy) < 34 && dx * dir > -6 && Math.abs(dx) < 42) {
+      hurt(v, 50, s, 'melee', { kx: dir * 260, ky: -140 });
+      hit = true;
+    }
+  }
+  if (hit) sparks(sh.x + dir * 24, sh.y, 6, '#ffffff', 200);
+  Snd.play('melee', s === G.player ? 0.9 : volAt(s.x, s.y) * 0.5);
+}
+
+export function throwNade(s) {
+  if (s.nadeCD > 0) return;
+  let type = s.nadeType;
+  if (s.nades[type] <= 0) {
+    type = NADE_TYPES.find((t) => s.nades[t] > 0);
+    if (!type) {
+      if (s === G.player) Snd.play('click', 0.7);
+      return;
+    }
+  }
+  s.nades[type]--;
+  s.nadeCD = 0.8;
+  s.spawnProt = 0;
+  const sh = shoulder(s);
+  let a = s.aim;
+  if (s.bot) a += Math.cos(a) >= 0 ? -0.25 : 0.25;
+  const sp = type === 'prox' ? 520 : 640;
+  G.nades.push({
+    x: sh.x, y: sh.y,
+    vx: Math.cos(a) * sp + s.vx * 0.4, vy: Math.sin(a) * sp + s.vy * 0.4,
+    type, owner: s, fuse: NADES[type].fuse || 0, life: NADES.prox.life,
+    stuck: false, arm: NADES.prox.arm, tripped: false, trig: 0, spin: 0,
+  });
+  Snd.play('throw', s === G.player ? 0.8 : volAt(s.x, s.y) * 0.5);
+}
+
+export function updateBullets(dt) {
+  const B = G.bullets;
+  for (let i = B.length - 1; i >= 0; i--) {
+    const b = B[i];
+    b.life -= dt;
+    if (b.kind === 'flame') {
+      b.vy -= 160 * dt;
+      b.vx *= 1 - 1.5 * dt;
+      b.vy *= 1 - 1.5 * dt;
+    }
+    if (b.life <= 0) {
+      if (b.kind === 'rocket') explode(b.x, b.y, b.owner, 'rocket');
+      B.splice(i, 1);
+      continue;
+    }
+    const dx = b.vx * dt;
+    const dy = b.vy * dt;
+    let tHit = rayWall(b.x, b.y, dx, dy);
+    let hitS = null;
+    for (const s of G.soldiers) {
+      if (!s.alive || s === b.owner || !isEnemy(b.owner, s)) continue;
+      const t = segRect(b.x, b.y, dx, dy, s.x, s.y, s.w, s.h);
+      if (t >= 0 && t < tHit) { tHit = t; hitS = s; }
+    }
+    if (tHit < 1) {
+      const hx = b.x + dx * tHit;
+      const hy = b.y + dy * tHit;
+      const sp = Math.hypot(b.vx, b.vy) || 1;
+      const bx = hx - (b.vx / sp) * 4;
+      const by = hy - (b.vy / sp) * 4;
+      if (hitS) {
+        if (b.kind === 'rocket') explode(bx, by, b.owner, 'rocket', hitS);
+        else {
+          const d = WEAPONS[b.key];
+          const flame = b.kind === 'flame';
+          const head = !flame && hy < hitS.y + BODY.HEAD;
+          if (flame) { hitS.burnT = Math.max(hitS.burnT, 1.6); hitS.burnBy = b.owner; }
+          if (b.owner) b.owner.hits++;
+          hurt(hitS, b.dmg * (head ? d.headMult || 1.5 : 1), b.owner, b.key, { head, silent: flame, kx: b.vx * 0.02, ky: 0 });
+          if (!flame) sparks(hx, hy, 4, hitS.color, 180);
+        }
+      } else if (b.kind === 'rocket') explode(bx, by, b.owner, 'rocket');
+      else if (b.kind === 'flame') smoke(bx, by, 1, 6);
+      else sparks(bx, by, 4);
+      B.splice(i, 1);
+      continue;
+    }
+    b.x += dx;
+    b.y += dy;
+    if (b.kind === 'rocket' && Math.random() < 0.7) smoke(b.x, b.y, 1, 6, 'rgba(200,200,200,');
+  }
+}
+
+export function updateNades(dt) {
+  const N = G.nades;
+  for (let i = N.length - 1; i >= 0; i--) {
+    const n = N[i];
+    if (!n.stuck) {
+      const before = Math.hypot(n.vx, n.vy);
+      const hit = boxPhys(n, 8, 8, dt, 0.45, 0.4, 0.75, 0.85);
+      n.spin += n.vx * dt * 0.1;
+      if (hit) {
+        if (n.type === 'prox') {
+          n.stuck = true;
+          n.vx = 0;
+          n.vy = 0;
+          Snd.play('bounce', volAt(n.x, n.y) * 0.6);
+        } else if (before > 150) Snd.play('bounce', volAt(n.x, n.y) * 0.5);
+      }
+      if (n.onGround) n.vx *= 1 - 3 * dt;
+    }
+    let boom = false;
+    if (n.type === 'frag') {
+      n.fuse -= dt;
+      if (n.fuse <= 0) boom = true;
+    } else if (n.type === 'gas') {
+      n.fuse -= dt;
+      if (n.fuse <= 0) {
+        G.clouds.push({ x: n.x, y: n.y, r: NADES.gas.r, t: NADES.gas.dur, max: NADES.gas.dur, owner: n.owner });
+        Snd.play('gas', volAt(n.x, n.y));
+        N.splice(i, 1);
+        continue;
+      }
+    } else {
+      n.life -= dt;
+      if (n.stuck && !n.tripped) {
+        n.arm -= dt;
+        if (n.arm <= 0) {
+          for (const s of G.soldiers) {
+            if (!s.alive || !isEnemy(n.owner, s)) continue;
+            const c = center(s);
+            if (Math.hypot(c.x - n.x, c.y - n.y) < NADES.prox.trigger) {
+              n.tripped = true;
+              n.trig = 0.3;
+              Snd.play('beep', volAt(n.x, n.y));
+              break;
+            }
+          }
+        }
+      }
+      if (n.tripped) {
+        n.trig -= dt;
+        if (n.trig <= 0) boom = true;
+      }
+      if (n.life <= 0) boom = true;
+    }
+    if (boom) {
+      N.splice(i, 1);
+      explode(n.x, n.y - 2, n.owner, n.type);
+    }
+  }
+
+  const C = G.clouds;
+  for (let i = C.length - 1; i >= 0; i--) {
+    const c = C[i];
+    c.t -= dt;
+    if (c.t <= 0) { C.splice(i, 1); continue; }
+    for (const s of G.soldiers) {
+      if (!s.alive) continue;
+      const cc = center(s);
+      if (Math.hypot(cc.x - c.x, cc.y - c.y) < c.r) hurt(s, NADES.gas.dps * dt, c.owner, 'gas', { silent: true });
+    }
+    if (Math.random() < 0.5) {
+      particle({ type: 'smoke', x: c.x + rand(-c.r, c.r) * 0.7, y: c.y + rand(-c.r, c.r) * 0.5, vx: rand(-15, 15), vy: rand(-20, 5), life: 1.2, size: 18, color: 'rgba(150,200,80,', g: 0 });
+    }
+  }
+}
+
+export function nearWeapon(s) {
+  const cx = s.x + s.w / 2;
+  const cy = s.y + s.h / 2;
+  let best = null;
+  let bd = 44;
+  for (const sp of G.spots) {
+    if (sp.kind !== 'weapon' || !sp.active) continue;
+    const d = Math.hypot(sp.x - cx, sp.y - 14 - cy);
+    if (d < bd) { bd = d; best = sp; }
+  }
+  for (const dr of G.drops) {
+    const d = Math.hypot(dr.x - cx, dr.y - cy);
+    if (d < bd) { bd = d; best = dr; }
+  }
+  return best;
+}
+
+export function takeWeapon(s, it) {
+  const isSpot = !!it.kind;
+  const key = it.key;
+  const def = WEAPONS[key];
+  const mag = isSpot ? def.mag : it.mag;
+  const res = isSpot ? def.reserve : it.res;
+  const same = s.weapons.findIndex((w) => w && w.key === key);
+  if (same >= 0) {
+    const w = s.weapons[same];
+    if (w.res >= 0) w.res = Math.min(w.res + mag + Math.max(0, res), def.reserve * 2);
+  } else {
+    const slot = s.weapons[0] == null ? 0 : s.weapons[1] == null ? 1 : s.cur;
+    const old = s.weapons[slot];
+    if (old) {
+      G.drops.push({ key: old.key, mag: old.mag, res: old.res, x: s.x + s.w / 2, y: s.y + 12, vx: -s.facing * 90, vy: -180, life: 20 });
+    }
+    s.weapons[slot] = { key, mag, res };
+    s.cur = slot;
+    s.reloadT = 0;
+  }
+  if (isSpot) {
+    it.active = false;
+    it.timer = it.respawn;
+  } else {
+    const i = G.drops.indexOf(it);
+    if (i >= 0) G.drops.splice(i, 1);
+  }
+  if (s === G.player) {
+    Snd.play('pickup', 0.9);
+    message(def.name.toUpperCase(), '#bfe9ff', 0.9, 20);
+    if (!def.zoom) cam.zoom = false;
+  }
+}
+
+function needsAmmo(s) {
+  for (const w of s.weapons) if (w && w.res >= 0 && w.res < WEAPONS[w.key].reserve) return true;
+  for (const t of NADE_TYPES) if (s.nades[t] < NADES[t].max) return true;
+  return false;
+}
+
+export function handlePickups(s) {
+  const cx = s.x + s.w / 2;
+  const cy = s.y + s.h / 2;
+  for (const sp of G.spots) {
+    if (!sp.active || sp.kind === 'weapon') continue;
+    if (Math.abs(sp.x - cx) > 26 || Math.abs(sp.y - 14 - cy) > 34) continue;
+    if (sp.kind === 'health' && s.hp < s.maxHp) {
+      s.hp = Math.min(s.maxHp, s.hp + 50);
+      s.burnT = 0;
+      sp.active = false;
+      sp.timer = sp.respawn;
+      if (s === G.player) { Snd.play('health', 0.9); message('+50 HP', '#7dff9a', 0.9, 20); }
+    } else if (sp.kind === 'ammo' && needsAmmo(s)) {
+      for (const w of s.weapons) if (w && w.res >= 0) w.res = Math.max(w.res, WEAPONS[w.key].reserve);
+      for (const t of NADE_TYPES) s.nades[t] = Math.min(NADES[t].max, s.nades[t] + 1);
+      sp.active = false;
+      sp.timer = sp.respawn;
+      if (s === G.player) { Snd.play('pickup', 0.9); message('AMMO', '#ffe08a', 0.9, 20); }
+    }
+  }
+  const it = nearWeapon(s);
+  if (s === G.player) G.pickPrompt = it;
+  if (!it) return;
+  if (s.weapons[0] == null || s.weapons[1] == null) {
+    if (!s.weapons.some((w) => w && w.key === it.key)) { takeWeapon(s, it); return; }
+  }
+  if (s.bot) {
+    const p = s.weapons[0];
+    const pr = p ? WEAPONS[p.key].rank : -1;
+    const lowAmmo = p && p.mag === 0 && p.res === 0;
+    if (WEAPONS[it.key].rank > pr || lowAmmo || (p && p.key === it.key && p.res < WEAPONS[p.key].reserve / 2)) {
+      s.cur = 0;
+      takeWeapon(s, it);
+    }
+  } else if (s.in.pick) {
+    s.in.pick = false;
+    takeWeapon(s, it);
+  }
+}
+
+export function updateItems(dt) {
+  for (const sp of G.spots) {
+    if (!sp.active) {
+      sp.timer -= dt;
+      if (sp.timer <= 0) sp.active = true;
+    }
+  }
+  const D = G.drops;
+  for (let i = D.length - 1; i >= 0; i--) {
+    const d = D[i];
+    d.life -= dt;
+    if (d.life <= 0 || d.y > G.map.h + 100) { D.splice(i, 1); continue; }
+    boxPhys(d, 16, 8, dt, 0.3, 0.25, 0.6);
+    if (d.onGround) d.vx *= 1 - 4 * dt;
+  }
+  const C = G.corpses;
+  for (let i = C.length - 1; i >= 0; i--) {
+    const c = C[i];
+    c.t -= dt;
+    if (c.t <= 0) { C.splice(i, 1); continue; }
+    boxPhys(c, 18, 18, dt, 0.3, 0.3, 0.6);
+    if (c.onGround) { c.vx *= 1 - 5 * dt; c.vr *= 1 - 6 * dt; }
+    c.rot += c.vr * dt;
+  }
+}
