@@ -880,6 +880,31 @@ function drawSoldier(s) {
     ctx.globalCompositeOperation = 'source-over';
   }
 
+  // shoved: speed lines trailing behind the flying body
+  if (s.stunT > 0) {
+    const sp = Math.hypot(s.vx, s.vy);
+    if (sp > 80) {
+      const ux = s.vx / sp;
+      const uy = s.vy / sp;
+      const a = Math.min(1, s.stunT / 0.35);
+      ctx.strokeStyle = `rgba(255,255,255,${0.75 * a})`;
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const oy = (i - 2) * 8;
+        const ox = -uy * oy;
+        const oyy = ux * oy;
+        const L = 18 + (i % 2) * 14 + sp * 0.04;
+        const bx = cx + ox - ux * 14;
+        const by = s.y + s.h / 2 + oyy - uy * 14;
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx - ux * L, by - uy * L);
+      }
+      ctx.stroke();
+    }
+  }
+
   // melee swipe
   if (s.meleeAnim > 0) {
     const k = 1 - s.meleeAnim / 0.25;
@@ -1132,6 +1157,19 @@ function drawParticles() {
         glow(p.color, p.x, p.y, p.size * (1.2 - k * 0.4), k);
         glow('255,255,240', p.x, p.y, p.size * 0.35, k);
         break;
+      case 'wind': {
+        const sp = Math.hypot(p.vx, p.vy) || 1;
+        ctx.globalAlpha = k * 0.85;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2 * k + 0.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - (p.vx / sp) * p.size * (0.6 + k), p.y - (p.vy / sp) * p.size * (0.6 + k));
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        break;
+      }
       case 'ring':
         ctx.globalAlpha = k * 0.8;
         ctx.strokeStyle = p.color;

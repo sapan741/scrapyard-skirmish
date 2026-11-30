@@ -1,4 +1,4 @@
-export const VERSION = '3.4.0';
+export const VERSION = '3.5.0';
 
 export const PHYS = {
   GRAV: 1500,
@@ -11,7 +11,7 @@ export const PHYS = {
   JET_ACC: 2700,
   MAX_FALL: 900,
   MAX_RISE: -560,
-  FUEL_USE: 26,
+  FUEL_USE: 26 / 3, // jetpack flight time x3
   FUEL_REGEN_GROUND: 60,
   FUEL_REGEN_AIR: 16,
   FUEL_DELAY: 0.45,

@@ -152,8 +152,13 @@ function frame(now) {
     let look = { x: 0, y: 0 };
     if (G.state === 'play' && !G.paused) {
       look = readPlayerInput();
-      const steps = Math.max(1, Math.ceil(dt / STEP));
-      for (let i = 0; i < steps && G.state === 'play'; i++) update(dt / steps);
+      if (G.hitStop > 0) {
+        // brief freeze-frame on heavy melee impacts
+        G.hitStop -= dt;
+      } else {
+        const steps = Math.max(1, Math.ceil(dt / STEP));
+        for (let i = 0; i < steps && G.state === 'play'; i++) update(dt / steps);
+      }
       frameTimers(dt);
     }
     updateCamera(G.paused ? 0 : dt, look);

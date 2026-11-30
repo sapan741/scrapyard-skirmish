@@ -344,6 +344,12 @@ export function melee(s) {
   const dir = Math.cos(s.aim) >= 0 ? 1 : -1;
   // lunge into the strike
   s.vx += dir * 160;
+  // rushing air cone in the push direction
+  for (let k = 0; k < 9; k++) {
+    const a = (Math.random() - 0.5) * 0.7;
+    const sp = 520 + Math.random() * 380;
+    particle({ type: 'wind', x: sh.x + dir * 10, y: sh.y + (Math.random() - 0.5) * 16, vx: Math.cos(a) * sp * dir, vy: Math.sin(a) * sp, life: 0.16 + Math.random() * 0.08, size: 14 + Math.random() * 14, color: '#ffffff', g: 0 });
+  }
   let hit = false;
   for (const v of G.soldiers) {
     if (!v.alive || v === s || !isEnemy(s, v)) continue;
@@ -359,7 +365,12 @@ export function melee(s) {
       hurt(v, 50, s, 'melee', {});
       hit = true;
       sparks(c.x - dir * 6, c.y - 4, 10, '#ffffff', 260);
-      particle({ type: 'ring', x: c.x - dir * 8, y: c.y - 2, vx: 0, vy: 0, life: 0.18, size: 22, color: '#ffffff', g: 0 });
+      particle({ type: 'ring', x: c.x - dir * 8, y: c.y - 2, vx: 0, vy: 0, life: 0.22, size: 26, color: '#ffffff', g: 0 });
+      particle({ type: 'boom', x: c.x - dir * 6, y: c.y - 2, vx: 0, vy: 0, life: 0.12, size: 70, color: '255,255,255', g: 0 });
+      {
+        for (let k = 0; k < 6; k++) particle({ type: 'smoke', x: v.x + v.w / 2, y: v.y + v.h - 2, vx: -dir * (40 + Math.random() * 120), vy: -(10 + Math.random() * 50), life: 0.5 + Math.random() * 0.3, size: 5 + Math.random() * 4, color: 'rgba(170,150,120,', g: 0 });
+      }
+      if (s === G.player || v === G.player) G.hitStop = 0.07;
       shakeAt(c.x, c.y, 5);
       if (G.hooks.buzz && (s === G.player || v === G.player)) G.hooks.buzz('heavy', 0);
     }
