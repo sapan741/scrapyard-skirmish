@@ -1,0 +1,56 @@
+name: Play Store release
+# Builds a signed Android App Bundle (.aab) for Google Play.
+# Run it from the Actions tab ("Run workflow") or by pushing a tag like v3.4.0.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Check signing secrets
+        env:
+          KS: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KS" ]; then echo "::error::Add the UPLOAD_KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD repository secrets first."; exit 1; fi
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:web && npx cap sync android
+      - name: Build signed release bundle
+        working-directory: android
+        env:
+          KS: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          export RELEASE_KEYSTORE="$RUNNER_TEMP/upload.jks"
+          export VERSION_CODE=$((1000 + VERSION_CODE))
+          chmod +x gradlew
+          if ! ./gradlew bundleRelease --no-daemon --stacktrace > gradle.log 2>&1; then
+            grep -E "What went wrong|error:|> " gradle.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done
+            tail -60 gradle.log
+            exit 1
+          fi
+          cp app/build/outputs/bundle/release/app-release.aab ../scrapyard-skirmish-release.aab
+          rm -f "$RUNNER_TEMP/upload.jks"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: play-store-bundle
+          path: scrapyard-skirmish-release.aab

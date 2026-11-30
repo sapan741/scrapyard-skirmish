@@ -903,7 +903,8 @@ function drawSoldier(s) {
     if (s.hp < s.maxHp) {
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
       ctx.fillRect(cx - 15, top - 7, 30, 3.5);
-      ctx.fillStyle = s.hp > 50 ? '#6fe08a' : s.hp > 25 ? '#ffd25a' : '#ff5a4a';
+      const f = s.hp / s.maxHp;
+      ctx.fillStyle = f > 0.5 ? '#6fe08a' : f > 0.25 ? '#ffd25a' : '#ff5a4a';
       ctx.fillRect(cx - 15, top - 7, 30 * clamp(s.hp / s.maxHp, 0, 1), 3.5);
     }
   }
@@ -1337,7 +1338,8 @@ function drawTopLeft(hud) {
   hud.push({ id: 'pause', x: L, y: T, w: 34, h: 34 });
 
   const x = L + 44;
-  const hpCol = p.hp > 50 ? '#5fd67d' : p.hp > 25 ? '#ffd25a' : '#ff5a4a';
+  const hf = p.hp / p.maxHp;
+  const hpCol = hf > 0.5 ? '#5fd67d' : hf > 0.25 ? '#ffd25a' : '#ff5a4a';
   bar(x, T, 180, 14, p.hp / p.maxHp, hpCol, `${Math.ceil(Math.max(0, p.hp))}`);
   bar(x, T + 19, 180, 9, p.fuel / 100, '#4fc3f7', '');
   text('JET', x + 186, T + 23.5, 10, '#9fdcff', 'left', 800);
@@ -1521,7 +1523,7 @@ function drawHurt() {
     ctx.fillRect(0, 0, W, H);
   }
   const p = G.player;
-  if (p.alive && p.hp < 30) {
+  if (p.alive && p.hp < p.maxHp * 0.3) {
     ctx.fillStyle = `rgba(160,0,0,${0.12 + 0.08 * Math.sin(G.time * 6)})`;
     ctx.fillRect(0, 0, W, H);
   }
@@ -1808,7 +1810,7 @@ export { weaponLabel, BODY };
 const hero = {
   preview: true, name: '', x: -11, y: -42, w: 22, h: 42, vx: 0, vy: 0, facing: 1, crouch: false, onGround: false,
   walk: 0, spawnProt: 0, jetting: true, thrust: 0.8, thrustAng: 0, lean: 0, reloadT: 0, fireCD: 0, meleeAnim: 0,
-  lastHurt: -9, burnT: 0, weapons: [{ key: 'assault', mag: 30, res: 120 }], cur: 0, aim: -0.12, maxHp: 100, hp: 100,
+  lastHurt: -9, burnT: 0, weapons: [{ key: 'assault', mag: 30, res: 120 }], cur: 0, aim: -0.12, maxHp: 300, hp: 300,
 };
 export function drawHero(c2d, w, h, color, t) {
   const prev = ctx;

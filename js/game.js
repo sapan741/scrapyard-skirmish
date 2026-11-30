@@ -136,7 +136,7 @@ function updateSoldier(s, dt) {
   if (I.melee) { I.melee = false; melee(s); }
 
   if (G.time - s.lastHurt > MATCH.regenDelay && s.hp < s.maxHp) {
-    s.hp = Math.min(s.maxHp, s.hp + MATCH.regenRate * dt);
+    s.hp = Math.min(s.maxHp, s.hp + s.maxHp * MATCH.regenRate * dt);
   }
   if (s.burnT > 0) {
     s.burnT -= dt;
@@ -247,7 +247,7 @@ function spawnWaveBot() {
     team: 'X',
     bot: true,
     skill: clamp(base + Math.floor((n - 1) / 4), 0, 2),
-    maxHp: 100 + Math.min(80, (n - 1) * 8),
+    maxHp: MATCH.botHp * (1 + Math.min(0.8, (n - 1) * 0.08)),
     primary: pick(pool),
   });
   G.soldiers.push(b);

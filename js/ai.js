@@ -68,7 +68,7 @@ function setItem(A, it) {
 function chooseGoal(b, A) {
   const c = center(b);
   // Low health: go for an active health pack.
-  if (b.hp < 40) {
+  if (b.hp < b.maxHp * 0.4) {
     let best = null;
     let bd = 1300;
     for (const sp of G.spots) {
