@@ -1,0 +1,47 @@
+name: Android APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:web && npx cap sync android
+      - name: Build debug APK
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../scrapyard-skirmish.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scrapyard-skirmish-apk
+          path: scrapyard-skirmish.apk
+      - name: Publish to the "android-latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android-latest --yes --cleanup-tag || true
+          gh release create android-latest scrapyard-skirmish.apk \
+            --title "Android test build #${{ github.run_number }}" \
+            --notes "Latest Android test build from ${{ github.sha }}. Download scrapyard-skirmish.apk on your phone and install it." \
+            --prerelease

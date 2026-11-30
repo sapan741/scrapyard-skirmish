@@ -1,0 +1,15 @@
+{
+  "appId": "com.scrapyardskirmish.game",
+  "appName": "Scrapyard Skirmish",
+  "webDir": "www",
+  "backgroundColor": "#14181d",
+  "android": {
+    "backgroundColor": "#14181d",
+    "allowMixedContent": false
+  },
+  "ios": {
+    "backgroundColor": "#14181d",
+    "contentInset": "never",
+    "scrollEnabled": false
+  }
+}

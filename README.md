@@ -62,6 +62,36 @@ npm start            # or: python3 -m http.server 8765
 
 To test on a phone on the same Wi-Fi, open `http://<your-computer-ip>:8765`. The service worker and "Add to Home Screen" need HTTPS, so use a deployed URL for those.
 
+## Native apps (Android and iPhone)
+
+The same game ships as native apps through [Capacitor](https://capacitorjs.com). The native projects live in `android/` and `ios/`; the web files are copied into `www/` by `npm run build:web` (never edit `www/` directly).
+
+Native extras: fullscreen immersive mode, locked landscape, screen kept awake, haptic feedback on hits, kills and nearby explosions. In a browser these are skipped automatically (`js/native.js`).
+
+### Android
+
+Every push to `main` builds a debug APK in GitHub Actions (`.github/workflows/android.yml`) and publishes it to the `android-latest` release:
+
+**https://github.com/sapan741/scrapyard-skirmish/releases/download/android-latest/scrapyard-skirmish.apk**
+
+Open that link on the phone, allow installs from your browser when Android asks, and install. New builds install over the old one because every build is signed with the same test key (`android/app/debug.keystore`). That key is public and for testing only; Play Store releases need a private upload key kept out of the repository.
+
+Local build (needs Android Studio): `npm install`, then `npm run android` to open the project, or `npm run apk`.
+
+### iPhone
+
+iOS apps can only be built on a Mac with Xcode.
+
+1. Install Xcode from the Mac App Store and open it once to finish setup.
+2. In the project folder: `npm install`, then `npm run ios`. Xcode opens the App project.
+3. Select the **App** target, open **Signing & Capabilities**, tick **Automatically manage signing**, and choose your Apple ID as **Team** (Xcode, Settings, Accounts to add it). If the bundle identifier is taken, change `com.scrapyardskirmish.game` to something unique.
+4. Plug in the iPhone, select it as the run destination, and press **Run**.
+5. First time only: on the iPhone open Settings, General, VPN & Device Management, and trust your developer certificate. Also enable Settings, Privacy & Security, Developer Mode if prompted, then restart.
+
+With a free Apple ID the app stays installed for 7 days; press Run again to refresh it. A paid Apple Developer account removes that limit and allows TestFlight and the App Store.
+
+After changing game code, run `npm run sync` before building either app.
+
 ## Test
 
 ```bash
@@ -83,7 +113,7 @@ All configs set `no-cache` on `index.html` and `sw.js` so players get new releas
 
 ### Releasing an update
 
-1. Bump `VERSION` in `js/config.js` and `version` in `package.json`.
+1. Bump `VERSION` in `js/config.js`, `version` in `package.json`, and `versionName` in `android/app/build.gradle`.
 2. Bump `CACHE` in `sw.js` (for example `scrapyard-v2.0.1`). If you add a new JS file, add it to `ASSETS` there too.
 3. Run `npm test`, commit and push.
 
@@ -106,6 +136,10 @@ js/maps.js            Map geometry, spawns and pickup locations
 js/state.js           Shared game state
 js/util.js            Helpers and safe localStorage wrapper
 sw.js                 Offline cache (network first)
+js/native.js          Native app hooks (status bar, orientation, haptics)
+android/, ios/        Capacitor native projects
+assets/               Source images for native icons and splash screens
+tools/build-web.mjs   Copies the web game into www/ for native builds
 manifest.webmanifest  PWA manifest
 icons/                App icons
 tools/smoke-test.mjs  Headless simulation test
