@@ -138,3 +138,8 @@ export function landingFx(x, y, k) {
     particle({ type: 'smoke', x: x + side * rand(2, 8), y: y - 2, vx: side * rand(60, 200), vy: -rand(10, 60), life: rand(0.35, 0.6), size: rand(4, 7), color: 'rgba(170,150,120,', g: 0 });
   }
 }
+
+export function padFx(x, y) {
+  particle({ type: 'ring', x, y: y - 4, vx: 0, vy: 0, life: 0.3, size: 34, color: '#7ff0ff', g: 0 });
+  for (let i = 0; i < 10; i++) particle({ type: 'spark', x: x + rand(-24, 24), y: y - 2, vx: rand(-60, 60), vy: -rand(250, 520), life: rand(0.2, 0.4), size: 1.5, color: '#9ff6ff', g: 300 });
+}

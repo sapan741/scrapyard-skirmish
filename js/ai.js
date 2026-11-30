@@ -189,6 +189,13 @@ export function botThink(b, dt) {
     if (A.stuckT > 1.8) { A.sideT = 0.9; A.sideDir = -Math.sign(mx); A.stuckT = 0; }
   } else A.stuckT = 0;
 
+  // climb out of toxic sludge
+  for (const hz of G.map.hazards) {
+    if (b.x < hz.x + hz.w && b.x + b.w > hz.x && b.y + b.h > hz.y - 4) {
+      jet = true;
+      if (mx === 0) mx = b.x + b.w / 2 < hz.x + hz.w / 2 ? -1 : 1;
+    }
+  }
   I.mx = mx;
   I.jet = jet;
   I.crouch = false;

@@ -1,4 +1,4 @@
-export const VERSION = '2.4.0';
+export const VERSION = '2.5.0';
 
 export const PHYS = {
   GRAV: 1500,
@@ -16,6 +16,9 @@ export const PHYS = {
   FUEL_REGEN_AIR: 16,
   FUEL_DELAY: 0.45,
 };
+
+// Simulation speed presets; timers (respawn, match clock) always run in real seconds.
+export const SPEEDS = { slow: 0.68, normal: 0.8, fast: 1 };
 
 export const BODY = { W: 22, H: 42, CH: 30, HEAD: 12 };
 

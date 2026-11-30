@@ -128,6 +128,7 @@ export const Snd = {
         case 'spawn': this.tone(300, 900, 0.2, 0.1 * v, 'sine'); break;
         case 'wave': this.tone(440, 440, 0.15, 0.2 * v, 'triangle'); this.tone(660, 660, 0.25, 0.2 * v, 'triangle', 0.15); break;
         case 'ignite': this.burst(700, 0.18, 0.25 * v, 'bandpass', 0.8); this.tone(120, 60, 0.12, 0.08 * v, 'sawtooth'); break;
+        case 'pad': this.tone(220, 880, 0.22, 0.2 * v, 'triangle'); this.burst(2000, 0.15, 0.15 * v, 'highpass'); break;
         case 'ui': this.tone(700, 900, 0.05, 0.1 * v, 'triangle'); break;
         default: break;
       }

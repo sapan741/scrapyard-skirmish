@@ -136,6 +136,62 @@ function drawArena() {
   const deco = solidDeco(m);
   G.solids.forEach((r, i) => {
     if (!inView(r.x, r.y, r.w, r.h)) return;
+    if (r.s === 4) {
+      // storage tank / silo wall: vertical cylinder shading with weld bands
+      const tg = ctx.createLinearGradient(r.x, 0, r.x + r.w, 0);
+      tg.addColorStop(0, '#2b3a3f');
+      tg.addColorStop(0.3, '#7d959c');
+      tg.addColorStop(0.55, '#4d6168');
+      tg.addColorStop(1, '#1d282c');
+      ctx.fillStyle = tg;
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.fillStyle = metal;
+      ctx.globalAlpha = 0.25;
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      for (let y = r.y + 60; y < r.y + r.h - 10; y += 70) ctx.fillRect(r.x, y, r.w, 3);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      for (let y = r.y + 63; y < r.y + r.h - 10; y += 70) ctx.fillRect(r.x, y, r.w, 1);
+      if (r.w > 120) {
+        // hazard label band and rust streaks on big tanks
+        ctx.fillStyle = hazardPattern(ctx);
+        ctx.fillRect(r.x, r.y + r.h * 0.35, r.w, 10);
+        ctx.fillStyle = 'rgba(120,58,26,0.3)';
+        for (const st of deco[i]) ctx.fillRect(st.x, r.y + 12, st.w, Math.min(st.len * 3, r.h - 20));
+      }
+      ctx.fillStyle = '#9fb3b9';
+      ctx.fillRect(r.x, r.y, r.w, 2);
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+      return;
+    }
+    if (r.s === 5) {
+      // horizontal pipe: cylinder shading with flanges
+      const pg = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
+      pg.addColorStop(0, '#5b6b72');
+      pg.addColorStop(0.3, '#b3c3c9');
+      pg.addColorStop(0.6, '#56666d');
+      pg.addColorStop(1, '#1f2a2f');
+      ctx.fillStyle = pg;
+      rr(r.x, r.y, r.w, r.h, r.h / 2.2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      for (let x = r.x + 30; x < r.x + r.w - 20; x += 120) {
+        ctx.fillStyle = pg;
+        ctx.fillRect(x, r.y - 3, 9, r.h + 6);
+        ctx.strokeRect(x + 0.5, r.y - 2.5, 8, r.h + 5);
+        ctx.fillStyle = 'rgba(0,0,0,0.4)';
+        ctx.fillRect(x + 3.5, r.y + 2, 2, 2);
+        ctx.fillRect(x + 3.5, r.y + r.h - 4, 2, 2);
+      }
+      ctx.fillStyle = 'rgba(120,58,26,0.25)';
+      for (const st of deco[i]) ctx.fillRect(st.x, r.y + r.h * 0.55, st.w * 2, r.h * 0.4);
+      return;
+    }
     if (r.s === 3) {
       ctx.fillStyle = sandbagPattern(ctx);
       ctx.fillRect(r.x, r.y, r.w, r.h);
@@ -190,6 +246,56 @@ function drawArena() {
     ctx.lineWidth = 1;
     ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
   });
+
+  // toxic sludge
+  for (const hz of m.hazards || []) {
+    if (!inView(hz.x, hz.y, hz.w, hz.h)) continue;
+    const sg = ctx.createLinearGradient(0, hz.y, 0, hz.y + hz.h);
+    sg.addColorStop(0, 'rgba(150,230,60,0.95)');
+    sg.addColorStop(1, 'rgba(40,90,20,0.98)');
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.moveTo(hz.x, hz.y + hz.h);
+    for (let x = hz.x; x <= hz.x + hz.w; x += 16) ctx.lineTo(x, hz.y + 4 + Math.sin(x * 0.05 + G.time * 3) * 3);
+    ctx.lineTo(hz.x + hz.w, hz.y + hz.h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let x = hz.x + 40; x < hz.x + hz.w; x += 120) glow('150,255,80', x, hz.y + 6, 160, 0.22 + 0.08 * Math.sin(G.time * 2 + x));
+    // bubbles
+    for (let k = 0; k < hz.w / 60; k++) {
+      const bx = hz.x + ((k * 97 + G.time * 23 * (k % 3 + 1)) % hz.w);
+      const ph = (G.time * 0.8 + k * 0.37) % 1;
+      ctx.fillStyle = `rgba(210,255,140,${0.6 * (1 - ph)})`;
+      ctx.beginPath();
+      ctx.arc(bx, hz.y + hz.h - ph * (hz.h - 4), 1.5 + ph * 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  // jump pads
+  for (const pd of m.pads || []) {
+    if (!inView(pd.x - 20, pd.y - 60, pd.w + 40, 70)) continue;
+    ctx.fillStyle = '#2a3037';
+    rr(pd.x - 4, pd.y - 7, pd.w + 8, 7, 2);
+    ctx.fill();
+    const pulse = 0.5 + 0.5 * Math.sin(G.time * 5 + pd.x);
+    ctx.fillStyle = `rgba(120,240,255,${0.55 + 0.45 * pulse})`;
+    ctx.fillRect(pd.x + 2, pd.y - 6, pd.w - 4, 2.5);
+    ctx.globalCompositeOperation = 'lighter';
+    glow('120,240,255', pd.x + pd.w / 2, pd.y - 8, 90, 0.35 + 0.2 * pulse);
+    for (let k = 0; k < 3; k++) {
+      const yy = pd.y - 14 - ((G.time * 40 + k * 14) % 42);
+      ctx.strokeStyle = `rgba(150,245,255,${0.6 * (1 - ((G.time * 40 + k * 14) % 42) / 42)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(pd.x + pd.w / 2 - 9, yy + 6);
+      ctx.lineTo(pd.x + pd.w / 2, yy);
+      ctx.lineTo(pd.x + pd.w / 2 + 9, yy + 6);
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
 
   // decals: scorch marks and bullet holes
   const sc = scorchSprite();
@@ -1146,29 +1252,44 @@ function drawTopLeft(hud) {
   bar(x, T + 19, 180, 9, p.fuel / 100, '#4fc3f7', '');
   text('JET', x + 186, T + 23.5, 10, '#9fdcff', 'left', 800);
 
-  // grenades
+  // single grenade selector: shows the active type and count; tap/X cycles types
   const ny = T + 36;
-  let nx = x;
-  for (const t of NADE_TYPES) {
-    const sel = p.nadeType === t;
-    ctx.fillStyle = sel ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.4)';
-    rr(nx, ny, 52, 20, 6);
-    ctx.fill();
-    ctx.fillStyle = t === 'frag' ? '#6f9a5a' : t === 'gas' ? '#b8d24a' : '#9aa1aa';
-    ctx.beginPath();
-    ctx.arc(nx + 10, ny + 10, 5, 0, Math.PI * 2);
-    ctx.fill();
-    text(`${NADES[t].name} ${p.nades[t]}`, nx + 18, ny + 10.5, 10, p.nades[t] ? '#fff' : '#888', 'left', 700, false);
-    nx += 56;
-  }
-  hud.push({ id: 'ntype', x, y: ny, w: 164, h: 22 });
+  const t = p.nadeType;
+  const total = NADE_TYPES.reduce((a, k) => a + p.nades[k], 0);
+  const bw = 104;
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  rr(x, ny, bw, 24, 8);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  const col = t === 'frag' ? '#6f9a5a' : t === 'gas' ? '#c8d65a' : '#9aa1aa';
+  const gg = ctx.createRadialGradient(x + 11, ny + 10, 1, x + 13, ny + 12, 7);
+  gg.addColorStop(0, '#ffffff');
+  gg.addColorStop(0.3, col);
+  gg.addColorStop(1, shade(col.length === 7 ? col : '#888888', -70));
+  ctx.fillStyle = gg;
+  ctx.beginPath();
+  ctx.arc(x + 13, ny + 13, 6.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#23272d';
+  ctx.fillRect(x + 11, ny + 3.5, 4, 3);
+  text(`${NADES[t].name}`, x + 25, ny + 12.5, 11, p.nades[t] ? '#fff' : '#888', 'left', 800, false);
+  text(`x${p.nades[t]}`, x + 72, ny + 12.5, 11, p.nades[t] ? '#ffd25a' : '#888', 'left', 800, false);
+  // small dots: one per type, the active one lit
+  NADE_TYPES.forEach((k, i) => {
+    ctx.fillStyle = k === t ? '#ffffff' : p.nades[k] ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.12)';
+    ctx.fillRect(x + bw - 10, ny + 6 + i * 5, 4, 3);
+  });
+  if (!total) text('empty', x + bw + 6, ny + 12.5, 10, '#888', 'left', 700, false);
+  hud.push({ id: 'ntype', x, y: ny, w: bw, h: 24 });
 
   if (G.mode === 'surv') {
     let lx = x;
     for (let i = 0; i < Math.min(p.lives, 8); i++) {
       ctx.fillStyle = '#ff6b6b';
       ctx.beginPath();
-      ctx.arc(lx + 6, ny + 32, 5, 0, Math.PI * 2);
+      ctx.arc(lx + 6, ny + 36, 5, 0, Math.PI * 2);
       ctx.fill();
       lx += 14;
     }
@@ -1199,40 +1320,6 @@ function drawTopCenter(hud) {
     text(formatTime(G.clock), cx, T + 13, 15, '#fff', 'center', 800, false);
     text(`#${rank}  ${G.player.kills} kills   Lead ${lead.kills}/${MATCH.ffaLimit}`, cx, T + 29, 11, '#ddd', 'center', 600, false);
   }
-}
-
-function drawMinimap() {
-  const { W, safe } = view;
-  const m = G.map;
-  const mw = 160;
-  let mh = (mw * m.h) / m.w;
-  let sc = mw / m.w;
-  if (mh > 100) { mh = 100; sc = 100 / m.h; }
-  const w = m.w * sc;
-  const x = W - safe.r - 12 - w;
-  const y = safe.t + 10;
-  ctx.fillStyle = 'rgba(0,0,0,0.45)';
-  rr(x - 4, y - 4, w + 8, mh + 8, 6);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(200,210,220,0.35)';
-  for (const r of G.solids) {
-    if (r.w > m.w * 0.9 || r.h > m.h * 0.9) continue;
-    ctx.fillRect(x + r.x * sc, y + r.y * sc, Math.max(1, r.w * sc), Math.max(1, r.h * sc));
-  }
-  const p = G.player;
-  for (const s of G.soldiers) {
-    if (!s.alive || s === p) continue;
-    const friend = G.mode === 'tdm' && s.team === p.team;
-    const near = p.alive && Math.hypot(s.x - p.x, s.y - p.y) < 550;
-    if (!friend && !near && G.time - s.lastShot > 1.5) continue;
-    ctx.fillStyle = friend ? '#7fbfff' : '#ff5a4a';
-    ctx.fillRect(x + s.x * sc - 2, y + s.y * sc - 2, 4, 4);
-  }
-  if (p.alive) {
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(x + p.x * sc - 2.5, y + p.y * sc - 2.5, 5, 5);
-  }
-  return y + mh + 10;
 }
 
 function drawFeed(y0) {
@@ -1481,8 +1568,7 @@ export function renderHUD() {
   drawHurt();
   drawTopLeft(hud);
   drawTopCenter(hud);
-  const fy = drawMinimap();
-  drawFeed(fy);
+  drawFeed(view.safe.t + 6);
   drawWeaponPanel();
   drawMessages();
   drawDeath();
