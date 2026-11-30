@@ -1,0 +1,9 @@
+node_modules/
+.DS_Store
+*.zip
+.env
+www/
+# release signing material must never be committed
+*.jks
+upload-key*
+secrets.txt
