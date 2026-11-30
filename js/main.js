@@ -5,6 +5,7 @@ import { Snd } from './audio.js';
 import { startMatch, update, frameTimers, updateCamera } from './game.js';
 import { bindInput, readPlayerInput, clearInput } from './input.js';
 import { setContext, renderWorld, renderHUD } from './render.js';
+import { initNative, isNative, buzz } from './native.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -94,7 +95,7 @@ function toggleMute() {
 }
 
 function tryFullscreen() {
-  if (!matchMedia('(pointer: coarse)').matches) return;
+  if (isNative() || !matchMedia('(pointer: coarse)').matches) return;
   const el = document.documentElement;
   if (document.fullscreenElement || !el.requestFullscreen) return;
   el.requestFullscreen({ navigationUI: 'hide' })
@@ -133,6 +134,7 @@ function setPaused(p) {
 }
 
 G.hooks.togglePause = () => setPaused(!G.paused);
+G.hooks.buzz = buzz;
 G.hooks.toggleMute = () => { toggleMute(); };
 G.hooks.onEnd = (res) => {
   const title = $('end-title');
@@ -199,12 +201,13 @@ function drawMenuBackdrop(t) {
   cam.x = 0;
 }
 
+initNative();
 initMenu();
 bindInput(canvas);
 requestAnimationFrame(frame);
 
 // ---------- PWA ----------
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+if (!isNative() && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   });

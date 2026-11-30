@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Scrapyard Skirmish</string>
+    <string name="title_activity_main">Scrapyard Skirmish</string>
+    <string name="package_name">com.scrapyardskirmish.game</string>
+    <string name="custom_url_scheme">com.scrapyardskirmish.game</string>
+</resources>

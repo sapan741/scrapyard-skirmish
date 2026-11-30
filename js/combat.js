@@ -227,6 +227,7 @@ export function hurt(v, dmg, a, key, o = {}) {
     G.hurtDirs.push({ ang: Math.atan2(a.y - v.y, a.x - v.x), t: 1 });
     if (G.hurtDirs.length > 4) G.hurtDirs.shift();
     G.hurtFlash = Math.min(0.5, G.hurtFlash + dmg / 120);
+    if (G.hooks.buzz && !o.silent) G.hooks.buzz(dmg > 40 ? 'heavy' : 'light');
   }
   if (o.kx) { v.vx += o.kx; v.vy += o.ky || 0; }
   if (v.hp <= 0) kill(v, a, key, !!o.head);
@@ -277,6 +278,7 @@ export function kill(v, a, key, head) {
     a.multi = G.time - a.lastKillT < 4 ? a.multi + 1 : 1;
     a.lastKillT = G.time;
     Snd.play('kill', 0.9);
+    if (G.hooks.buzz) G.hooks.buzz('medium', 0);
     const multiNames = [null, null, 'DOUBLE KILL', 'TRIPLE KILL', 'QUAD KILL', 'UNSTOPPABLE'];
     if (a.multi >= 2) message(multiNames[Math.min(a.multi, 5)], '#ffd25a', 1.6, 30);
     else if (head) message('HEADSHOT', '#ff6b5a', 1.1, 24);
@@ -310,6 +312,7 @@ export function explode(x, y, owner, key, direct = null) {
   }
   explosionFx(x, y, N.r);
   shakeAt(x, y, 9);
+  if (G.hooks.buzz && Math.hypot(x - cam.x, y - cam.y) < 500) G.hooks.buzz('heavy', 0);
   Snd.play('boom', volAt(x, y));
 }
 
