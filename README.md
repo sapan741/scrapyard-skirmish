@@ -1,0 +1,123 @@
+# Scrapyard Skirmish
+
+A 2D jetpack arena shooter that runs in any modern browser. Touch-first on iPhone and Android (landscape), full keyboard and mouse support on desktop. No build step, no dependencies, no external assets: all art is drawn in code and all sound is synthesized at runtime.
+
+## Features
+
+- **Modes:** Deathmatch (first to 20 kills or 5 minutes), Team Deathmatch (Red vs Blue, first to 40), Survival (endless bot waves, 3 lives, extra life every 5 waves, best score saved locally)
+- **Maps:** Scrapyard (wide arena) and Catwalks (tall, vertical layout)
+- **Weapons (8):** Pistol, SMG, Assault, Shotgun, Sniper (scope zoom, 2x headshots), Rocket (splash), Flamer (burn damage), Railgun (piercing hitscan)
+- **Two weapon slots** with swap, reload, magazines and reserve ammo; dropped weapons on death; weapon spawns on the map
+- **Grenades:** Frag, proximity Mine (sticks to surfaces), Gas (damage cloud)
+- **Movement:** jetpack with fuel, jump, crouch (smaller hitbox, tighter spread), melee
+- **Health regeneration** after 4 seconds without damage, health packs and ammo crates
+- **Bots** with three skill levels: target selection, line-of-sight checks, aim error and reaction time, platform-edge navigation, item seeking, grenade use, dodging
+- **HUD:** health and fuel bars, grenade selector, timer and score, minimap radar (enemies show when close or firing), kill feed with headshot tags, damage numbers, hit markers, damage direction indicators, multi-kill callouts, scoreboard, end-of-match stats (K/D, accuracy, best streak)
+- **PWA:** installable to the home screen, works offline after the first visit
+
+## Controls
+
+**Touch**
+
+| Control | Action |
+| --- | --- |
+| Left stick | Move. Push up to jetpack, pull down to crouch |
+| Right stick | Aim. Push past the inner ring to fire |
+| JUMP | Jump; hold in the air for jetpack |
+| SWAP / RELOAD / MELEE | As labelled |
+| Grenade button | Throw the selected grenade. Tap the grenade bar (top left) to change type |
+| ZOOM | Appears when holding the sniper |
+| PICK UP | Appears when standing on a weapon |
+| Top-centre score panel | Toggle scoreboard |
+
+**Keyboard and mouse**
+
+| Key | Action |
+| --- | --- |
+| A / D or arrows | Move |
+| W, Space or Up | Jump / jetpack |
+| S, C or Down | Crouch |
+| Mouse | Aim |
+| Left click or F | Fire |
+| Right click or Z | Sniper zoom |
+| Q, mouse wheel, 1 / 2 | Swap weapon |
+| R | Reload |
+| G | Throw grenade |
+| X | Change grenade type |
+| V | Melee |
+| E | Pick up weapon |
+| Tab (hold) | Scoreboard |
+| Esc or P | Pause |
+| M | Mute |
+
+## Run locally
+
+Any static file server works. ES modules require HTTP, so opening `index.html` directly from disk will not work.
+
+```bash
+cd scrapyard-skirmish
+npm start            # or: python3 -m http.server 8765
+# open http://localhost:8765
+```
+
+To test on a phone on the same Wi-Fi, open `http://<your-computer-ip>:8765`. The service worker and "Add to Home Screen" need HTTPS, so use a deployed URL for those.
+
+## Test
+
+```bash
+npm test
+```
+
+`tools/smoke-test.mjs` validates both maps (spawns and pickups sit on real surfaces) and simulates full matches of every mode on every map with AI-controlled players, rendering frames against a stub canvas. It fails if anything throws, a soldier ends up inside a wall, state goes non-finite, a match produces no kills, or a long match never reaches its end condition. CI runs it on every push (`.github/workflows/ci.yml`).
+
+## Deploy
+
+The project is a static site; the repository root is the publish directory.
+
+- **Netlify:** connect the repo, leave the build command as is (`netlify.toml` runs the tests) and publish directory `.`.
+- **Vercel:** import the repo, framework preset "Other", no build command, output directory `.`. Headers come from `vercel.json`.
+- **Cloudflare Pages:** no build command, output directory `/`. Headers come from `_headers`.
+- **GitHub Pages:** Settings, Pages, deploy from the default branch, root folder.
+
+All configs set `no-cache` on `index.html` and `sw.js` so players get new releases immediately.
+
+### Releasing an update
+
+1. Bump `VERSION` in `js/config.js` and `version` in `package.json`.
+2. Bump `CACHE` in `sw.js` (for example `scrapyard-v2.0.1`). If you add a new JS file, add it to `ASSETS` there too.
+3. Run `npm test`, commit and push.
+
+## Project structure
+
+```
+index.html            Page shell, menu, pause and results overlays
+css/style.css         UI styles (responsive, safe-area aware)
+js/main.js            Bootstrap: canvas sizing, menus, main loop, service worker registration
+js/game.js            Match flow, modes, waves, soldier movement, camera
+js/combat.js          Weapons, projectiles, explosions, grenades, damage, kills, pickups
+js/ai.js              Bot decision making and navigation
+js/input.js           Keyboard, mouse and multi-touch controls
+js/render.js          World and HUD rendering
+js/physics.js         Collision and ray casting
+js/fx.js              Particles and screen shake
+js/audio.js           Procedural Web Audio sound effects
+js/config.js          Tuning: physics, weapons, grenades, bot skill, match rules
+js/maps.js            Map geometry, spawns and pickup locations
+js/state.js           Shared game state
+js/util.js            Helpers and safe localStorage wrapper
+sw.js                 Offline cache (network first)
+manifest.webmanifest  PWA manifest
+icons/                App icons
+tools/smoke-test.mjs  Headless simulation test
+```
+
+## Tuning
+
+Most balance changes are single numbers in `js/config.js`: weapon damage, fire rate, magazine and reserve, spread, bot aim error and reaction time, match length and kill limits. New maps go in `js/maps.js`; run `npm test` afterwards to validate placements.
+
+## Roadmap ideas
+
+- Online multiplayer (WebSocket server with server-authoritative simulation)
+- More maps and a simple map editor
+- Settings screen: control size and opacity, aim sensitivity, left-handed layout
+- Capture the flag mode

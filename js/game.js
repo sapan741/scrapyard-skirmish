@@ -1,0 +1,310 @@
+import { G, cam, view, resetWorld, message } from './state.js';
+import { PHYS, BODY, MATCH, WEAPONS, BOT_NAMES, FFA_COLORS, TEAM_COLORS, SURV_COLOR, SURV_POOL, NADES, NADE_TYPES } from './config.js';
+import { MAPS } from './maps.js';
+import { clamp, approach, shuffle, pick, store, lerp } from './util.js';
+import { moveBody, overlapSolid } from './physics.js';
+import { Snd } from './audio.js';
+import { fire, updateParticles } from './fx.js';
+import {
+  makeSoldier, spawnSoldier, tryFire, startReload, finishReload, swapWeapon, throwNade, melee, hurt, kill,
+  updateBullets, updateNades, updateItems, handlePickups, curW,
+} from './combat.js';
+import { botThink } from './ai.js';
+
+function setCrouch(s, want) {
+  if (want && !s.crouch) {
+    s.y += BODY.H - BODY.CH;
+    s.h = BODY.CH;
+    s.crouch = true;
+  } else if (!want && s.crouch) {
+    const ny = s.y - (BODY.H - BODY.CH);
+    if (!overlapSolid(s.x, ny, s.w, BODY.H)) {
+      s.y = ny;
+      s.h = BODY.H;
+      s.crouch = false;
+    }
+  }
+}
+
+function updateSoldier(s, dt) {
+  if (!s.alive) {
+    if (Number.isFinite(s.respawnT)) {
+      s.respawnT -= dt;
+      if (s.respawnT <= 0) spawnSoldier(s);
+    }
+    return;
+  }
+  const I = s.in;
+  s.spawnProt = Math.max(0, s.spawnProt - dt);
+  s.fireCD -= dt;
+  s.nadeCD -= dt;
+  s.meleeCD -= dt;
+  s.meleeAnim = Math.max(0, s.meleeAnim - dt);
+  if (!I.fire || (s.bot && s.fireCD <= 0)) s.latch = false;
+
+  setCrouch(s, I.crouch && s.onGround && !I.jet);
+
+  const max = s.crouch ? PHYS.CROUCH_MOVE : PHYS.MOVE;
+  const target = I.mx * max;
+  const acc = Math.abs(s.vx) > max * 1.05 ? PHYS.KNOCK_DECAY : s.onGround ? PHYS.GROUND_ACC : PHYS.AIR_ACC;
+  s.vx = approach(s.vx, target, acc * dt);
+
+  s.jetting = false;
+  if (I.jet) {
+    if (s.onGround) {
+      s.vy = -PHYS.JUMP_V;
+      s.onGround = false;
+    } else if (s.fuel > 0) {
+      s.vy -= PHYS.JET_ACC * dt;
+      s.fuel = Math.max(0, s.fuel - PHYS.FUEL_USE * dt);
+      s.jetting = true;
+      if (Math.random() < 0.6) fire(s.x + s.w / 2 - s.facing * 12, s.y + 34, 1, 5);
+    }
+  }
+  s.vy = clamp(s.vy + PHYS.GRAV * dt, PHYS.MAX_RISE, PHYS.MAX_FALL);
+  if (s.jetting) s.fuelWait = PHYS.FUEL_DELAY;
+  else {
+    s.fuelWait -= dt;
+    if (s.fuelWait <= 0) s.fuel = Math.min(100, s.fuel + (s.onGround ? PHYS.FUEL_REGEN_GROUND : PHYS.FUEL_REGEN_AIR) * dt);
+  }
+
+  moveBody(s, dt);
+
+  s.facing = Math.cos(s.aim) >= 0 ? 1 : -1;
+  if (s.onGround) s.walk += Math.abs(s.vx) * dt * 0.06;
+
+  if (s.reloadT > 0) {
+    s.reloadT -= dt;
+    if (s.reloadT <= 0) { s.reloadT = 0; finishReload(s); }
+  }
+  if (I.swap) { I.swap = false; swapWeapon(s); }
+  if (I.reload) { I.reload = false; startReload(s); }
+  if (I.fire) tryFire(s);
+  if (I.nade) { I.nade = false; throwNade(s); }
+  if (I.melee) { I.melee = false; melee(s); }
+
+  if (G.time - s.lastHurt > MATCH.regenDelay && s.hp < s.maxHp) {
+    s.hp = Math.min(s.maxHp, s.hp + MATCH.regenRate * dt);
+  }
+  if (s.burnT > 0) {
+    s.burnT -= dt;
+    hurt(s, 12 * dt, s.burnBy, 'burn', { silent: true });
+    if (Math.random() < 0.5) fire(s.x + Math.random() * s.w, s.y + Math.random() * s.h, 1, 6);
+  }
+  if (!s.alive) return;
+  handlePickups(s);
+  if (s.y > G.map.h + 200) kill(s, null, 'fall', false);
+}
+
+// ---------------- Match flow ----------------
+
+export function startMatch(settings) {
+  resetWorld();
+  G.settings = settings;
+  G.mode = settings.mode;
+  G.map = MAPS[+settings.map] || MAPS[0];
+  G.solids = G.map.solids;
+  G.spots = G.map.spots.map((s) => ({ ...s, active: true, timer: 0 }));
+  G.clock = MATCH.time;
+  const skill = +settings.skill;
+  const nb = clamp(+settings.bots || 5, 1, 11);
+  const names = shuffle(BOT_NAMES);
+
+  const player = makeSoldier({
+    name: (settings.name || 'Player').slice(0, 12),
+    color: G.mode === 'tdm' ? TEAM_COLORS.A : G.mode === 'surv' ? settings.color : settings.color,
+    team: 'A',
+    bot: false,
+    lives: G.mode === 'surv' ? MATCH.survLives : Infinity,
+  });
+  G.player = player;
+  G.soldiers.push(player);
+
+  if (G.mode === 'ffa') {
+    const colors = shuffle(FFA_COLORS.filter((c) => c !== settings.color));
+    for (let i = 0; i < nb; i++) {
+      G.soldiers.push(makeSoldier({ name: names[i % names.length], color: colors[i % colors.length], team: 'b' + i, bot: true, skill }));
+    }
+  } else if (G.mode === 'tdm') {
+    const aBots = Math.ceil((nb + 1) / 2) - 1;
+    for (let i = 0; i < nb; i++) {
+      const team = i < aBots ? 'A' : 'B';
+      G.soldiers.push(makeSoldier({ name: names[i % names.length], color: TEAM_COLORS[team], team, bot: true, skill }));
+    }
+  }
+  for (const s of G.soldiers) spawnSoldier(s);
+  if (G.mode === 'surv') startWave(1);
+  else message(G.mode === 'ffa' ? `DEATHMATCH  -  FIRST TO ${MATCH.ffaLimit}` : `TEAM DEATHMATCH  -  FIRST TO ${MATCH.tdmLimit}`, '#ffffff', 2.4, 24);
+
+  cam.x = player.x;
+  cam.y = player.y;
+  cam.zoom = false;
+  G.state = 'play';
+}
+
+function startWave(n) {
+  G.wave = n;
+  G.soldiers = G.soldiers.filter((s) => s === G.player || s.alive);
+  G.waveQueue = Math.min(3 + Math.floor(n * 1.5), 20);
+  G.spawnT = 1.2;
+  G.waveT = 0;
+  const p = G.player;
+  if (n > 1) {
+    if (p.alive) {
+      p.hp = p.maxHp;
+      for (const w of p.weapons) if (w && w.res >= 0) w.res = Math.max(w.res, WEAPONS[w.key].reserve);
+      for (const t of NADE_TYPES) p.nades[t] = Math.min(NADES[t].max, p.nades[t] + 1);
+    }
+    if (n % 5 === 1) { p.lives++; message('+1 LIFE', '#7dff9a', 1.6, 22); }
+    G.score += 250 * (n - 1);
+  }
+  message(`WAVE ${n}`, '#ffd25a', 2.2, 36);
+  Snd.play('wave', 0.9);
+}
+
+function spawnWaveBot() {
+  const n = G.wave;
+  const base = +G.settings.skill;
+  let pool = [];
+  for (const [w, keys] of SURV_POOL) if (n >= w) pool = pool.concat(keys);
+  const b = makeSoldier({
+    name: pick(BOT_NAMES),
+    color: SURV_COLOR,
+    team: 'X',
+    bot: true,
+    skill: clamp(base + Math.floor((n - 1) / 4), 0, 2),
+    maxHp: 100 + Math.min(80, (n - 1) * 8),
+    primary: pick(pool),
+  });
+  G.soldiers.push(b);
+  spawnSoldier(b);
+  b.spawnProt = 1;
+}
+
+function onKill(v, a) {
+  if (G.mode === 'surv') {
+    if (v !== G.player) v.respawnT = Infinity;
+    else {
+      v.lives--;
+      if (v.lives <= 0) {
+        v.respawnT = Infinity;
+        G.ending = 2.5;
+      }
+    }
+    return;
+  }
+  if (G.ending) return;
+  if (G.mode === 'ffa' && a && a !== v && a.kills >= MATCH.ffaLimit) G.ending = 2.5;
+  if (G.mode === 'tdm' && (G.teamScore.A >= MATCH.tdmLimit || G.teamScore.B >= MATCH.tdmLimit)) G.ending = 2.5;
+}
+G.hooks.onKill = onKill;
+
+export function standings() {
+  return G.soldiers
+    .filter((s) => G.mode !== 'surv' || s === G.player)
+    .slice()
+    .sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+}
+
+export function endMatch() {
+  G.state = 'end';
+  Snd.silence();
+  const p = G.player;
+  const res = {
+    mode: G.mode,
+    map: G.map.name,
+    rows: standings().map((s) => ({ name: s.name, color: s.color, team: s.team, kills: s.kills, deaths: s.deaths, you: s === p, acc: s.shots ? Math.round((100 * s.hits) / s.shots) : 0, streak: s.bestStreak })),
+    teamScore: { ...G.teamScore },
+    wave: G.wave,
+    score: G.score,
+    best: 0,
+    winner: null,
+  };
+  if (G.mode === 'ffa') {
+    const top = standings()[0];
+    res.winner = top === p ? 'You win' : `${top.name} wins`;
+  } else if (G.mode === 'tdm') {
+    const { A, B } = G.teamScore;
+    res.winner = A === B ? 'Draw' : A > B ? 'Red team wins' : 'Blue team wins';
+  } else {
+    const best = store.get('survBest', 0);
+    if (G.score > best) store.set('survBest', G.score);
+    res.best = Math.max(best, G.score);
+    res.winner = `Reached wave ${G.wave}`;
+  }
+  if (G.hooks.onEnd) G.hooks.onEnd(res);
+}
+
+// ---------------- Per-frame ----------------
+
+export function update(dt) {
+  if (G.ending > 0) {
+    G.ending -= dt;
+    if (G.ending <= 0) { endMatch(); return; }
+    dt *= 0.35;
+  }
+  G.time += dt;
+  if (G.mode !== 'surv' && !G.ending) {
+    G.clock -= dt;
+    if (G.clock <= 0) { G.clock = 0; G.ending = 1.5; }
+  }
+
+  for (const s of G.soldiers) if (s.bot && s.alive) botThink(s, dt);
+  for (const s of G.soldiers) updateSoldier(s, dt);
+  updateBullets(dt);
+  updateNades(dt);
+  updateItems(dt);
+
+  if (G.mode === 'surv' && !G.ending) {
+    const alive = G.soldiers.filter((s) => s !== G.player && s.alive).length;
+    if (G.waveQueue > 0) {
+      G.spawnT -= dt;
+      if (G.spawnT <= 0 && alive < 6) { spawnWaveBot(); G.waveQueue--; G.spawnT = 1.3; }
+    } else if (alive === 0) {
+      if (G.waveT <= 0) { G.waveT = 3.5; message('WAVE CLEARED', '#7dff9a', 2, 28); }
+      G.waveT -= dt;
+      if (G.waveT <= 0.0001) startWave(G.wave + 1);
+    }
+  }
+}
+
+export function frameTimers(dt) {
+  updateParticles(dt);
+  G.shake = Math.max(0, G.shake - dt * 30);
+  G.hitMark = Math.max(0, G.hitMark - dt);
+  G.hurtFlash = Math.max(0, G.hurtFlash - dt * 0.8);
+  for (let i = G.msgs.length - 1; i >= 0; i--) { G.msgs[i].t -= dt; if (G.msgs[i].t <= 0) G.msgs.splice(i, 1); }
+  for (let i = G.feed.length - 1; i >= 0; i--) { G.feed[i].t -= dt; if (G.feed[i].t <= 0) G.feed.splice(i, 1); }
+  for (let i = G.hurtDirs.length - 1; i >= 0; i--) { G.hurtDirs[i].t -= dt * 1.2; if (G.hurtDirs[i].t <= 0) G.hurtDirs.splice(i, 1); }
+  Snd.setJet(G.state === 'play' && !G.paused && G.player && G.player.jetting);
+}
+
+export function computeScale() {
+  const { W, H } = view;
+  let s = G.touch ? Math.max(W / 1100, H / 600) : Math.max(W / 1300, H / 740);
+  const p = G.player;
+  if (cam.zoom && p && p.alive && curW(p) && WEAPONS[curW(p).key].zoom) s /= 1.6;
+  return s;
+}
+
+export function updateCamera(dt, look) {
+  const p = G.player;
+  if (!p) return;
+  let focus = p;
+  if (!p.alive && G.killer && G.killer.alive) focus = G.killer;
+  const targetScale = computeScale();
+  cam.scale = cam.scale ? lerp(cam.scale, targetScale, 1 - Math.exp(-10 * dt)) : targetScale;
+  cam.vw = view.W / cam.scale;
+  cam.vh = view.H / cam.scale;
+  let tx = focus.x + focus.w / 2;
+  let ty = focus.y + focus.h / 2;
+  if (focus === p && p.alive) { tx += look.x; ty += look.y; }
+  const k = 1 - Math.exp(-7 * dt);
+  cam.x += (tx - cam.x) * k;
+  cam.y += (ty - cam.y) * k;
+  const m = G.map;
+  cam.x = cam.vw >= m.w ? m.w / 2 : clamp(cam.x, cam.vw / 2, m.w - cam.vw / 2);
+  // Extra headroom so the top HUD never covers a player hugging the ceiling.
+  const top = 64 / cam.scale;
+  cam.y = cam.vh >= m.h ? m.h / 2 : clamp(cam.y, cam.vh / 2 - top, m.h - cam.vh / 2);
+}
