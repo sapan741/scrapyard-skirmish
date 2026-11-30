@@ -1,16 +1,16 @@
-export const VERSION = '3.5.0';
+export const VERSION = '3.6.0';
 
 export const PHYS = {
-  GRAV: 1500,
-  MOVE: 240,
-  CROUCH_MOVE: 110,
-  GROUND_ACC: 2600,
-  AIR_ACC: 1300,
+  GRAV: 1250,
+  MOVE: 180,
+  CROUCH_MOVE: 90,
+  GROUND_ACC: 2000,
+  AIR_ACC: 1000,
   KNOCK_DECAY: 1100,
-  JUMP_V: 500,
-  JET_ACC: 2700,
-  MAX_FALL: 900,
-  MAX_RISE: -560,
+  JUMP_V: 440,
+  JET_ACC: 2150,
+  MAX_FALL: 760,
+  MAX_RISE: -430,
   FUEL_USE: 26 / 3, // jetpack flight time x3
   FUEL_REGEN_GROUND: 60,
   FUEL_REGEN_AIR: 16,
@@ -55,9 +55,11 @@ export const NADES = {
 export const NADE_TYPES = ['frag', 'prox', 'gas'];
 
 export const SKILL = [
-  { err: 0.22, turn: 4, react: 0.75, nade: 0.12 },
-  { err: 0.11, turn: 7.5, react: 0.42, nade: 0.25 },
-  { err: 0.055, turn: 12, react: 0.22, nade: 0.4 },
+  // err: aim wobble (radians), turn: aim speed, react: delay before first shot, spread: extra bullet spread,
+  // burst/pause: seconds of firing then holding fire
+  { err: 0.32, turn: 3, react: 1.0, nade: 0.08, spread: 1.9, burst: 0.5, pause: 0.9 },
+  { err: 0.21, turn: 4.8, react: 0.7, nade: 0.15, spread: 1.6, burst: 0.7, pause: 0.7 },
+  { err: 0.13, turn: 7, react: 0.45, nade: 0.25, spread: 1.3, burst: 0.9, pause: 0.5 },
 ];
 
 export const BOT_NAMES = ['Rook', 'Vexa', 'Gizmo', 'Tank', 'Moth', 'Blitz', 'Kilo', 'Nova', 'Rust', 'Pike', 'Dozer', 'Echo', 'Flint', 'Sable', 'Crank', 'Bolt'];

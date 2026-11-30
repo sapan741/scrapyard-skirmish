@@ -1,5 +1,5 @@
 import { G, cam, message } from './state.js';
-import { BODY, MATCH, WEAPONS, NADES, NADE_TYPES } from './config.js';
+import { BODY, MATCH, WEAPONS, NADES, NADE_TYPES, SKILL } from './config.js';
 import { rand, pick } from './util.js';
 import { segRect, rayWall, los, overlapSolid, boxPhys } from './physics.js';
 import { Snd } from './audio.js';
@@ -167,7 +167,8 @@ export function tryFire(s) {
   s.spawnProt = 0;
   const sh = shoulder(s);
   const ang = s.aim;
-  const spreadMul = s.crouch ? 0.55 : s.onGround ? 1 : 1.25;
+  let spreadMul = s.crouch ? 0.55 : s.onGround ? 1 : 1.25;
+  if (s.bot) spreadMul *= SKILL[Math.max(0, Math.min(2, s.skill))].spread;
   if (d.hitscan) {
     s.shots++;
     railShot(s, sh, ang, d);

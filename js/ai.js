@@ -209,7 +209,7 @@ export function botThink(b, dt) {
   if (engaging) {
     const tc = center(T);
     const dist = Math.hypot(tc.x - c.x, tc.y - c.y);
-    const lead = def.hitscan ? 0 : (dist / (def.speed || 1500)) * 0.6;
+    const lead = def.hitscan ? 0 : (dist / (def.speed || 1500)) * 0.35;
     const tx = tc.x + T.vx * lead;
     const ty = tc.y - 4 + T.vy * lead * 0.5;
     A.errT -= dt;
@@ -219,7 +219,11 @@ export function botThink(b, dt) {
     b.aim += clamp(angDiff(b.aim, desired), -sk.turn * dt, sk.turn * dt);
     const ready = A.seeSince >= 0 && G.time - A.seeSince > sk.react;
     const tooCloseForRocket = def.proj === 'rocket' && dist < 150;
-    I.fire = ready && !tooCloseForRocket && Math.abs(angDiff(b.aim, desired)) < 0.3 && dist < def.range;
+    // fire in bursts with pauses instead of holding the trigger
+    A.burstT = (A.burstT ?? sk.burst) - dt;
+    if (A.burstT <= -sk.pause) A.burstT = sk.burst * (0.7 + Math.random() * 0.6);
+    const inBurst = A.burstT > 0;
+    I.fire = ready && inBurst && !tooCloseForRocket && Math.abs(angDiff(b.aim, desired)) < 0.3 && dist < def.range;
     if (ready && b.nadeCD <= 0 && dist > 160 && dist < 480 && Math.random() < sk.nade * dt) I.nade = true;
     if (dist < 40 && b.meleeCD <= 0) I.melee = true;
     if (I.fire && def.proj !== 'flame' && dist < 300 && Math.random() < 0.3 * dt) I.crouch = b.onGround;
