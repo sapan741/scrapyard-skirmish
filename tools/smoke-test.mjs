@@ -29,14 +29,15 @@ view.W = 900; view.H = 420;
 
 // ---- static map validation ----
 for (const m of MAPS) {
+  G.map = m;
   G.solids = m.solids;
   for (const sp of m.spawns) {
     if (overlapSolid(sp.x - BODY.W / 2, sp.y - BODY.H - 1, BODY.W, BODY.H)) fail(`${m.name} spawn inside solid at ${sp.x},${sp.y}`);
-    if (!pointInSolid(sp.x, sp.y + 2)) fail(`${m.name} spawn not on a surface at ${sp.x},${sp.y}`);
+    if (!overlapSolid(sp.x - 14, sp.y, 28, 14)) fail(`${m.name} spawn not on a surface at ${sp.x},${sp.y}`);
   }
   for (const sp of m.spots) {
     if (pointInSolid(sp.x, sp.y - 14)) fail(`${m.name} spot inside solid at ${sp.x},${sp.y}`);
-    if (!pointInSolid(sp.x, sp.y + 2)) fail(`${m.name} spot floating at ${sp.x},${sp.y}`);
+    if (!overlapSolid(sp.x - 14, sp.y, 28, 14)) fail(`${m.name} spot floating at ${sp.x},${sp.y}`);
     if (sp.kind === 'weapon' && !WEAPONS[sp.key]) fail(`${m.name} unknown weapon ${sp.key}`);
   }
 }

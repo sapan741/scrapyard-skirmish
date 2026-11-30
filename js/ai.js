@@ -1,57 +1,61 @@
 import { G } from './state.js';
 import { SKILL, WEAPONS } from './config.js';
 import { rand, clamp, angDiff, pick } from './util.js';
-import { los, overlapSolid } from './physics.js';
+import { los } from './physics.js';
 import { isEnemy, center, curW } from './combat.js';
 
 
-function surfaceUnder(b) {
-  return overlapSolid(b.x + 2, b.y + b.h, b.w - 4, 3);
+// Navigation over natural terrain, computed a few times per second and cached on the bot.
+function clearColumn(x, y0, y1) {
+  return los(x, y0, x, y1);
 }
 
-// Lowest solid sitting directly above the bot, between it and the goal height.
-function ceilingAbove(b, goalY) {
-  let best = null;
-  for (const r of G.solids) {
-    const bottom = r.y + r.h;
-    if (r.x < b.x + b.w + 4 && r.x + r.w > b.x - 4 && bottom <= b.y + 1 && bottom > goalY && b.y - bottom < 450) {
-      if (!best || bottom > best.y + best.h) best = r;
+// Nearest x (scanning outward) from which the bot can rise straight up toward goal height.
+function findOpening(b, gy, gx) {
+  const c = center(b);
+  const head = b.y - 4;
+  const order = gx < c.x ? [-1, 1] : [1, -1];
+  for (let k = 0; k <= 18; k++) {
+    for (const dir of order) {
+      const x = c.x + dir * k * 32;
+      if (x < 20 || x > G.map.w - 20) continue;
+      if (clearColumn(x, head, gy) && los(c.x, b.y + 10, x, b.y + 10)) return x;
+      if (k === 0) break;
     }
   }
-  return best;
+  return null;
 }
 
-function pickEdge(r, cx, gx) {
-  const left = r.x - 26;
-  const right = r.x + r.w + 26;
-  if (gx < r.x) return left;
-  if (gx > r.x + r.w) return right;
-  return Math.abs(left - cx) + Math.abs(left - gx) < Math.abs(right - cx) + Math.abs(right - gx) ? left : right;
-}
-
-// Steering toward (gx, gy) using platform edges instead of a full path graph.
-function navigate(b, A, gx, gy) {
+// Nearest edge to drop off toward a lower goal.
+function findDrop(b, gx) {
   const c = center(b);
-  const dx = gx - c.x;
-  const dy = gy - c.y;
-  let mx = Math.abs(dx) > 18 ? Math.sign(dx) : 0;
-  let jet = false;
-  if (dy < -60) {
-    const ceil = ceilingAbove(b, gy);
-    if (ceil && ceil.w < G.map.w * 0.9) {
-      const ex = pickEdge(ceil, c.x, gx);
-      const ed = ex - c.x;
-      mx = Math.abs(ed) > 6 ? Math.sign(ed) : 0;
-      jet = Math.abs(ed) < 30 || !b.onGround && Math.abs(ed) < 90;
-    } else jet = true;
-  } else if (dy > 70) {
-    const surf = surfaceUnder(b);
-    if (surf && surf.w < G.map.w * 0.9 && gx > surf.x - 10 && gx < surf.x + surf.w + 10) {
-      const ex = pickEdge(surf, c.x, gx);
-      mx = Math.sign(ex - c.x) || 1;
+  const feet = b.y + b.h;
+  const order = gx < c.x ? [-1, 1] : [1, -1];
+  for (let k = 1; k <= 16; k++) {
+    for (const dir of order) {
+      const x = c.x + dir * k * 28;
+      if (x < 20 || x > G.map.w - 20) continue;
+      if (clearColumn(x, feet - 20, feet + 70)) return x + dir * 14;
     }
-  } else if (dy < -30) jet = Math.abs(dx) < 220;
-  return { mx, jet };
+  }
+  return null;
+}
+
+function planRoute(b, A, gx, gy) {
+  const c = center(b);
+  const dy = gy - c.y;
+  if (dy < -60) {
+    if (clearColumn(c.x, b.y - 4, gy)) return { tx: gx, jet: true };
+    const ox = findOpening(b, gy, gx);
+    return ox == null ? { tx: gx, jet: true } : { tx: ox, jet: 'near' };
+  }
+  if (dy > 80 && b.onGround) {
+    if (!clearColumn(c.x, b.y + b.h + 2, gy)) {
+      const dx = findDrop(b, gx);
+      if (dx != null) return { tx: dx, jet: false };
+    }
+  }
+  return { tx: gx, jet: dy < -30 && Math.abs(gx - c.x) < 220 };
 }
 
 function setItem(A, it) {
@@ -148,6 +152,7 @@ export function botThink(b, dt) {
     A.target = best;
     A.vis = vis;
     chooseGoal(b, A);
+    A.route = planRoute(b, A, A.goalX, A.goalY);
   }
 
   const w = curW(b);
@@ -169,9 +174,10 @@ export function botThink(b, dt) {
     if (T.y < b.y - 90) jet = true;
     if (A.dodgeT > 0) jet = true;
   } else {
-    const nav = navigate(b, A, A.goalX, A.goalY);
-    mx = nav.mx;
-    jet = nav.jet;
+    const R = A.route || { tx: A.goalX, jet: false };
+    const dxr = R.tx - c.x;
+    mx = Math.abs(dxr) > 12 ? Math.sign(dxr) : 0;
+    jet = R.jet === 'near' ? Math.abs(dxr) < 26 || (!b.onGround && Math.abs(dxr) < 70) : !!R.jet;
     if (jet && b.hitCeil && A.sideT <= 0) { A.sideT = 0.8; A.sideDir = Math.random() < 0.5 ? -1 : 1; }
     if (A.sideT > 0) mx = A.sideDir;
   }

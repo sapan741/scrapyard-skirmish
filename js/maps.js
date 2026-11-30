@@ -1,73 +1,100 @@
-// Solid format: [x, y, w, h, style]  style 0 = steel, 1 = hazard-striped steel, 2 = crate, 3 = sandbags, 4 = storage tank, 5 = pipe.
-// Spawns and spots are [x, surfaceY, ...] where surfaceY is the top of the platform they stand on.
+// Maps are built from natural terrain shapes rasterised into a collision mask.
+// Shapes: { pts, carve? }  planks: [x, y, w, h]  spawns/spots: [x, probeY, ...] placed on the first surface below probeY.
+import { makeMask, rasterPoly, solidAt, island, groundPoly, pillar, mirrorPts, prepareTerrain, bboxOf } from './terrain.js';
+
+function surfaceAt(T, x, fromY) {
+  let y = Math.max(0, fromY);
+  while (y < T.h && !solidAt(T, x, y)) y += 2;
+  while (y > 0 && solidAt(T, x, y - 1)) y -= 1;
+  return y;
+}
+
+// Highest surface under a body of half-width hw, so a spawn never clips into a slope.
+function surfaceBelow(T, x, fromY, hw = 13) {
+  return Math.min(surfaceAt(T, x - hw, fromY), surfaceAt(T, x, fromY), surfaceAt(T, x + hw, fromY));
+}
 
 function build(def) {
-  // skyTop: open air added above the level; every y shifts down by this amount.
-  const oy = def.skyTop || 0;
-  const solids = def.solids.map(([x, y, w, h, s = 0]) => ({ x, y: y + oy, w, h, s }));
-  const spawns = def.spawns.map(([x, y]) => ({ x, y: y + oy }));
-  const spots = def.spots.map(([x, y, kind, key]) => ({
+  const T = makeMask(def.w, def.h);
+  const shapes = def.shapes.map((s) => ({ ...s, bb: bboxOf(s.pts) }));
+  for (const s of shapes) if (!s.carve) rasterPoly(T, s.pts, 1);
+  for (const s of shapes) if (s.carve) rasterPoly(T, s.pts, 0);
+  const solids = (def.planks || []).map(([x, y, w, h]) => ({ x, y, w, h, s: 6 }));
+  for (const p of solids) rasterPoly(T, [[p.x, p.y], [p.x + p.w, p.y], [p.x + p.w, p.y + p.h], [p.x, p.y + p.h]], 1);
+  const spawns = def.spawns.map(([x, probe]) => ({ x, y: surfaceBelow(T, x, probe) }));
+  const spots = def.spots.map(([x, probe, kind, key]) => ({
     x,
-    y: y + oy,
+    y: surfaceBelow(T, x, probe),
     kind,
     key: key || null,
     respawn: kind === 'weapon' ? 20 : kind === 'health' ? 18 : 15,
   }));
-  const hazards = (def.hazards || []).map(([x, y, w, h, dps]) => ({ x, y: y + oy, w, h, dps }));
-  const pads = (def.pads || []).map(([x, y, w, power]) => ({ x, y: y + oy, w, power }));
-  // the structure starts at the highest non-border solid; above it is open sky
-  const inner = solids.filter((r) => r.w < def.w * 0.9 && r.h < (def.h + oy) * 0.9);
-  const structureTop = inner.length ? Math.min(...inner.map((r) => r.y)) : 0;
-  return { name: def.name, w: def.w, h: def.h + oy, skyTop: oy, structureTop, sky: def.sky, theme: def.theme || {}, solids, spawns, spots, hazards, pads };
+  const map = {
+    name: def.name, w: def.w, h: def.h, sky: def.sky, theme: def.theme || {},
+    terrain: T, shapes, solids, spawns, spots, hazards: [], pads: [],
+    skyTop: def.skyTop || 0,
+    structureTop: Math.min(...shapes.filter((s) => !s.carve).map((s) => s.bb[1])),
+  };
+  prepareTerrain(map);
+  return map;
 }
 
-// Military outpost: two mirrored bases, a central bunker with a sniper nest, and a tunnel underneath.
-function mirrored(left, W) {
-  const out = left.slice();
-  for (const [x, y, w, h, st] of left) out.push([W - x - w, y, w, h, st]);
-  return out;
+// ---------- Jungle Ridge: mirrored, central mountain with a tunnel ----------
+const W = 3600;
+const H = 2000;
+const mid = W / 2;
+
+// symmetric rolling ground that rises into cliffs at both edges
+const groundY = (x) => {
+  const d = Math.abs(x - mid);
+  return 1790 - 55 * Math.cos(d / 210) - 30 * Math.sin(d / 95 + 0.8) - (d > 1500 ? (d - 1500) * 0.9 : 0);
+};
+
+function both(pts) {
+  return [{ pts }, { pts: mirrorPts(pts, W) }];
 }
-function mirrorPts(left, W) {
-  return left.concat(left.map(([x, y, ...rest]) => [W - x, y, ...rest]));
-}
-const OW = 3600;
-const outpost = build({
-  name: 'Outpost',
-  w: OW,
-  h: 1500,
-  skyTop: 700,
-  sky: ['#6fa8d6', '#b9dcef', '#f2e6c8'],
-  // bright daytime theme: light backdrop layers, barely tinted back wall
-  theme: { far: '#adc0ce', mid: '#91a2ad', detail: '#9eaeb8', wall: 'rgba(40,54,66,0.14)', windows: false, vignette: 0.18 },
-  solids: [
-    [0, 1440, OW, 60], [0, -700, 30, 2200], [OW - 30, -700, 30, 2200],
-    // centre: tunnel roof, crates inside, bunker, tower and sniper nest
-    [1300, 1240, 1000, 60], [1700, 1380, 60, 60, 2], [1840, 1380, 60, 60, 2],
-    [1580, 1066, 440, 24, 1], [1600, 1090, 24, 90], [1976, 1090, 24, 90],
-    [1700, 800, 200, 22], [1740, 560, 120, 22, 1],
-    ...mirrored([
-      // barracks with walkable roof
-      [150, 1180, 500, 24, 1], [150, 1204, 24, 150], [626, 1204, 24, 150],
-      // watchtower with sandbags and support pillars
-      [740, 920, 200, 22], [760, 942, 14, 360], [906, 942, 14, 360], [740, 890, 40, 30, 3], [900, 890, 40, 30, 3],
-      // ground cover and steps up to the tunnel roof
-      [880, 1410, 70, 30, 3], [1100, 1350, 120, 90, 2], [1360, 1210, 60, 30, 3],
-      // catwalks, bridges and high ledges
-      [200, 700, 420, 22], [420, 450, 260, 22, 1], [1050, 1000, 380, 22, 1], [1150, 700, 300, 22], [1300, 380, 240, 22],
-    ], OW),
+
+const mountainLeft = [
+  [1230, 1830], [1290, 1720], [1350, 1640], [1410, 1560], [1460, 1470], [1520, 1380],
+  [1570, 1300], [1630, 1230], [1690, 1170], [1745, 1135], [1800, 1125],
+];
+const mountain = mountainLeft.concat(mountainLeft.slice(0, -1).map(([x, y]) => [W - x, y]).reverse());
+const tunnel = [];
+for (let x = 1380; x <= W - 1380; x += 30) tunnel.push([x, 1500 - Math.sin(((x - 1380) / (W - 2760)) * Math.PI) * 20]);
+for (let x = W - 1380; x >= 1380; x -= 30) tunnel.push([x, 1625 - Math.abs(x - mid) * 0.04]);
+
+const jungle = build({
+  name: 'Jungle Ridge',
+  w: W,
+  h: H,
+  skyTop: 400,
+  sky: ['#8fc3df', '#c9e4e1', '#e8f0d4'],
+  theme: { jungle: true, far: '#a9c7bd', mid: '#7fa88a', detail: '#6f9a7b', windows: false, vignette: 0.14 },
+  shapes: [
+    { pts: groundPoly(0, W, H + 10, groundY) },
+    { pts: mountain },
+    { pts: tunnel, carve: true },
+    ...both([[0, 1100], [150, 1090], [250, 1120], [290, 1240], [270, 1400], [300, 1560], [280, 1700], [0, 1760]]),
+    ...both(island(380, 900, 1180, 190, 11)),
+    ...both(island(820, 1220, 860, 160, 23)),
+    ...both(pillar(660, 1470, 1800, 90, 31)),
+    ...both(island(1180, 1440, 560, 110, 47)),
+    { pts: island(1640, 1960, 680, 140, 59) },
+  ],
+  planks: [
+    [915, 1196, 250, 14], [W - 1165, 1196, 250, 14],
   ],
   spawns: [
-    [1550, 1440], [2050, 1440], [1800, 1066],
-    ...mirrorPts([[100, 1440], [400, 1440], [1000, 1440], [400, 1180], [410, 700], [840, 920]], OW),
+    [mid, 1000], [1560, 1540], [W - 1560, 1540],
+    ...[[150, 1000], [460, 1400], [960, 1400], [640, 1100], [1020, 800], [1300, 500]].flatMap(([x, y]) => [[x, y], [W - x, y]]),
   ],
   spots: [
-    [1800, 560, 'weapon', 'sniper'], [1800, 1440, 'weapon', 'rocket'], [1800, 1240, 'health'],
-    [300, 1440, 'weapon', 'shotgun'], [3300, 1440, 'weapon', 'smg'],
-    [840, 920, 'weapon', 'assault'], [2760, 920, 'weapon', 'assault'],
-    [1420, 380, 'weapon', 'rail'], [2180, 380, 'weapon', 'flamer'],
-    [1300, 700, 'weapon', 'smg'], [2300, 700, 'weapon', 'shotgun'],
-    ...mirrorPts([[550, 450, 'health'], [520, 700, 'ammo'], [1240, 1000, 'ammo']], OW),
+    [mid, 600, 'weapon', 'sniper'], [mid, 1540, 'weapon', 'rocket'], [mid - 120, 1000, 'health'],
+    [560, 1100, 'weapon', 'shotgun'], [W - 560, 1100, 'weapon', 'smg'],
+    [980, 800, 'weapon', 'assault'], [W - 980, 800, 'weapon', 'assault'],
+    [1300, 500, 'weapon', 'rail'], [W - 1300, 500, 'weapon', 'flamer'],
+    ...[[180, 1000, 'health'], [820, 1400, 'ammo'], [1660, 1540, 'ammo']].flatMap(([x, y, k]) => [[x, y, k], [W - x, y, k]]),
   ],
 });
 
-export const MAPS = [outpost];
+export const MAPS = [jungle];

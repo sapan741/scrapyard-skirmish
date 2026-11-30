@@ -1,0 +1,394 @@
+// Natural terrain: polygon shapes rasterised into a collision mask, plus chunked rendering.
+import { rng } from './art.js';
+
+export const CELL = 6;
+
+export function makeMask(w, h) {
+  const cols = Math.ceil(w / CELL);
+  const rows = Math.ceil(h / CELL);
+  return { cs: CELL, cols, rows, w, h, mask: new Uint8Array(cols * rows) };
+}
+
+// Scanline fill (even-odd) of a polygon into the mask.
+export function rasterPoly(T, pts, val) {
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const [, y] of pts) { if (y < minY) minY = y; if (y > maxY) maxY = y; }
+  const r0 = Math.max(0, Math.floor(minY / T.cs));
+  const r1 = Math.min(T.rows - 1, Math.ceil(maxY / T.cs));
+  const xs = [];
+  for (let r = r0; r <= r1; r++) {
+    const y = (r + 0.5) * T.cs;
+    xs.length = 0;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [ax, ay] = pts[j];
+      const [bx, by] = pts[i];
+      if ((ay <= y && by > y) || (by <= y && ay > y)) xs.push(ax + ((y - ay) / (by - ay)) * (bx - ax));
+    }
+    xs.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      const c0 = Math.max(0, Math.ceil(xs[k] / T.cs - 0.5));
+      const c1 = Math.min(T.cols - 1, Math.floor(xs[k + 1] / T.cs - 0.5));
+      for (let c = c0; c <= c1; c++) T.mask[r * T.cols + c] = val;
+    }
+  }
+}
+
+export function solidAt(T, x, y) {
+  if (x < 0 || x >= T.w) return true;
+  if (y < 0) return false;
+  if (y >= T.h) return true;
+  return T.mask[((y / T.cs) | 0) * T.cols + ((x / T.cs) | 0)] === 1;
+}
+
+// ---------- shape builders (return point lists, clockwise in screen space) ----------
+function wobble(r, amp) {
+  const p1 = r() * 6;
+  const p2 = r() * 6;
+  const f1 = 0.01 + r() * 0.02;
+  const f2 = 0.04 + r() * 0.05;
+  return (t) => amp * (0.65 * Math.sin(t * f1 + p1) + 0.35 * Math.sin(t * f2 + p2));
+}
+
+// Floating island: mostly flat grassy top, rocky body tapering to a point underneath.
+export function island(x0, x1, top, depth, seed) {
+  const r = rng(seed);
+  const w = wobble(r, 7);
+  const pts = [];
+  const step = 18;
+  for (let x = x0; x <= x1; x += step) pts.push([x, top + w(x) + (x === x0 || x + step > x1 ? 10 : 0)]);
+  const cx = (x0 + x1) / 2;
+  const n = 14;
+  for (let i = 1; i < n; i++) {
+    const k = i / n;
+    const ang = k * Math.PI;
+    const rx = (x1 - x0) / 2;
+    const tip = Math.pow(Math.sin(ang), 0.7);
+    const jag = (r() - 0.5) * 22;
+    pts.push([cx + Math.cos(ang) * rx * (1 - 0.35 * Math.sin(ang)) + jag * 0.4, top + 12 + tip * depth + jag]);
+  }
+  return pts;
+}
+
+// Ground with a height function y(x), filled down to the bottom of the map.
+export function groundPoly(x0, x1, bottom, yAt) {
+  const pts = [[x0, bottom]];
+  for (let x = x0; x <= x1; x += 16) pts.push([x, yAt(x)]);
+  pts.push([x1, yAt(x1)], [x1, bottom]);
+  return pts;
+}
+
+// Wobbly rock column from top to bottom.
+export function pillar(cx, top, bottom, width, seed) {
+  const r = rng(seed);
+  const w = wobble(r, 10);
+  const left = [];
+  const right = [];
+  for (let y = top; y <= bottom; y += 22) {
+    left.push([cx - width / 2 + w(y), y]);
+    right.push([cx + width / 2 + w(y + 300), y]);
+  }
+  const cap = [[cx - width / 2 - 6, top + 4], [cx, top - 8], [cx + width / 2 + 6, top + 4]];
+  return [...cap, ...right, ...left.reverse()];
+}
+
+export function mirrorPts(pts, W) {
+  return pts.map(([x, y]) => [W - x, y]).reverse();
+}
+
+// ---------- rendering ----------
+const CHUNK = 512;
+
+function edgeNormals(T, pts) {
+  // outward normal per edge, found by probing the mask on either side
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    const [ax, ay] = pts[i];
+    const [bx, by] = pts[(i + 1) % pts.length];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len = Math.hypot(dx, dy) || 1;
+    let nx = dy / len;
+    let ny = -dx / len;
+    const mx = (ax + bx) / 2;
+    const my = (ay + by) / 2;
+    if (solidAt(T, mx + nx * 9, my + ny * 9) && !solidAt(T, mx - nx * 9, my - ny * 9)) { nx = -nx; ny = -ny; }
+    out.push([nx, ny]);
+  }
+  return out;
+}
+
+function pathOf(g, pts) {
+  g.beginPath();
+  g.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+  g.closePath();
+}
+
+function stone(g, x, y, rad, r, fill, line) {
+  const n = 5 + ((r() * 3) | 0);
+  const a0 = r() * 6;
+  g.beginPath();
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (i / n) * Math.PI * 2;
+    const rr = rad * (0.7 + r() * 0.45);
+    const px = x + Math.cos(a) * rr;
+    const py = y + Math.sin(a) * rr * 0.8;
+    if (i) g.lineTo(px, py); else g.moveTo(px, py);
+  }
+  g.closePath();
+  g.fillStyle = fill;
+  g.fill();
+  g.strokeStyle = line;
+  g.lineWidth = 2;
+  g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.25)';
+  g.fillRect(x - rad * 0.4, y - rad * 0.45, rad * 0.5, 1.5);
+}
+
+function bush(g, x, y, s, r, dark, light) {
+  const blobs = [[-14, -6, 13], [0, -12, 16], [14, -6, 12], [-6, -2, 11], [8, -1, 10]];
+  for (const [bx, by, br] of blobs) {
+    g.fillStyle = by < -8 ? light : dark;
+    g.beginPath();
+    g.arc(x + bx * s, y + by * s, br * s * (0.9 + r() * 0.2), 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = 'rgba(255,255,255,0.12)';
+  g.beginPath();
+  g.arc(x - 2 * s, y - 18 * s, 6 * s, 0, Math.PI * 2);
+  g.fill();
+}
+
+function palm(g, x, y, h, r) {
+  // curved trunk
+  const lean = (r() - 0.5) * 50;
+  g.strokeStyle = '#6b5236';
+  g.lineWidth = 9;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(x, y);
+  g.quadraticCurveTo(x + lean * 0.2, y - h * 0.5, x + lean, y - h);
+  g.stroke();
+  g.strokeStyle = 'rgba(40,28,16,0.45)';
+  g.lineWidth = 2;
+  for (let k = 1; k < 8; k++) {
+    const t = k / 8;
+    const px = x + lean * t * t;
+    const py = y - h * t;
+    g.beginPath();
+    g.moveTo(px - 4, py);
+    g.lineTo(px + 4, py + 2);
+    g.stroke();
+  }
+  // fronds
+  const tx = x + lean;
+  const ty = y - h;
+  for (let i = 0; i < 7; i++) {
+    const a = -Math.PI / 2 + (i - 3) * 0.5 + (r() - 0.5) * 0.2;
+    const L = 42 + r() * 18;
+    const ex = tx + Math.cos(a) * L;
+    const ey = ty + Math.sin(a) * L * 0.55 + L * 0.35;
+    g.fillStyle = i % 2 ? '#4f8a35' : '#5f9e40';
+    g.beginPath();
+    g.moveTo(tx, ty);
+    g.quadraticCurveTo((tx + ex) / 2 + Math.sin(a) * 10, (ty + ey) / 2 - 14, ex, ey);
+    g.quadraticCurveTo((tx + ex) / 2 - Math.sin(a) * 6, (ty + ey) / 2 + 2, tx, ty);
+    g.fill();
+    g.strokeStyle = '#2f4a24';
+    g.lineWidth = 1.5;
+    g.stroke();
+  }
+}
+
+// Build everything that is drawn once per map: per-shape render data.
+export function prepareTerrain(map) {
+  const T = map.terrain;
+  const shapes = map.shapes.map((s, i) => ({ ...s, normals: edgeNormals(T, s.pts), seed: 101 + i * 37 }));
+  // decor on upward-facing grassy edges
+  const decor = [];
+  const r = rng(map.name.length * 53 + 11);
+  for (const s of shapes) {
+    if (s.carve) continue;
+    for (let i = 0; i < s.pts.length; i++) {
+      const [nx, ny] = s.normals[i];
+      if (ny > -0.85) continue;
+      const [ax, ay] = s.pts[i];
+      const [bx] = s.pts[(i + 1) % s.pts.length];
+      if (Math.abs(bx - ax) < 10) continue;
+      const roll = r();
+      if (roll < 0.05) decor.push({ kind: 'palm', x: ax, y: ay + 6, h: 110 + r() * 70 });
+      else if (roll < 0.17) decor.push({ kind: 'bush', x: ax, y: ay + 8, s: 0.7 + r() * 0.6 });
+    }
+  }
+  map.render = { shapes, decor, chunks: new Map() };
+}
+
+function renderChunk(map, cx, cy, makeCanvas) {
+  const T = map.terrain;
+  const R = map.render;
+  const c = makeCanvas(CHUNK, CHUNK);
+  const g = c.getContext('2d');
+  g.translate(-cx * CHUNK, -cy * CHUNK);
+  const x0 = cx * CHUNK;
+  const y0 = cy * CHUNK;
+  const inChunk = (bb) => bb[2] >= x0 - 120 && bb[0] <= x0 + CHUNK + 120 && bb[3] >= y0 - 220 && bb[1] <= y0 + CHUNK + 120;
+
+  // decor behind the terrain (palms and bushes are planted into the ground)
+  for (const d of R.decor) {
+    if (d.x < x0 - 160 || d.x > x0 + CHUNK + 160 || d.y < y0 - 40 || d.y - 220 > y0 + CHUNK) continue;
+    const rr = rng(Math.round(d.x * 7 + d.y));
+    if (d.kind === 'palm') palm(g, d.x, d.y, d.h, rr);
+  }
+
+  for (const s of R.shapes) {
+    if (!inChunk(s.bb)) continue;
+    const r = rng(s.seed);
+    pathOf(g, s.pts);
+    if (s.carve) {
+      // cave interior: darker earth seen through the tunnel
+      g.fillStyle = '#5a4a3b';
+      g.fill();
+      g.save();
+      g.clip();
+      g.fillStyle = 'rgba(0,0,0,0.25)';
+      g.fillRect(s.bb[0], s.bb[1], s.bb[2] - s.bb[0], (s.bb[3] - s.bb[1]) * 0.35);
+      for (let k = 0; k < (s.bb[2] - s.bb[0]) / 40; k++) stone(g, s.bb[0] + r() * (s.bb[2] - s.bb[0]), s.bb[1] + r() * (s.bb[3] - s.bb[1]), 6 + r() * 8, r, '#6d6256', '#3a3028');
+      g.restore();
+      continue;
+    }
+    // earth body: warm sandstone with soft strata
+    const bg = g.createLinearGradient(0, s.bb[1], 0, s.bb[3]);
+    bg.addColorStop(0, '#b48a5e');
+    bg.addColorStop(1, '#7d5c3f');
+    g.fillStyle = bg;
+    g.fill();
+    g.save();
+    g.clip();
+    for (let y = s.bb[1] + 18; y < s.bb[3]; y += 26 + r() * 22) {
+      g.fillStyle = r() < 0.5 ? 'rgba(255,225,180,0.10)' : 'rgba(60,35,15,0.12)';
+      g.beginPath();
+      g.moveTo(s.bb[0], y);
+      for (let x = s.bb[0]; x <= s.bb[2]; x += 40) g.lineTo(x, y + Math.sin(x * 0.013 + y) * 6);
+      g.lineTo(s.bb[2], y + 14);
+      g.lineTo(s.bb[0], y + 14);
+      g.closePath();
+      g.fill();
+    }
+    const area = (s.bb[2] - s.bb[0]) * (s.bb[3] - s.bb[1]);
+    const count = Math.min(500, area / 1800);
+    for (let k = 0; k < count; k++) {
+      const px = s.bb[0] + r() * (s.bb[2] - s.bb[0]);
+      const py = s.bb[1] + r() * (s.bb[3] - s.bb[1]);
+      const rad = 2 + r() * 5;
+      if (px < x0 - 20 || px > x0 + CHUNK + 20 || py < y0 - 20 || py > y0 + CHUNK + 20) continue;
+      g.fillStyle = r() < 0.5 ? 'rgba(70,45,25,0.35)' : 'rgba(240,215,170,0.28)';
+      g.beginPath();
+      g.ellipse(px, py, rad * 1.3, rad, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    // soft inner shadow along the rim
+    g.strokeStyle = 'rgba(60,35,15,0.22)';
+    g.lineWidth = 22;
+    pathOf(g, s.pts);
+    g.stroke();
+    g.restore();
+    // outline
+    pathOf(g, s.pts);
+    g.strokeStyle = '#5a3e26';
+    g.lineWidth = 2.5;
+    g.lineJoin = 'round';
+    g.stroke();
+    // grass on upward-facing edges
+    g.lineCap = 'round';
+    for (let i = 0; i < s.pts.length; i++) {
+      const [nx, ny] = s.normals[i];
+      if (ny > -0.45) continue;
+      const [ax, ay] = s.pts[i];
+      const [bx, by] = s.pts[(i + 1) % s.pts.length];
+      g.strokeStyle = '#4f8a3a';
+      g.lineWidth = 14;
+      g.beginPath();
+      g.moveTo(ax - nx * 3, ay - ny * 3);
+      g.lineTo(bx - nx * 3, by - ny * 3);
+      g.stroke();
+      g.strokeStyle = '#7cbf5a';
+      g.lineWidth = 6;
+      g.beginPath();
+      g.moveTo(ax - nx * 6, ay - ny * 6);
+      g.lineTo(bx - nx * 6, by - ny * 6);
+      g.stroke();
+      // rounded moss lumps along the edge
+      const len = Math.hypot(bx - ax, by - ay);
+      const lumps = Math.max(1, Math.round(len / 16));
+      for (let k = 0; k < lumps; k++) {
+        const t = (k + 0.5) / lumps;
+        const px = ax + (bx - ax) * t - nx * 4;
+        const py = ay + (by - ay) * t - ny * 4;
+        g.fillStyle = r() < 0.5 ? '#5d9a44' : '#6aab4e';
+        g.beginPath();
+        g.ellipse(px, py, 8 + r() * 4, 5 + r() * 2, Math.atan2(by - ay, bx - ax), Math.PI, 0);
+        g.fill();
+      }
+    }
+  }
+
+  // bushes in front of the grass line
+  for (const d of R.decor) {
+    if (d.kind !== 'bush' || d.x < x0 - 60 || d.x > x0 + CHUNK + 60 || d.y < y0 - 40 || d.y > y0 + CHUNK + 40) continue;
+    bush(g, d.x, d.y, d.s, rng(Math.round(d.x * 3 + d.y)), '#4c8436', '#5e9c42');
+  }
+  return c;
+}
+
+// Draw the visible part of the terrain, creating chunk images on demand.
+export function drawTerrain(ctx, map, view, makeCanvas, budget = 2) {
+  const R = map.render;
+  const c0 = Math.max(0, Math.floor(view.x0 / CHUNK));
+  const c1 = Math.floor(view.x1 / CHUNK);
+  const r0 = Math.max(0, Math.floor(view.y0 / CHUNK));
+  const r1 = Math.floor(view.y1 / CHUNK);
+  for (let cy = r0; cy <= r1; cy++) {
+    for (let cx = c0; cx <= c1; cx++) {
+      const key = cx + ',' + cy;
+      let ch = R.chunks.get(key);
+      if (ch === undefined) {
+        if (budget <= 0) continue;
+        budget--;
+        ch = chunkHasContent(map, cx, cy) ? renderChunk(map, cx, cy, makeCanvas) : null;
+        R.chunks.set(key, ch);
+      }
+      if (ch) ctx.drawImage(ch, cx * CHUNK, cy * CHUNK);
+    }
+  }
+  return budget;
+}
+
+function chunkHasContent(map, cx, cy) {
+  const x0 = cx * CHUNK - 160;
+  const y0 = cy * CHUNK - 240;
+  const x1 = x0 + CHUNK + 320;
+  const y1 = y0 + CHUNK + 400;
+  return map.render.shapes.some((s) => s.bb[2] >= x0 && s.bb[0] <= x1 && s.bb[3] >= y0 && s.bb[1] <= y1);
+}
+
+// Render every chunk up front (used behind the loading screen).
+export function warmTerrain(map, makeCanvas) {
+  const cols = Math.ceil(map.w / CHUNK);
+  const rows = Math.ceil(map.h / CHUNK);
+  for (let cy = 0; cy < rows; cy++) {
+    for (let cx = 0; cx < cols; cx++) {
+      const key = cx + ',' + cy;
+      if (!map.render.chunks.has(key)) map.render.chunks.set(key, chunkHasContent(map, cx, cy) ? renderChunk(map, cx, cy, makeCanvas) : null);
+    }
+  }
+}
+
+export function bboxOf(pts) {
+  let a = Infinity;
+  let b = Infinity;
+  let c = -Infinity;
+  let d = -Infinity;
+  for (const [x, y] of pts) { if (x < a) a = x; if (y < b) b = y; if (x > c) c = x; if (y > d) d = y; }
+  return [a, b, c, d];
+}
