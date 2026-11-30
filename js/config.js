@@ -1,4 +1,4 @@
-export const VERSION = '3.9.0';
+export const VERSION = '3.9.1';
 
 export const PHYS = {
   GRAV: 1375,
@@ -31,7 +31,7 @@ export const MATCH = {
   regenDelay: 4,
   playerHp: 300, // the human player only
   botHp: 100,
-  regenRate: 0.14, // fraction of max health per second
+  regenRate: 0.14, playerSpread: 0.5 /* player bullet spread multiplier: 0.5 = twice as accurate */, // fraction of max health per second
   survLives: 3,
 };
 
