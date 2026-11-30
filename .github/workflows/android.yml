@@ -31,7 +31,11 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          if ! ./gradlew assembleDebug --no-daemon --stacktrace > gradle.log 2>&1; then
+            grep -E "What went wrong|error:|Error|> " gradle.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done
+            tail -60 gradle.log
+            exit 1
+          fi
           cp app/build/outputs/apk/debug/app-debug.apk ../scrapyard-skirmish.apk
       - uses: actions/upload-artifact@v4
         with:
