@@ -181,7 +181,8 @@ export function tryFire(s) {
       G.bullets.push({
         x: sh.x + Math.cos(a) * 6, y: sh.y + Math.sin(a) * 6,
         vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-        life: d.life * (n > 1 ? rand(0.8, 1.1) : 1),
+        life: d.proj === 'flame' ? d.life * rand(0.85, 1.1) : 9,
+        dist: 0, range: d.range * (n > 1 ? rand(0.85, 1) : 1),
         owner: s, key: w.key, dmg: d.dmg, kind: d.proj || 'b',
       });
     }
@@ -239,7 +240,13 @@ export function hurt(v, dmg, a, key, o = {}) {
   if (a === G.player && v !== G.player) {
     G.hitMark = o.head ? 0.3 : 0.18;
     G.hitHead = !!o.head;
-    if (!o.silent) Snd.play(o.head ? 'headshot' : 'hit', 0.8, v.x);
+    if ((!o.silent || key === 'flamer') && G.time - (v.hitSndT || -1) > (key === 'flamer' ? 0.14 : 0.05)) {
+      // one impact sound per victim per moment, so a shotgun blast is one heavy hit, not seven
+      v.hitSndT = G.time;
+      const vol = a === G.player || v === G.player ? 0.9 : volAt(v.x, v.y) * 0.6;
+      Snd.play(`hit:${key}`, vol, v.x);
+      if (o.head) Snd.play('headshot', 0.8, v.x);
+    }
   }
   if (v === G.player && a && a !== v) {
     G.hurtDirs.push({ ang: Math.atan2(a.y - v.y, a.x - v.x), t: 1 });
@@ -279,7 +286,7 @@ export function kill(v, a, key, head) {
   } else if (G.mode === 'ffa') {
     v.kills = Math.max(0, v.kills - 1);
   }
-  G.feed.push({ a: realKill ? a.name : null, ac: realKill ? a.color : null, v: v.name, vc: v.color, w: weaponLabel(key), head, t: 6 });
+  G.feed.push({ a: realKill ? a.name : null, ac: realKill ? a.color : null, v: v.name, vc: v.color, w: weaponLabel(key), k: key, head, t: 6 });
   if (G.feed.length > 6) G.feed.shift();
 
   const pw = v.weapons[0];
@@ -420,13 +427,21 @@ export function updateBullets(dt) {
       b.vx *= 1 - 1.5 * dt;
       b.vy *= 1 - 1.5 * dt;
     }
-    if (b.life <= 0) {
+    if (b.life <= 0 || b.dist >= b.range) {
       if (b.kind === 'rocket') explode(b.x, b.y, b.owner, 'rocket');
+      else if (b.kind === 'b' && b.dist >= b.range) sparks(b.x, b.y, 2, '#d8d2c0', 60);
       B.splice(i, 1);
       continue;
     }
-    const dx = b.vx * dt;
-    const dy = b.vy * dt;
+    let dx = b.vx * dt;
+    let dy = b.vy * dt;
+    const step = Math.hypot(dx, dy);
+    if (b.dist + step > b.range && step > 0) {
+      const k = (b.range - b.dist) / step;
+      dx *= k;
+      dy *= k;
+    }
+    b.dist += Math.hypot(dx, dy) + 1e-6;
     let tHit = rayWall(b.x, b.y, dx, dy);
     let hitS = null;
     for (const s of G.soldiers) {

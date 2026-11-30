@@ -98,13 +98,13 @@ export function weaponStats(key) {
   const power = d.proj === 'flame' ? 45 : Math.min(100, Math.round(d.dmg * (d.pellets || 1)));
   const fire = Math.min(100, Math.round((1 / d.rate / (1 / 0.065)) * 100));
   const acc = d.hitscan ? 100 : Math.max(5, Math.round(100 * (1 - d.spread / 0.22)));
-  const range = Math.min(100, Math.round((d.range / 2400) * 100));
+  const range = Math.min(100, Math.round((d.range / 2600) * 100));
   return [
     ['Power', power, String(power)],
     ['Fire rate', fire, String(fire)],
     ['Accuracy', acc, String(acc)],
     ['Clip size', Math.min(100, Math.round((d.mag / 40) * 100)), String(d.mag)],
-    ['Range', range, String(range)],
+    ['Range', range, `${Math.round(d.range / 10)} m`],
     ['Zoom', d.zoom ? 100 : 30, d.zoom ? 'Scope' : '1x'],
   ];
 }
