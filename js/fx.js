@@ -1,9 +1,11 @@
 import { G, cam } from './state.js';
 import { rand } from './util.js';
+import { overlapSolid } from './physics.js';
 
 const MAX_PARTICLES = 700;
 
 export function particle(p) {
+  if (G.lowFx && p.type !== 'boom' && p.type !== 'ring' && Math.random() < 0.5) return;
   if (G.particles.length >= MAX_PARTICLES) G.particles.shift();
   p.max = p.life;
   G.particles.push(p);
@@ -46,10 +48,30 @@ export function flash(x, y, a, size = 12) {
 }
 
 export function explosionFx(x, y, r) {
-  particle({ type: 'ring', x, y, vx: 0, vy: 0, life: 0.35, size: r, color: '#ffe2a8', g: 0 });
-  for (let i = 0; i < 18; i++) fire(x + rand(-r * 0.3, r * 0.3), y + rand(-r * 0.3, r * 0.3), 1, 16);
-  smoke(x, y, 10, 22, 'rgba(70,70,70,');
-  sparks(x, y, 18, '#ffcf6b', 520);
+  particle({ type: 'boom', x, y, vx: 0, vy: 0, life: 0.32, size: r * 2.6, color: '255,190,110', g: 0 });
+  particle({ type: 'ring', x, y, vx: 0, vy: 0, life: 0.4, size: r, color: '#ffe2a8', g: 0 });
+  for (let i = 0; i < 16; i++) {
+    const a = rand(0, Math.PI * 2);
+    const s = rand(40, 260);
+    particle({ type: 'fireball', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 40, life: rand(0.35, 0.7), size: rand(16, 30), color: '255,140,50', g: -60 });
+  }
+  smoke(x, y, 12, 26, 'rgba(60,56,54,');
+  sparks(x, y, 22, '#ffd27a', 620);
+  for (let i = 0; i < 6; i++) {
+    const a = rand(-Math.PI, 0);
+    const s = rand(200, 520);
+    particle({ type: 'debris', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.7, 1.3), size: rand(3, 6), color: '#3a3f46', g: 1300, rot: rand(0, 6), vr: rand(-15, 15) });
+  }
+  decal(x, y, 'scorch', r * 1.1);
+}
+
+const MAX_DECALS = 90;
+// Marks left on platforms (scorch, bullet holes). Only placed where a solid is close.
+export function decal(x, y, kind, size = 6) {
+  const reach = kind === 'scorch' ? 40 : 6;
+  if (!overlapSolid(x - reach, y - reach, reach * 2, reach * 2)) return;
+  if (G.decals.length >= MAX_DECALS) G.decals.shift();
+  G.decals.push({ x, y, kind, size, rot: rand(0, Math.PI * 2) });
 }
 
 export function shakeAt(x, y, amount) {
@@ -68,6 +90,7 @@ export function updateParticles(dt) {
     p.y += p.vy * dt;
     if (p.vr) p.rot += p.vr * dt;
     if (p.type === 'smoke') p.size += 14 * dt;
+    else if (p.type === 'fireball') { p.vx *= 1 - 3 * dt; p.vy *= 1 - 3 * dt; }
   }
   const D = G.dmgNums;
   for (let i = D.length - 1; i >= 0; i--) {

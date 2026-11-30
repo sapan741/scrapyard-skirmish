@@ -1,5 +1,5 @@
 // Bump CACHE on every release so clients pick up new files.
-const CACHE = 'scrapyard-v2.1.0';
+const CACHE = 'scrapyard-v2.2.0';
 const ASSETS = [
   './',
   './index.html',
@@ -22,6 +22,7 @@ const ASSETS = [
   './js/input.js',
   './js/render.js',
   './js/native.js',
+  './js/art.js',
 ];
 
 self.addEventListener('install', (e) => {

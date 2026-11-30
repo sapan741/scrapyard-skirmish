@@ -4,7 +4,8 @@ import { store, escapeHtml } from './util.js';
 import { Snd } from './audio.js';
 import { startMatch, update, frameTimers, updateCamera } from './game.js';
 import { bindInput, readPlayerInput, clearInput } from './input.js';
-import { setContext, renderWorld, renderHUD } from './render.js';
+import { setContext, renderWorld, renderHUD, renderMenuScene } from './render.js';
+import { MAPS } from './maps.js';
 import { initNative, isNative, buzz } from './native.js';
 
 const $ = (id) => document.getElementById(id);
@@ -161,8 +162,14 @@ document.addEventListener('visibilitychange', () => {
 let last = performance.now();
 const STEP = 1 / 120;
 
+let slowFrames = 0;
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const raw = (now - last) / 1000;
+  const dt = Math.min(0.05, raw);
+  if (G.state === 'play' && !G.paused) {
+    slowFrames = raw > 1 / 40 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
+    if (slowFrames > 90) G.lowFx = true;
+  }
   last = now;
   G.sndBudget = 8;
   ctx.setTransform(view.DPR, 0, 0, view.DPR, 0, 0);
@@ -185,20 +192,7 @@ function frame(now) {
 }
 
 function drawMenuBackdrop(t) {
-  const { W, H } = view;
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#1b1622');
-  g.addColorStop(0.6, '#5a2e2e');
-  g.addColorStop(1, '#c9773e');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#1d1a22';
-  ctx.beginPath();
-  ctx.moveTo(0, H);
-  for (let x = 0; x <= W + 40; x += 40) ctx.lineTo(x, H * 0.72 - Math.abs(Math.sin(x * 0.013 + t * 0.1)) * 90 - Math.sin(x * 0.05) * 20);
-  ctx.lineTo(W, H);
-  ctx.fill();
-  cam.x = 0;
+  renderMenuScene(t, MAPS[0]);
 }
 
 initNative();

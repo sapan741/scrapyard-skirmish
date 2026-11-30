@@ -1,0 +1,485 @@
+// Procedural art: textures, glow sprites and pre-rendered backdrops.
+// Everything is generated once and cached, so per-frame drawing stays cheap.
+
+let canvasFactory = (w, h) => {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+};
+export function setCanvasFactory(f) { canvasFactory = f; }
+
+function makeCanvas(w, h) {
+  const c = canvasFactory(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
+  return { c, g: c.getContext('2d') };
+}
+
+// Deterministic RNG so maps always look the same.
+export function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- glow / soft sprites ----------
+const spriteCache = new Map();
+
+export function glowSprite(rgb) {
+  const key = 'glow' + rgb;
+  if (spriteCache.has(key)) return spriteCache.get(key);
+  const { c, g } = makeCanvas(64, 64);
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, `rgba(${rgb},1)`);
+  gr.addColorStop(0.25, `rgba(${rgb},0.55)`);
+  gr.addColorStop(0.6, `rgba(${rgb},0.12)`);
+  gr.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+  spriteCache.set(key, c);
+  return c;
+}
+
+export function softSprite(rgb, key) {
+  const k = 'soft' + key;
+  if (spriteCache.has(k)) return spriteCache.get(k);
+  const { c, g } = makeCanvas(64, 64);
+  const r = rng(key.length * 97 + 13);
+  for (let i = 0; i < 7; i++) {
+    const x = 32 + (r() - 0.5) * 18;
+    const y = 32 + (r() - 0.5) * 18;
+    const rad = 14 + r() * 14;
+    const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+    gr.addColorStop(0, `rgba(${rgb},0.35)`);
+    gr.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 64, 64);
+  }
+  spriteCache.set(k, c);
+  return c;
+}
+
+export function scorchSprite() {
+  if (spriteCache.has('scorch')) return spriteCache.get('scorch');
+  const { c, g } = makeCanvas(64, 64);
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(8,6,6,0.6)');
+  gr.addColorStop(0.45, 'rgba(20,14,12,0.3)');
+  gr.addColorStop(1, 'rgba(20,14,12,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+  spriteCache.set('scorch', c);
+  return c;
+}
+
+// ---------- tiling textures ----------
+const patCache = new Map();
+
+function noise(g, w, h, count, r, light, dark) {
+  for (let i = 0; i < count; i++) {
+    g.fillStyle = r() < 0.5 ? light : dark;
+    g.fillRect(r() * w, r() * h, 1 + r() * 2, 1);
+  }
+}
+
+function rivet(g, x, y, rad = 2.2) {
+  g.fillStyle = 'rgba(0,0,0,0.45)';
+  g.beginPath();
+  g.arc(x + 0.6, y + 0.8, rad, 0, Math.PI * 2);
+  g.fill();
+  const gr = g.createRadialGradient(x - 0.8, y - 0.8, 0, x, y, rad);
+  gr.addColorStop(0, '#c3ccd6');
+  gr.addColorStop(1, '#5a636e');
+  g.fillStyle = gr;
+  g.beginPath();
+  g.arc(x, y, rad, 0, Math.PI * 2);
+  g.fill();
+}
+
+export function metalPattern(ctx) {
+  if (patCache.has('metal')) return patCache.get('metal');
+  const S = 128;
+  const { c, g } = makeCanvas(S, S);
+  const r = rng(11);
+  const base = g.createLinearGradient(0, 0, S, S);
+  base.addColorStop(0, '#4a535e');
+  base.addColorStop(1, '#3a424c');
+  g.fillStyle = base;
+  g.fillRect(0, 0, S, S);
+  // panel variation
+  for (const [px, py, pw, ph] of [[0, 0, 64, 64], [64, 0, 64, 64], [0, 64, 64, 64], [64, 64, 64, 64]]) {
+    g.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '0,0,0'},${0.02 + r() * 0.05})`;
+    g.fillRect(px, py, pw, ph);
+  }
+  noise(g, S, S, 900, r, 'rgba(255,255,255,0.05)', 'rgba(0,0,0,0.12)');
+  // brushed streaks
+  g.strokeStyle = 'rgba(255,255,255,0.04)';
+  for (let i = 0; i < 40; i++) {
+    const y = r() * S;
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(r() * S, y);
+    g.lineTo(r() * S, y + (r() - 0.5) * 2);
+    g.stroke();
+  }
+  // seams
+  for (const v of [0, 64]) {
+    g.fillStyle = 'rgba(0,0,0,0.45)';
+    g.fillRect(v, 0, 1.5, S);
+    g.fillRect(0, v, S, 1.5);
+    g.fillStyle = 'rgba(255,255,255,0.08)';
+    g.fillRect(v + 1.5, 0, 1, S);
+    g.fillRect(0, v + 1.5, S, 1);
+  }
+  for (const x of [6, 58, 70, 122]) for (const y of [6, 58, 70, 122]) rivet(g, x, y, 1.8);
+  // rust blotches
+  for (let i = 0; i < 6; i++) {
+    const x = r() * S;
+    const y = r() * S;
+    const rad = 4 + r() * 10;
+    const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+    gr.addColorStop(0, 'rgba(140,72,34,0.35)');
+    gr.addColorStop(1, 'rgba(140,72,34,0)');
+    g.fillStyle = gr;
+    g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  const p = ctx.createPattern(c, 'repeat');
+  patCache.set('metal', p);
+  return p;
+}
+
+export function cratePattern(ctx) {
+  if (patCache.has('crate')) return patCache.get('crate');
+  const S = 64;
+  const { c, g } = makeCanvas(S, S);
+  const r = rng(23);
+  g.fillStyle = '#6a4c2f';
+  g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 4; i++) {
+    const x = i * 16;
+    g.fillStyle = `rgba(${r() < 0.5 ? '255,220,170' : '30,15,5'},${0.04 + r() * 0.08})`;
+    g.fillRect(x, 0, 16, S);
+    g.strokeStyle = 'rgba(40,24,10,0.35)';
+    g.lineWidth = 1;
+    for (let k = 0; k < 4; k++) {
+      const gx = x + 2 + r() * 12;
+      g.beginPath();
+      g.moveTo(gx, 0);
+      g.bezierCurveTo(gx + 2, S * 0.3, gx - 2, S * 0.6, gx + 1, S);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(20,10,4,0.55)';
+    g.fillRect(x, 0, 1.5, S);
+    g.fillStyle = 'rgba(255,220,170,0.12)';
+    g.fillRect(x + 1.5, 0, 1, S);
+  }
+  noise(g, S, S, 300, r, 'rgba(255,230,190,0.06)', 'rgba(0,0,0,0.12)');
+  const p = ctx.createPattern(c, 'repeat');
+  patCache.set('crate', p);
+  return p;
+}
+
+export function hazardPattern(ctx) {
+  if (patCache.has('hazard')) return patCache.get('hazard');
+  const { c, g } = makeCanvas(24, 8);
+  g.fillStyle = '#1c1c1c';
+  g.fillRect(0, 0, 24, 8);
+  g.fillStyle = '#e8b830';
+  for (let x = -12; x < 36; x += 12) {
+    g.beginPath();
+    g.moveTo(x, 8);
+    g.lineTo(x + 6, 8);
+    g.lineTo(x + 14, 0);
+    g.lineTo(x + 8, 0);
+    g.closePath();
+    g.fill();
+  }
+  g.fillStyle = 'rgba(255,255,255,0.15)';
+  g.fillRect(0, 0, 24, 1);
+  const p = ctx.createPattern(c, 'repeat');
+  patCache.set('hazard', p);
+  return p;
+}
+
+export function trussPattern(ctx) {
+  if (patCache.has('truss')) return patCache.get('truss');
+  const W = 260;
+  const H = 300;
+  const { c, g } = makeCanvas(W, H);
+  const col = (a) => `rgba(150,165,180,${a})`;
+  // vertical girder
+  const gv = g.createLinearGradient(0, 0, 16, 0);
+  gv.addColorStop(0, col(0.05));
+  gv.addColorStop(0.5, col(0.13));
+  gv.addColorStop(1, col(0.04));
+  g.fillStyle = gv;
+  g.fillRect(0, 0, 16, H);
+  // horizontal beam
+  const gh = g.createLinearGradient(0, 0, 0, 10);
+  gh.addColorStop(0, col(0.12));
+  gh.addColorStop(1, col(0.03));
+  g.fillStyle = gh;
+  g.fillRect(0, 0, W, 10);
+  // cross bracing
+  g.strokeStyle = col(0.06);
+  g.lineWidth = 4;
+  g.beginPath();
+  g.moveTo(16, 10);
+  g.lineTo(W, H);
+  g.moveTo(W, 10);
+  g.lineTo(16, H);
+  g.stroke();
+  // bolts
+  g.fillStyle = col(0.18);
+  for (let y = 18; y < H; y += 40) g.fillRect(6, y, 4, 4);
+  const p = ctx.createPattern(c, 'repeat');
+  patCache.set('truss', p);
+  return p;
+}
+
+// ---------- backdrops ----------
+// Half-resolution canvases, drawn scaled up: soft enough for distance, light on memory.
+const RES = 0.5;
+
+function heapOutline(r, x0, x1, base, amp, step) {
+  // Layered sine waves give rolling heaps instead of saw-tooth spikes.
+  const p1 = r() * 6;
+  const p2 = r() * 6;
+  const p3 = r() * 6;
+  const pts = [];
+  for (let x = x0; x <= x1; x += step * 0.3) {
+    const h = amp * (0.55 + 0.25 * Math.sin(x * 0.004 + p1) + 0.14 * Math.sin(x * 0.011 + p2) + 0.06 * Math.sin(x * 0.037 + p3));
+    pts.push([x, base - h + (r() - 0.5) * 5]);
+  }
+  return pts;
+}
+
+function drawCar(g, x, y, s, ang, color) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(ang);
+  g.scale(s, s);
+  g.fillStyle = color;
+  g.beginPath();
+  g.moveTo(-40, 0);
+  g.lineTo(-38, -14);
+  g.lineTo(-20, -16);
+  g.lineTo(-10, -30);
+  g.lineTo(18, -30);
+  g.lineTo(28, -16);
+  g.lineTo(40, -14);
+  g.lineTo(42, 0);
+  g.closePath();
+  g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.05)';
+  g.fillRect(-8, -27, 24, 9);
+  g.fillStyle = color;
+  g.beginPath();
+  g.arc(-24, 0, 9, 0, Math.PI * 2);
+  g.arc(26, 0, 9, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+}
+
+function drawTire(g, x, y, rad, color) {
+  g.strokeStyle = color;
+  g.lineWidth = rad * 0.55;
+  g.beginPath();
+  g.arc(x, y, rad, 0, Math.PI * 2);
+  g.stroke();
+}
+
+function drawCrane(g, x, base, h, color, r) {
+  g.fillStyle = color;
+  g.fillRect(x, base - h, 10, h);
+  g.strokeStyle = color;
+  g.lineWidth = 2;
+  for (let y = base - h; y < base; y += 18) {
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + 10, y + 18);
+    g.stroke();
+  }
+  const jib = 120 + r() * 140;
+  const dir = r() < 0.5 ? -1 : 1;
+  g.fillRect(x - (dir < 0 ? jib : 0), base - h, jib + 10, 7);
+  g.fillRect(x - 6, base - h - 16, 22, 16);
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(x + 5 + dir * jib * 0.8, base - h + 7);
+  g.lineTo(x + 5 + dir * jib * 0.8, base - h + 70 + r() * 80);
+  g.stroke();
+  g.fillRect(x + dir * jib * 0.8 - 5, base - h + 70, 20, 10);
+}
+
+const backdropCache = new Map();
+
+export function backdrop(map) {
+  if (backdropCache.has(map.name)) return backdropCache.get(map.name);
+  const x0 = -1200;
+  const x1 = map.w + 1200;
+  const W = x1 - x0;
+  const H = 760;
+  const layers = [];
+  const r = rng(map.name.length * 131 + 7);
+  const [skyTop, skyMid, skyLow] = map.sky;
+
+  // Far: industrial skyline with cranes and lit windows.
+  {
+    const { c, g } = makeCanvas(W * RES, H * RES);
+    g.scale(RES, RES);
+    const base = H - 120;
+    const col = '#2a2232';
+    g.fillStyle = col;
+    let x = 0;
+    while (x < W) {
+      const w = 60 + r() * 160;
+      const h = 80 + r() * 300;
+      g.fillRect(x, base - h, w, h + 200);
+      if (r() < 0.45) g.fillRect(x + w * (0.2 + r() * 0.6), base - h - 40 - r() * 90, 8 + r() * 8, 140);
+      // sky-facing rim light and side shading give the blocks some volume
+      g.fillStyle = hexA(skyLow, 0.22);
+      g.fillRect(x, base - h, w, 2);
+      g.fillRect(x + w - 3, base - h, 3, h);
+      g.fillStyle = 'rgba(0,0,0,0.18)';
+      g.fillRect(x, base - h + 2, 4, h);
+      if (r() < 0.5) {
+        g.fillStyle = 'rgba(255,255,255,0.03)';
+        for (let yy = base - h + 14; yy < base; yy += 22) g.fillRect(x, yy, w, 1);
+      }
+      g.fillStyle = col;
+      g.fillStyle = 'rgba(255,190,110,0.32)';
+      for (let k = 0; k < (w * h) / 900; k++) {
+        if (r() < 0.85) continue;
+        g.fillRect(x + 6 + r() * (w - 12), base - h + 8 + r() * (h - 16), 2, 3);
+      }
+      g.fillStyle = col;
+      x += w + r() * 30;
+    }
+    for (let i = 0; i < W / 900; i++) drawCrane(g, r() * W, base, 260 + r() * 160, col, r);
+    // atmospheric haze toward the horizon
+    const fog = g.createLinearGradient(0, base - 360, 0, H);
+    fog.addColorStop(0, 'rgba(0,0,0,0)');
+    fog.addColorStop(1, hexA(skyLow, 0.55));
+    g.fillStyle = fog;
+    g.fillRect(0, 0, W, H);
+    layers.push({ canvas: c, f: 0.22, baseRow: 120, hz: 0.56, fill: col, H });
+  }
+
+  // Mid: scrap heaps with cars, tires, barrels and girders, rim-lit from the sky.
+  {
+    const { c, g } = makeCanvas(W * RES, H * RES);
+    g.scale(RES, RES);
+    const base = H - 80;
+    const col = '#1d1a21';
+    const detail = '#26222b';
+    const pts = heapOutline(r, 0, W, base, 230, 90);
+    g.fillStyle = col;
+    g.beginPath();
+    g.moveTo(0, H);
+    for (const [px, py] of pts) g.lineTo(px, py);
+    g.lineTo(W, H);
+    g.closePath();
+    g.fill();
+    g.save();
+    g.clip();
+    for (let i = 0; i < W / 70; i++) {
+      const px = r() * W;
+      const py = base - r() * 200;
+      const k = r();
+      if (k < 0.35) drawCar(g, px, py, 0.8 + r() * 0.8, (r() - 0.5) * 0.9, detail);
+      else if (k < 0.6) drawTire(g, px, py, 8 + r() * 12, detail);
+      else if (k < 0.8) {
+        g.fillStyle = detail;
+        g.save();
+        g.translate(px, py);
+        g.rotate((r() - 0.5) * 1.2);
+        g.fillRect(-10, -16, 20, 32);
+        g.fillStyle = 'rgba(255,255,255,0.04)';
+        g.fillRect(-10, -8, 20, 2);
+        g.fillRect(-10, 6, 20, 2);
+        g.restore();
+      } else {
+        g.save();
+        g.translate(px, py);
+        g.rotate((r() - 0.5) * 2);
+        g.fillStyle = detail;
+        g.fillRect(-60, -4, 120, 8);
+        g.restore();
+      }
+    }
+    g.restore();
+    // girders poking out of the skyline
+    g.fillStyle = col;
+    for (let i = 0; i < W / 500; i++) {
+      const [px, py] = pts[(r() * pts.length) | 0];
+      g.save();
+      g.translate(px, py + 10);
+      g.rotate(-0.4 - r() * 0.9);
+      g.fillRect(0, -3, 50 + r() * 70, 6);
+      g.restore();
+    }
+    // rim light along the heap tops
+    g.strokeStyle = hexA(skyLow, 0.35);
+    g.lineWidth = 3;
+    g.beginPath();
+    pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+    g.stroke();
+    const haze = g.createLinearGradient(0, base - 260, 0, H);
+    haze.addColorStop(0, hexA(skyLow, 0));
+    haze.addColorStop(0.35, hexA(skyLow, 0.12));
+    haze.addColorStop(1, hexA(skyLow, 0.04));
+    g.fillStyle = haze;
+    g.fillRect(0, 0, W, H);
+    layers.push({ canvas: c, f: 0.48, baseRow: 80, hz: 0.74, fill: col, H });
+  }
+
+  // Clouds.
+  const { c: cc, g: cg } = makeCanvas(1024 * RES, 260 * RES);
+  cg.scale(RES, RES);
+  for (let i = 0; i < 14; i++) {
+    const x = r() * 1024;
+    const y = 60 + r() * 140;
+    const w = 120 + r() * 220;
+    const gr = cg.createRadialGradient(x, y, 0, x, y, w / 2);
+    gr.addColorStop(0, hexA(skyLow, 0.22));
+    gr.addColorStop(1, hexA(skyLow, 0));
+    cg.fillStyle = gr;
+    cg.save();
+    cg.translate(x, y);
+    cg.scale(1, 0.28);
+    cg.translate(-x, -y);
+    cg.beginPath();
+    cg.arc(x, y, w / 2, 0, Math.PI * 2);
+    cg.fill();
+    cg.restore();
+  }
+
+  const out = { layers, x0, clouds: cc, sky: [skyTop, skyMid, skyLow] };
+  backdropCache.set(map.name, out);
+  return out;
+}
+
+export function hexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+// Per-solid decoration (stains, drips) generated once per map.
+const decoCache = new Map();
+export function solidDeco(map) {
+  if (decoCache.has(map.name)) return decoCache.get(map.name);
+  const r = rng(map.name.length * 17 + 3);
+  const out = map.solids.map((s) => {
+    const stains = [];
+    const n = Math.min(12, Math.floor(s.w / 90));
+    for (let i = 0; i < n; i++) stains.push({ x: s.x + r() * s.w, len: 6 + r() * Math.min(40, s.h * 0.8), w: 2 + r() * 4 });
+    return stains;
+  });
+  decoCache.set(map.name, out);
+  return out;
+}
