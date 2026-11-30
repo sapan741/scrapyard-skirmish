@@ -4,10 +4,11 @@ import { WEAPONS, PLAYER_COLORS, VERSION } from './config.js';
 import { escapeHtml } from './util.js';
 import { Snd } from './audio.js';
 import { drawHero, drawGunIcon } from './render.js';
+import { DEFAULT_CONTROLS, controlLayout } from './input.js';
 import { profile, levelInfo, isUnlocked, unlock, equip, PRICES, CATEGORIES, weaponStats, dailyReady, claimDaily, resetProgress, PASS, passInfo, claimTier, claimAllTiers } from './meta.js';
 
 const $ = (id) => document.getElementById(id);
-const SCREENS = ['loading', 'menu', 'armory', 'pass', 'profile', 'settings'];
+const SCREENS = ['loading', 'menu', 'armory', 'pass', 'profile', 'settings', 'editor'];
 let current = 'loading';
 let settings = null;
 let onPlay = null;
@@ -15,6 +16,18 @@ let saveSettings = () => {};
 let activeTab = 'rifles';
 
 export function currentScreen() { return current; }
+
+// ---------- controls ----------
+export function ensureControls(settings) {
+  const c = Object.assign({}, DEFAULT_CONTROLS, settings.controls || {});
+  c.layout = Object.assign({}, c.layout || {});
+  settings.controls = c;
+  G.controls = c;
+  return c;
+}
+
+const editor = { work: null, sel: 'jump', drag: null };
+export const editorState = () => editor;
 
 export function showScreen(id) {
   current = id;
@@ -226,6 +239,10 @@ function renderPass() {
 
 // ---------- settings ----------
 function syncSettings() {
+  const c = settings.controls;
+  document.querySelectorAll('#settings .seg[data-ctl]').forEach((seg) => {
+    seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === String(c[seg.dataset.ctl])));
+  });
   document.querySelectorAll('#settings .seg[data-key]').forEach((seg) => {
     seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === String(settings[seg.dataset.key])));
   });
@@ -367,6 +384,21 @@ export function initUI(opts) {
       syncSettings();
     });
   });
+  document.querySelectorAll('#settings .seg[data-ctl]').forEach((seg) => {
+    seg.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      const key = seg.dataset.ctl;
+      settings.controls[key] = key === 'swap' ? b.dataset.v === 'true' : b.dataset.v;
+      G.controls = settings.controls;
+      saveSettings();
+      Snd.play('ui', 0.7);
+      syncSettings();
+    });
+  });
+  $('open-editor').addEventListener('click', () => openEditor());
+  initEditor();
+
   $('menu-mute').addEventListener('click', () => { Snd.setMuted(!Snd.muted); syncSettings(); opts.onMute && opts.onMute(); });
   let resetArmed = false;
   $('reset-progress').addEventListener('click', (e) => {
@@ -391,4 +423,81 @@ export function renderRewards(r) {
   if (r.won) parts.unshift('<span class="hl">Victory</span>');
   if (r.levelUp) parts.push(`<span class="hl">Level up! Level ${r.levelUp}</span>`);
   $('end-rewards').innerHTML = parts.join('');
+}
+
+// ---------- layout editor ----------
+function openEditor() {
+  const c = settings.controls;
+  editor.work = JSON.parse(JSON.stringify(c));
+  editor.sel = 'jump';
+  editor.drag = null;
+  Snd.play('ui', 0.8);
+  showScreen('editor');
+}
+
+function closeEditor(save) {
+  if (save) {
+    settings.controls = editor.work;
+    G.controls = settings.controls;
+    saveSettings();
+    toast('Controls saved');
+  }
+  editor.work = null;
+  showScreen('settings');
+}
+
+function editorHit(x, y) {
+  const L = controlLayout(editor.work);
+  let best = null;
+  let bd = Infinity;
+  for (const [id, c] of Object.entries(L)) {
+    const reach = c.wide ? c.r * 2.4 : c.r + 10;
+    const d = c.wide ? (Math.abs(x - c.x) < reach && Math.abs(y - c.y) < c.r + 8 ? 0 : Infinity) : Math.hypot(x - c.x, y - c.y);
+    if (d < reach && d < bd) { bd = d; best = id; }
+  }
+  return best;
+}
+
+function nudge(id, dsize) {
+  const L = controlLayout(editor.work);
+  const cur = editor.work.layout[id] || { fx: L[id].x / view.W, fy: L[id].y / view.H, s: 1 };
+  cur.s = Math.max(0.6, Math.min(1.8, (cur.s || 1) + dsize));
+  editor.work.layout[id] = cur;
+}
+
+function initEditor() {
+  const canvas = $('game');
+  const local = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  canvas.addEventListener('pointerdown', (e) => {
+    if (current !== 'editor' || !editor.work) return;
+    const { x, y } = local(e);
+    const id = editorHit(x, y);
+    if (!id) return;
+    editor.sel = id;
+    const L = controlLayout(editor.work);
+    editor.drag = { id, pid: e.pointerId, dx: L[id].x - x, dy: L[id].y - y };
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const d = editor.drag;
+    if (current !== 'editor' || !d || d.pid !== e.pointerId) return;
+    const { x, y } = local(e);
+    const L = controlLayout(editor.work);
+    const cx = Math.max(20, Math.min(view.W - 20, x + d.dx));
+    const cy = Math.max(20, Math.min(view.H - 20, y + d.dy));
+    const prev = editor.work.layout[d.id];
+    editor.work.layout[d.id] = { fx: cx / view.W, fy: cy / view.H, s: prev ? prev.s : 1 };
+    void L;
+  });
+  const end = (e) => { if (editor.drag && editor.drag.pid === e.pointerId) editor.drag = null; };
+  canvas.addEventListener('pointerup', end);
+  canvas.addEventListener('pointercancel', end);
+
+  $('ed-size-up').addEventListener('click', () => { nudge(editor.sel, 0.1); Snd.play('ui', 0.6); });
+  $('ed-size-down').addEventListener('click', () => { nudge(editor.sel, -0.1); Snd.play('ui', 0.6); });
+  $('ed-op-up').addEventListener('click', () => { editor.work.opacity = Math.min(1, (editor.work.opacity ?? 0.85) + 0.1); Snd.play('ui', 0.6); });
+  $('ed-op-down').addEventListener('click', () => { editor.work.opacity = Math.max(0.25, (editor.work.opacity ?? 0.85) - 0.1); Snd.play('ui', 0.6); });
+  $('ed-reset').addEventListener('click', () => { editor.work.layout = {}; editor.work.opacity = DEFAULT_CONTROLS.opacity; Snd.play('ui', 0.8); toast('Layout reset'); });
+  $('ed-cancel').addEventListener('click', () => closeEditor(false));
+  $('ed-save').addEventListener('click', () => closeEditor(true));
 }

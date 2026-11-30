@@ -16,6 +16,7 @@ A 2D jetpack arena shooter that runs in any modern browser. Touch-first on iPhon
 - **HUD:** health and fuel bars, grenade selector, timer and score, minimap radar (enemies show when close or firing), kill feed with headshot tags, damage numbers, hit markers, damage direction indicators, multi-kill callouts, scoreboard, end-of-match stats (K/D, accuracy, best streak)
 - **Screens:** loading screen, lobby (profile card with level and XP, coins, daily free reward, loadout, mode select), Armory (weapon categories, stat bars, unlock with coins, equip starting weapon), Battle Pass (20 free tiers of coins, soldier colours and weapon unlocks), Profile (rank, level, career stats, soldier colour), Settings
 - **Progression:** XP, 16 ranks, coins earned from kills, wins and survival waves; all saved on the device
+- **Control settings:** swap the sticks (left joystick for movement or aiming), invert either stick (horizontal, vertical or both), and a layout editor to drag, resize and fade every touch control, with reset, save and cancel
 - **PWA:** installable to the home screen, works offline after the first visit
 
 ## Controls
