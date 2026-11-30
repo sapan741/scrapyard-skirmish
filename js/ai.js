@@ -1,5 +1,5 @@
 import { G } from './state.js';
-import { SKILL, WEAPONS } from './config.js';
+import { SKILL, WEAPONS, BOT_PACE } from './config.js';
 import { rand, clamp, angDiff, pick } from './util.js';
 import { los } from './physics.js';
 import { isEnemy, center, curW } from './combat.js';
@@ -168,7 +168,7 @@ export function botThink(b, dt) {
     if (d > def.pref + 90) mx = Math.sign(dx);
     else if (d < def.pref - 90) mx = -Math.sign(dx);
     else {
-      if (A.strafeT <= 0) { A.strafeDir = Math.random() < 0.5 ? -1 : 1; A.strafeT = rand(0.5, 1.4); }
+      if (A.strafeT <= 0) { A.strafeDir = Math.random() < 0.5 ? -1 : 1; A.strafeT = rand(0.5, 1.4) / BOT_PACE; }
       mx = A.strafeDir * 0.8;
     }
     if (T.y < b.y - 90) jet = true;
@@ -216,7 +216,7 @@ export function botThink(b, dt) {
     if (A.errT <= 0) { A.errTarget = rand(-1, 1) * sk.err; A.errT = rand(0.2, 0.5); }
     A.err += (A.errTarget - A.err) * Math.min(1, dt * 4);
     const desired = Math.atan2(ty - (b.y + 15), tx - c.x) + A.err;
-    b.aim += clamp(angDiff(b.aim, desired), -sk.turn * dt, sk.turn * dt);
+    b.aim += clamp(angDiff(b.aim, desired), -sk.turn * BOT_PACE * dt, sk.turn * BOT_PACE * dt);
     const ready = A.seeSince >= 0 && G.time - A.seeSince > sk.react;
     const tooCloseForRocket = def.proj === 'rocket' && dist < 150;
     // fire in bursts with pauses instead of holding the trigger

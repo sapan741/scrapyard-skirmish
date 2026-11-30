@@ -103,6 +103,8 @@ export function spawnSoldier(s) {
   s.alive = true; s.spawnProt = MATCH.spawnProt;
   s.thrust = 0; s.thrustAng = 0; s.lean = 0; s.jetting = false; s.wasJetting = false;
   s.reloadT = 0; s.fireCD = 0; s.burnT = 0; s.lastHurt = -9; s.latch = false;
+  s.reloadT2 = 0; s.fireCD2 = 0; s.latch2 = false; s.reloadDur2 = 1;
+  s.dual = !s.bot;
   s.weapons = [null, null];
   giveWeapon(s, 0, starterFor(s));
   giveWeapon(s, 1, 'pistol');
@@ -138,11 +140,34 @@ export function swapWeapon(s, to) {
   const target = to ?? 1 - s.cur;
   if (target === s.cur || !s.weapons[target]) return;
   s.cur = target;
-  s.reloadT = 0;
-  s.fireCD = Math.max(s.fireCD, 0.25);
+  if (s.dual) {
+    for (const k of OFF) { const v = s[k]; s[k] = s[k + '2'] ?? v; s[k + '2'] = v; }
+    s.fireCD = Math.max(s.fireCD, 0.15);
+  } else {
+    s.reloadT = 0;
+    s.fireCD = Math.max(s.fireCD, 0.25);
+  }
   if (s === G.player) {
     if (!WEAPONS[s.weapons[s.cur].key].zoom) cam.zoom = false;
     Snd.play('swap', 0.7);
+  }
+}
+
+// Dual wield: the player holds the second gun in the other hand and fires both together.
+// The off-hand gun keeps its own cooldown, trigger latch and reload timer.
+const OFF = ['fireCD', 'latch', 'reloadT', 'reloadDur'];
+export function withOffhand(s, fn) {
+  const o = 1 - s.cur;
+  if (!s.dual || !s.weapons[o]) return;
+  const keep = OFF.map((k) => s[k]);
+  const cur = s.cur;
+  OFF.forEach((k) => { s[k] = s[k + '2'] ?? (k === 'latch' ? false : k === 'reloadDur' ? 1 : 0); });
+  s.cur = o;
+  s.offhand = true;
+  try { fn(); } finally {
+    s.offhand = false;
+    OFF.forEach((k, i) => { s[k + '2'] = s[k]; s[k] = keep[i]; });
+    s.cur = cur;
   }
 }
 
@@ -166,8 +191,9 @@ export function tryFire(s) {
   s.lastShot = G.time;
   s.spawnProt = 0;
   const sh = shoulder(s);
+  if (s.offhand) sh.y += 5;
   const ang = s.aim;
-  let spreadMul = s.crouch ? 0.55 : s.onGround ? 1 : 1.25;
+  let spreadMul = (s.crouch ? 0.55 : s.onGround ? 1 : 1.25) * (s.dual ? 1.2 : 1);
   if (s.bot) spreadMul *= SKILL[Math.max(0, Math.min(2, s.skill))].spread;
   if (d.hitscan) {
     s.shots++;
@@ -195,8 +221,9 @@ export function tryFire(s) {
     if (d.proj !== 'rocket' && !d.hitscan) shell(sh.x, sh.y, s.facing);
     if (d.proj === 'rocket') smoke(mx, my, 3, 10);
   }
-  s.vx -= Math.cos(ang) * d.kick;
-  if (!s.onGround) s.vy -= Math.sin(ang) * d.kick * 0.6;
+  const kick = d.kick * (s.dual ? 0.6 : 1);
+  s.vx -= Math.cos(ang) * kick;
+  if (!s.onGround) s.vy -= Math.sin(ang) * kick * 0.6;
   const isP = s === G.player;
   Snd.play(d.snd, isP ? 1 : volAt(mx, my) * 0.75, mx);
   if (isP && d.proj !== 'rocket' && d.proj !== 'flame' && !d.hitscan && Math.random() < 0.5) Snd.play('shell', 0.8, mx);
