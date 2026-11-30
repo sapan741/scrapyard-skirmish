@@ -83,7 +83,10 @@ function drawBackdropLayers() {
   const bd = backdrop(G.map);
   for (const L of bd.layers) {
     // Horizon anchored to the screen, with gentle vertical parallax.
-    const hy = H * L.hz - (cam.y - G.map.h * 0.6) * cam.scale * L.f * 0.35;
+    const ref = G.map.skyTop ? G.map.skyTop + (G.map.h - G.map.skyTop) * 0.6 : G.map.h * 0.6;
+    // climbing above the base lets the skyline sink, opening up the sky
+    const up = Math.min(0, cam.y - ref);
+    const hy = H * L.hz - (cam.y - ref) * cam.scale * L.f * 0.35 - up * cam.scale * (0.55 - L.f * 0.5);
     ctx.save();
     ctx.translate(W / 2, hy);
     ctx.scale(cam.scale, cam.scale);
@@ -115,17 +118,52 @@ function drawDust(dt) {
 // ---------- arena ----------
 function drawArena() {
   const m = G.map;
-  // back wall: dark translucent panel with steel truss
-  ctx.fillStyle = 'rgba(12,15,20,0.42)';
-  ctx.fillRect(0, 0, m.w, m.h);
+  // clouds drifting in the open sky above the structure
+  if (m.skyTop) {
+    const cs = softSprite('255,255,255', 'cloud');
+    for (let i = 0; i < 9; i++) {
+      const w = 420 + (i % 3) * 160;
+      const x = (((i * 613 + G.time * (8 + (i % 4) * 3)) % (m.w + 800)) + m.w + 800) % (m.w + 800) - 400;
+      const y = 60 + ((i * 197) % Math.max(100, m.structureTop - 260));
+      if (!inView(x - w / 2, y - 80, w, 160, 100)) continue;
+      ctx.globalAlpha = 0.55;
+      ctx.drawImage(cs, x - w / 2, y - w * 0.18, w, w * 0.36);
+    }
+    ctx.globalAlpha = 1;
+  }
+  // back wall behind the structure only, fading out into the sky
+  const wallTop = m.skyTop ? Math.max(0, m.structureTop - 140) : 0;
+  const fade = m.skyTop ? 220 : 0;
+  ctx.fillStyle = (m.theme && m.theme.wall) || 'rgba(12,15,20,0.42)';
+  ctx.fillRect(0, wallTop + fade, m.w, m.h - wallTop - fade);
   ctx.fillStyle = trussPattern(ctx);
-  ctx.fillRect(0, 0, m.w, m.h);
+  ctx.fillRect(0, wallTop + fade, m.w, m.h - wallTop - fade);
+  if (fade) {
+    ctx.save();
+    const fg = ctx.createLinearGradient(0, wallTop, 0, wallTop + fade);
+    fg.addColorStop(0, 'rgba(0,0,0,0)');
+    fg.addColorStop(1, 'rgba(0,0,0,1)');
+    ctx.beginPath();
+    ctx.rect(0, wallTop, m.w, fade);
+    ctx.clip();
+    ctx.globalAlpha = 1;
+    // draw the faded band with a per-row alpha ramp
+    for (let k = 0; k < 8; k++) {
+      ctx.globalAlpha = (k + 1) / 9;
+      const yy = wallTop + (fade * k) / 8;
+      ctx.fillStyle = (m.theme && m.theme.wall) || 'rgba(12,15,20,0.42)';
+      ctx.fillRect(0, yy, m.w, fade / 8 + 1);
+      ctx.fillStyle = trussPattern(ctx);
+      ctx.fillRect(0, yy, m.w, fade / 8 + 1);
+    }
+    ctx.restore();
+  }
 
   // contact shadows cast onto the back wall
   for (const r of G.solids) {
     if (r.w > m.w * 0.9 || r.h > m.h * 0.9 || !inView(r.x, r.y, r.w, r.h + 30)) continue;
     const g = ctx.createLinearGradient(0, r.y + r.h, 0, r.y + r.h + 26);
-    g.addColorStop(0, 'rgba(0,0,0,0.38)');
+    g.addColorStop(0, 'rgba(0,0,0,0.25)');
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.fillRect(r.x + 6, r.y + r.h, r.w - 2, 26);
@@ -207,8 +245,8 @@ function drawArena() {
     ctx.fillRect(r.x, r.y, r.w, r.h);
     // form shading
     const sh = ctx.createLinearGradient(0, r.y, 0, r.y + Math.min(r.h, 140));
-    sh.addColorStop(0, 'rgba(255,255,255,0.07)');
-    sh.addColorStop(1, 'rgba(0,0,0,0.38)');
+    sh.addColorStop(0, 'rgba(255,255,255,0.1)');
+    sh.addColorStop(1, 'rgba(0,0,0,0.28)');
     ctx.fillStyle = sh;
     ctx.fillRect(r.x, r.y, r.w, r.h);
     // rust drips
@@ -235,16 +273,16 @@ function drawArena() {
       ctx.fillStyle = hazardPattern(ctx);
       ctx.fillRect(r.x, r.y, r.w, 7);
     } else {
-      ctx.fillStyle = isCrate ? '#9a7a55' : '#9aa6b2';
-      ctx.fillRect(r.x, r.y, r.w, 2);
+      ctx.fillStyle = isCrate ? '#c9a070' : '#e2e9ef';
+      ctx.fillRect(r.x, r.y, r.w, 3);
       ctx.fillStyle = 'rgba(255,255,255,0.12)';
       ctx.fillRect(r.x, r.y + 2, r.w, 2);
     }
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.fillRect(r.x, r.y + r.h - 3, r.w, 3);
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+    ctx.strokeStyle = 'rgba(10,14,18,0.85)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
   });
 
   // toxic sludge
@@ -1156,7 +1194,7 @@ function drawVignette() {
   const { W, H } = view;
   const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.max(W, H) * 0.75);
   g.addColorStop(0, 'rgba(0,0,0,0)');
-  g.addColorStop(1, 'rgba(0,0,0,0.42)');
+  g.addColorStop(1, `rgba(0,0,0,${G.map && G.map.theme && G.map.theme.vignette != null ? G.map.theme.vignette : 0.42})`);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
 }

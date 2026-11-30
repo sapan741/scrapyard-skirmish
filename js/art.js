@@ -106,8 +106,8 @@ export function metalPattern(ctx) {
   const { c, g } = makeCanvas(S, S);
   const r = rng(11);
   const base = g.createLinearGradient(0, 0, S, S);
-  base.addColorStop(0, '#4a535e');
-  base.addColorStop(1, '#3a424c');
+  base.addColorStop(0, '#6c7885');
+  base.addColorStop(1, '#535e6a');
   g.fillStyle = base;
   g.fillRect(0, 0, S, S);
   // panel variation
@@ -352,13 +352,14 @@ export function backdrop(map) {
   const layers = [];
   const r = rng(map.name.length * 131 + 7);
   const [skyTop, skyMid, skyLow] = map.sky;
+  const T = map.theme || {};
 
   // Far: industrial skyline with cranes and lit windows.
   {
     const { c, g } = makeCanvas(W * RES, H * RES);
     g.scale(RES, RES);
     const base = H - 120;
-    const col = '#2a2232';
+    const col = T.far || '#2a2232';
     g.fillStyle = col;
     let x = 0;
     while (x < W) {
@@ -379,7 +380,7 @@ export function backdrop(map) {
       g.fillStyle = col;
       g.fillStyle = 'rgba(255,190,110,0.32)';
       for (let k = 0; k < (w * h) / 900; k++) {
-        if (r() < 0.85) continue;
+        if (T.windows === false || r() < 0.85) continue;
         g.fillRect(x + 6 + r() * (w - 12), base - h + 8 + r() * (h - 16), 2, 3);
       }
       g.fillStyle = col;
@@ -400,8 +401,8 @@ export function backdrop(map) {
     const { c, g } = makeCanvas(W * RES, H * RES);
     g.scale(RES, RES);
     const base = H - 80;
-    const col = '#1d1a21';
-    const detail = '#26222b';
+    const col = T.mid || '#1d1a21';
+    const detail = T.detail || '#26222b';
     const pts = heapOutline(r, 0, W, base, 230, 90);
     g.fillStyle = col;
     g.beginPath();
