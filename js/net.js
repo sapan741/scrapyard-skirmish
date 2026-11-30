@@ -126,7 +126,7 @@ function beginMatch(m) {
     s.hp = r.maxHp;
     s.alive = false;
     s.remote = r.pid !== m.you;
-    s.dual = !r.bot;
+    s.dual = false;
     G.soldiers.push(s);
     byId.set(r.id, s);
     if (r.pid === m.you) G.player = s;
