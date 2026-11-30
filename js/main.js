@@ -10,6 +10,8 @@ import { profile, applyMatch } from './meta.js';
 import { metalPattern, cratePattern, sandbagPattern, trussPattern, hazardPattern, backdrop, glowSprite, scorchSprite } from './art.js';
 import { warmTerrain } from './terrain.js';
 import { warmGuns } from './guns.js';
+import * as Cloud from './cloud.js';
+import { setSaveHook, loadProfile, touchProfile } from './meta.js';
 import { MAPS } from './maps.js';
 import { initNative, isNative, buzz } from './native.js';
 
@@ -50,7 +52,7 @@ resize();
 
 // ---------- screens ----------
 function show(id, on) { $(id).classList.toggle('hidden', !on); }
-const saveSettings = () => store.set('settings', settings);
+const saveSettings = () => { store.set('settings', settings); touchProfile(); };
 
 function syncMute() {
   $('mute').textContent = Snd.muted ? 'Sound: Off' : 'Sound: On';
@@ -183,7 +185,20 @@ function drawMenuBackdrop(t) {
 initNative();
 settings.loadout = profile().loadout;
 ensureControls(settings);
-initUI({ settings, save: saveSettings, onPlay: play, onMute: syncMute });
+initUI({ settings, save: saveSettings, onPlay: play, onMute: syncMute, cloud: Cloud });
+
+// Cloud save: push after every progress or settings change; adopt a newer cloud copy.
+setSaveHook(() => Cloud.push());
+Cloud.initCloud({
+  get: () => ({ profile: profile(), name: settings.name, color: settings.color, savedAt: profile().savedAt }),
+  apply: (d) => {
+    loadProfile(d.profile);
+    if (d.name) settings.name = d.name;
+    if (d.color) settings.color = d.color;
+    store.set('settings', settings);
+  },
+  resetLocalTime: () => { profile().savedAt = 0; },
+});
 bindInput(canvas);
 requestAnimationFrame(frame);
 

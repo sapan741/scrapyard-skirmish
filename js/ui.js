@@ -287,6 +287,24 @@ export function runLoading(steps, done) {
 }
 
 // ---------- wiring ----------
+// ---------- account ----------
+function renderAccount(st) {
+  const box = $('account');
+  if (!box) return;
+  box.classList.toggle('hidden', !st.enabled);
+  if (!st.enabled) return;
+  const u = st.user;
+  let msg;
+  if (st.error && !u) msg = 'Cloud save is offline. Progress is kept on this device.';
+  else if (!u) msg = 'Connecting...';
+  else if (u.guest) msg = 'Playing as <b>guest</b>. Progress is backed up, but sign in to keep it if you change or reset your phone.';
+  else msg = `Signed in as <b>${escapeHtml(u.email || u.name || 'player')}</b>. Progress syncs across your devices.`;
+  if (st.syncing) msg += ' Syncing...';
+  $('acct-status').innerHTML = msg;
+  $('acct-google').classList.toggle('hidden', !!(u && !u.guest));
+  $('acct-out').classList.toggle('hidden', !(u && !u.guest));
+}
+
 export function initUI(opts) {
   settings = opts.settings;
   onPlay = opts.onPlay;
@@ -359,6 +377,20 @@ export function initUI(opts) {
     if (got.length) { Snd.play('pickup', 1); toast(`Claimed ${got.length} reward${got.length > 1 ? 's' : ''}`); }
     renderPass();
   });
+
+  if (opts.cloud) {
+    const c = opts.cloud;
+    c.onCloud((st) => { renderAccount(st); if (current === 'profile') renderProfile(); refreshLobby(); });
+    renderAccount(c.cloudState());
+    $('acct-google').addEventListener('click', () => {
+      Snd.play('ui', 0.8);
+      c.signInGoogle().then(() => toast('Signed in')).catch(() => toast('Sign-in failed. Try again.'));
+    });
+    $('acct-out').addEventListener('click', () => {
+      Snd.play('ui', 0.8);
+      c.signOutCloud().then(() => toast('Signed out'));
+    });
+  }
 
   const nameInput = $('pname');
   nameInput.addEventListener('input', () => {
