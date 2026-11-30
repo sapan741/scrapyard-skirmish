@@ -183,6 +183,31 @@ export function cratePattern(ctx) {
   return p;
 }
 
+export function sandbagPattern(ctx) {
+  if (patCache.has('sand')) return patCache.get('sand');
+  const { c, g } = makeCanvas(40, 20);
+  g.fillStyle = '#5a4d32';
+  g.fillRect(0, 0, 40, 20);
+  const bag = (x, y) => {
+    const gr = g.createLinearGradient(0, y, 0, y + 10);
+    gr.addColorStop(0, '#b3a271');
+    gr.addColorStop(1, '#7d6e46');
+    g.fillStyle = gr;
+    g.beginPath();
+    g.ellipse(x + 10, y + 5, 9.5, 4.6, 0, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = 'rgba(40,30,15,0.5)';
+    g.lineWidth = 1;
+    g.stroke();
+    g.fillStyle = 'rgba(60,45,20,0.45)';
+    g.fillRect(x + 9, y + 1, 1, 8);
+  };
+  bag(0, 0); bag(20, 0); bag(-10, 10); bag(10, 10); bag(30, 10);
+  const p = ctx.createPattern(c, 'repeat');
+  patCache.set('sand', p);
+  return p;
+}
+
 export function hazardPattern(ctx) {
   if (patCache.has('hazard')) return patCache.get('hazard');
   const { c, g } = makeCanvas(24, 8);

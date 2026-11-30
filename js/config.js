@@ -1,4 +1,4 @@
-export const VERSION = '2.2.0';
+export const VERSION = '2.3.0';
 
 export const PHYS = {
   GRAV: 1500,
@@ -23,7 +23,7 @@ export const MATCH = {
   time: 300,
   ffaLimit: 20,
   tdmLimit: 40,
-  respawn: 3,
+  respawn: 10,
   spawnProt: 2,
   regenDelay: 4,
   regenRate: 14,
