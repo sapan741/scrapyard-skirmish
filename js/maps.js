@@ -14,7 +14,19 @@ function surfaceBelow(T, x, fromY, hw = 13) {
   return Math.min(surfaceAt(T, x - hw, fromY), surfaceAt(T, x, fromY), surfaceAt(T, x + hw, fromY));
 }
 
-function build(def) {
+function build(raw) {
+  // squash everything vertically by yScale: shapes, planks, spawns, pickups and the map height
+  const k = raw.yScale || 1;
+  const sy = (y) => Math.round(y * k);
+  const def = {
+    ...raw,
+    h: sy(raw.h),
+    skyTop: raw.skyTop ? sy(raw.skyTop) : 0,
+    shapes: raw.shapes.map((s) => ({ ...s, pts: s.pts.map(([x, y]) => [x, sy(y)]) })),
+    planks: (raw.planks || []).map(([x, y, w, h]) => [x, sy(y), w, h]),
+    spawns: raw.spawns.map(([x, y]) => [x, sy(y)]),
+    spots: raw.spots.map(([x, y, ...rest]) => [x, sy(y), ...rest]),
+  };
   const T = makeMask(def.w, def.h);
   const shapes = def.shapes.map((s) => ({ ...s, bb: bboxOf(s.pts) }));
   for (const s of shapes) if (!s.carve) rasterPoly(T, s.pts, 1);
@@ -64,23 +76,24 @@ const mountainLeft = scaleH([
 const mountain = mountainLeft.concat(mountainLeft.slice(0, -1).map(([x, y]) => [W - x, y]).reverse());
 // tunnel through the hill: floor meets the slopes, and each mouth is cut back to a
 // solid vertical face so the roof never thins to a sliver
-const MOUTH = 1515;
-const tunnel = [[1380, 1400], [MOUTH, 1400]];
-for (let x = MOUTH; x <= W - MOUTH; x += 30) tunnel.push([x, 1515 - Math.sin(((x - MOUTH) / (W - 2 * MOUTH)) * Math.PI) * 24]);
-tunnel.push([W - MOUTH, 1400], [W - 1380, 1400]);
+const MOUTH = 1640;
+const tunnel = [[1380, 1250], [MOUTH, 1250]];
+for (let x = MOUTH; x <= W - MOUTH; x += 30) tunnel.push([x, 1415 - Math.sin(((x - MOUTH) / (W - 2 * MOUTH)) * Math.PI) * 30]);
+tunnel.push([W - MOUTH, 1250], [W - 1380, 1250]);
 for (let x = W - 1380; x >= 1380; x -= 30) tunnel.push([x, 1655 - Math.abs(x - mid) * 0.04]);
 
 const jungle = build({
   name: 'Jungle Ridge',
   w: W,
   h: H,
+  yScale: 0.5,
   skyTop: 400,
   sky: ['#c3e3ff', '#c3e3ff', '#c3e3ff'],
   theme: { jungle: true, vignette: 0.06 },
   shapes: [
     { pts: groundPoly(0, W, H + 10, groundY) },
     { pts: mountain },
-    { pts: tunnel, carve: true },
+    { pts: tunnel, carve: true, roof: [MOUTH, W - MOUTH] },
     ...both(scaleH([[0, 1100], [150, 1090], [250, 1120], [290, 1240], [270, 1400], [300, 1560], [280, 1700], [0, 1760]], 1760, HILL)),
     ...both(island(380, 900, 1180, 190, 11)),
     ...both(island(820, 1220, 860, 160, 23)),
