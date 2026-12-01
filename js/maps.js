@@ -47,21 +47,20 @@ const mid = W / 2;
 // symmetric rolling ground that rises into cliffs at both edges
 const groundY = (x) => {
   const d = Math.abs(x - mid);
-  return 1790 - 55 * Math.cos(d / 210) - 30 * Math.sin(d / 95 + 0.8) - (d > 1500 ? (d - 1500) * 0.9 : 0);
+  return 1790 - 55 * Math.cos(d / 210) - 30 * Math.sin(d / 95 + 0.8) - (d > 1500 ? (d - 1500) * 0.45 : 0);
 };
 
 function both(pts) {
   return [{ pts }, { pts: mirrorPts(pts, W) }];
 }
 
-const mountainLeft = [
+// central hill at half the old height (base 1830), so there is open air to fight in
+const half = (pts, base) => pts.map(([x, y]) => [x, Math.round(base - (base - y) / 2)]);
+const mountainLeft = half([
   [1230, 1830], [1290, 1720], [1350, 1640], [1410, 1560], [1460, 1470], [1520, 1380],
   [1570, 1300], [1630, 1230], [1690, 1170], [1745, 1135], [1800, 1125],
-];
+], 1830);
 const mountain = mountainLeft.concat(mountainLeft.slice(0, -1).map(([x, y]) => [W - x, y]).reverse());
-const tunnel = [];
-for (let x = 1380; x <= W - 1380; x += 30) tunnel.push([x, 1500 - Math.sin(((x - 1380) / (W - 2760)) * Math.PI) * 20]);
-for (let x = W - 1380; x >= 1380; x -= 30) tunnel.push([x, 1625 - Math.abs(x - mid) * 0.04]);
 
 const jungle = build({
   name: 'Jungle Ridge',
@@ -73,11 +72,10 @@ const jungle = build({
   shapes: [
     { pts: groundPoly(0, W, H + 10, groundY) },
     { pts: mountain },
-    { pts: tunnel, carve: true },
-    ...both([[0, 1100], [150, 1090], [250, 1120], [290, 1240], [270, 1400], [300, 1560], [280, 1700], [0, 1760]]),
+    ...both(half([[0, 1100], [150, 1090], [250, 1120], [290, 1240], [270, 1400], [300, 1560], [280, 1700], [0, 1760]], 1760)),
     ...both(island(380, 900, 1180, 190, 11)),
     ...both(island(820, 1220, 860, 160, 23)),
-    ...both(pillar(660, 1470, 1800, 90, 31)),
+    ...both(pillar(660, 1635, 1800, 90, 31)),
     ...both(island(1180, 1440, 560, 110, 47)),
     { pts: island(1640, 1960, 680, 140, 59) },
   ],
@@ -85,15 +83,15 @@ const jungle = build({
     [915, 1196, 250, 14], [W - 1165, 1196, 250, 14],
   ],
   spawns: [
-    [mid, 1000], [1560, 1540], [W - 1560, 1540],
-    ...[[150, 1000], [460, 1400], [960, 1400], [640, 1100], [1020, 800], [1300, 500]].flatMap(([x, y]) => [[x, y], [W - x, y]]),
+    [mid, 1000], [1560, 1400], [W - 1560, 1400],
+    ...[[150, 1300], [460, 1400], [960, 1400], [640, 1100], [1020, 800], [1300, 500]].flatMap(([x, y]) => [[x, y], [W - x, y]]),
   ],
   spots: [
-    [mid, 600, 'weapon', 'sniper'], [mid, 1540, 'weapon', 'rocket'], [mid - 120, 1000, 'health'],
+    [mid, 600, 'weapon', 'sniper'], [mid, 1300, 'weapon', 'rocket'], [mid - 120, 1000, 'health'],
     [560, 1100, 'weapon', 'shotgun'], [W - 560, 1100, 'weapon', 'smg'],
     [980, 800, 'weapon', 'assault'], [W - 980, 800, 'weapon', 'assault'],
     [1300, 500, 'weapon', 'rail'], [W - 1300, 500, 'weapon', 'flamer'],
-    ...[[180, 1000, 'health'], [820, 1400, 'ammo'], [1660, 1540, 'ammo']].flatMap(([x, y, k]) => [[x, y, k], [W - x, y, k]]),
+    ...[[180, 1300, 'health'], [820, 1400, 'ammo'], [1660, 1300, 'ammo']].flatMap(([x, y, k]) => [[x, y, k], [W - x, y, k]]),
   ],
 });
 
