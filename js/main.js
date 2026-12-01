@@ -37,12 +37,13 @@ function measureSafe() {
   view.safe.b = parseFloat(cs.paddingBottom) || 0;
 }
 
+// Render at the screen's real pixel density (up to 3x) so sprites stay sharp;
+// if frames run slow the cap drops once to 1.5x.
+let dprCap = 3;
 function resize() {
   view.W = window.innerWidth;
   view.H = window.innerHeight;
-  // Phones render at up to 1.5x for smoother frame rates; desktops up to 2x.
-  const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
-  view.DPR = Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2);
+  view.DPR = Math.min(window.devicePixelRatio || 1, dprCap);
   canvas.width = Math.round(view.W * view.DPR);
   canvas.height = Math.round(view.H * view.DPR);
   canvas.style.width = view.W + 'px';
@@ -163,7 +164,11 @@ function frame(now) {
   const dt = Math.min(0.05, raw);
   if (G.state === 'play' && !G.paused) {
     slowFrames = raw > 1 / 40 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
-    if (slowFrames > 90) G.lowFx = true;
+    if (slowFrames > 90 && !G.lowFx) {
+      G.lowFx = true;
+      dprCap = 1.5;
+      resize();
+    }
   }
   last = now;
   G.sndBudget = 8;

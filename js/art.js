@@ -269,7 +269,7 @@ export function trussPattern(ctx) {
 
 // ---------- backdrops ----------
 // Half-resolution canvases, drawn scaled up: soft enough for distance, light on memory.
-const RES = 0.5;
+export const RES = 1;
 
 function heapOutline(r, x0, x1, base, amp, step) {
   // Layered sine waves give rolling heaps instead of saw-tooth spikes.

@@ -99,6 +99,7 @@ export function mirrorPts(pts, W) {
 
 // ---------- rendering ----------
 const CHUNK = 512;
+const CHUNK_RES = 1.5; // canvas pixels per world unit, so terrain stays sharp on dense screens
 
 function edgeNormals(T, pts) {
   // outward normal per edge, found by probing the mask on either side
@@ -257,8 +258,9 @@ export function prepareTerrain(map) {
 function renderChunk(map, cx, cy, makeCanvas) {
   const T = map.terrain;
   const R = map.render;
-  const c = makeCanvas(CHUNK, CHUNK);
+  const c = makeCanvas(CHUNK * CHUNK_RES, CHUNK * CHUNK_RES);
   const g = c.getContext('2d');
+  g.scale(CHUNK_RES, CHUNK_RES);
   g.translate(-cx * CHUNK, -cy * CHUNK);
   const x0 = cx * CHUNK;
   const y0 = cy * CHUNK;
@@ -343,7 +345,7 @@ export function drawTerrain(ctx, map, view, makeCanvas, budget = 2) {
         ch = chunkHasContent(map, cx, cy) ? renderChunk(map, cx, cy, makeCanvas) : null;
         R.chunks.set(key, ch);
       }
-      if (ch) ctx.drawImage(ch, cx * CHUNK, cy * CHUNK);
+      if (ch) ctx.drawImage(ch, cx * CHUNK, cy * CHUNK, CHUNK, CHUNK);
     }
   }
   return budget;

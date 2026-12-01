@@ -8,7 +8,7 @@ import { layoutButtons, sticks, STICK_R, isBtnDown, setHudButtons, mouseState, c
 import { drawTerrain } from './terrain.js';
 import { drawGunSprite, GUN_ART } from './guns.js';
 import { IMG, SKINS, tilePattern, EXPLOSION_FRAMES, SMOKE_FRAMES } from './sprites.js';
-import { glowSprite, softSprite, scorchSprite, metalPattern, cratePattern, sandbagPattern, hazardPattern, trussPattern, backdrop, solidDeco, hexA } from './art.js';
+import { glowSprite, softSprite, scorchSprite, metalPattern, cratePattern, sandbagPattern, hazardPattern, trussPattern, backdrop, solidDeco, hexA, RES } from './art.js';
 
 let ctx = null;
 export function setContext(c) { ctx = c; }
@@ -116,7 +116,7 @@ function drawBackdropLayers() {
     ctx.translate(W / 2, hy);
     ctx.scale(cam.scale, cam.scale);
     ctx.translate(-cam.x * L.f, 0);
-    const cw = L.canvas.width / 0.5;
+    const cw = L.canvas.width / RES;
     const top = -(L.H - L.baseRow);
     ctx.drawImage(L.canvas, bd.x0, top, cw, L.H);
     ctx.fillStyle = L.fill;
@@ -908,7 +908,17 @@ function drawProjectiles() {
     } else {
       const len = b.key === 'sniper' ? 90 : b.key === 'shotgun' ? 18 : 34;
       const ang = Math.atan2(b.vy, b.vx);
-      spriteAt(IMG.trace, b.x, b.y, ang, len, b.key === 'sniper' ? 7 : 5, 0.92);
+      spriteAt(IMG.trace, b.x, b.y, ang, len, b.key === 'sniper' ? 9 : 7, 0.92);
+      // crisp hot core on top, so the streak stays sharp at any zoom
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = '#FFD15C';
+      ctx.lineWidth = b.key === 'sniper' ? 1.8 : 1.3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(b.x - Math.cos(ang) * len * 0.45, b.y - Math.sin(ang) * len * 0.45);
+      ctx.stroke();
+      ctx.globalCompositeOperation = 'lighter';
       glow('255,200,110', b.x, b.y, b.key === 'sniper' ? 16 : 9, 0.7);
     }
   }
