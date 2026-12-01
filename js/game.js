@@ -1,5 +1,5 @@
 import { G, cam, view, resetWorld, message } from './state.js';
-import { SPEEDS, PHYS, BODY, MATCH, WEAPONS, BOT_NAMES, FFA_COLORS, TEAM_COLORS, SURV_COLOR, SURV_POOL, NADES, NADE_TYPES, BOT_PACE } from './config.js';
+import { SPEEDS, PHYS, BODY, MATCH, WEAPONS, BOT_NAMES, FFA_COLORS, TEAM_COLORS, SURV_COLOR, SURV_POOL, NADES, NADE_TYPES, BOT_PACE, BOT_JET } from './config.js';
 import { MAPS } from './maps.js';
 import { clamp, approach, shuffle, pick, store, lerp } from './util.js';
 import { moveBody, overlapSolid } from './physics.js';
@@ -106,7 +106,7 @@ function updateSoldier(s, dt) {
   s.jetPow = approach(s.jetPow || 0, want, dt * (want ? 7 : 10));
   if (want) {
     s.jetting = true;
-    s.fuel = Math.max(0, s.fuel - PHYS.FUEL_USE * dt);
+    s.fuel = Math.max(0, s.fuel - (PHYS.FUEL_USE / (s.bot ? BOT_JET : 1)) * dt);
   }
   if (s.jetPow > 0.01) {
     // a little extra push while still on the ground so the soldier always clears it
@@ -118,7 +118,7 @@ function updateSoldier(s, dt) {
   if (s.jetting) s.fuelWait = PHYS.FUEL_DELAY;
   else {
     s.fuelWait -= dt;
-    if (s.fuelWait <= 0) s.fuel = Math.min(100, s.fuel + (s.onGround ? PHYS.FUEL_REGEN_GROUND : PHYS.FUEL_REGEN_AIR) * dt);
+    if (s.fuelWait <= 0) s.fuel = Math.min(100, s.fuel + (s.onGround ? PHYS.FUEL_REGEN_GROUND : PHYS.FUEL_REGEN_AIR) * (s.bot ? BOT_JET : 1) * dt);
   }
 
   const vyBefore = s.vy;
