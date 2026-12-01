@@ -60,8 +60,8 @@ export function flash(x, y, a, size = 12) {
 }
 
 export function explosionFx(x, y, r) {
-  particle({ type: 'boom', x, y, vx: 0, vy: 0, life: 0.32, size: r * 2.6, color: '255,190,110', g: 0 });
-  particle({ type: 'ring', x, y, vx: 0, vy: 0, life: 0.4, size: r, color: '#ffe2a8', g: 0 });
+  particle({ type: 'boom', x, y, vx: 0, vy: 0, life: 0.32, size: r * 2.6, color: '255,128,24', g: 0 });
+  particle({ type: 'ring', x, y, vx: 0, vy: 0, life: 0.4, size: r, color: '#FFB347', g: 0 });
   for (let i = 0; i < 16; i++) {
     const a = rand(0, Math.PI * 2);
     const s = rand(40, 260);

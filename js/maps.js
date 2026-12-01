@@ -67,8 +67,8 @@ const jungle = build({
   w: W,
   h: H,
   skyTop: 400,
-  sky: ['#bfd0d6', '#d3dfe0', '#e0e8ea'],
-  theme: { jungle: true, far: '#a9b8bd', mid: '#97b380', detail: '#7f9c6c', windows: false, vignette: 0.08 },
+  sky: ['#7E96A8', '#ABAFAE', '#D8C8B4'],
+  theme: { jungle: true, far: '#8A99A3', mid: '#697882', detail: '#56636c', windows: false, vignette: 0.2 },
   shapes: [
     { pts: groundPoly(0, W, H + 10, groundY) },
     { pts: mountain },
