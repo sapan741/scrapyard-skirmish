@@ -494,17 +494,7 @@ function groundBelow(x, feet) {
   return t < 1 ? feet + 1 + 230 * t : Infinity;
 }
 
-const INK = '#141110';
-const BOT = {
-  hi: '#56677D',
-  body: '#3A4A5E',
-  lo: '#26313F',
-  limb: '#334155',
-  limbBack: '#273242',
-  joint: '#4A5B70',
-  rivet: '#8FA0B3',
-  accent: '#D94E4E',
-};
+const INK = '#1f1a14';
 
 // Limbs are inked like the terrain: a dark outline stroke under the coloured one.
 function limb(x0, y0, x1, y1, w, col) {
@@ -513,7 +503,7 @@ function limb(x0, y0, x1, y1, w, col) {
   ctx.moveTo(x0, y0);
   ctx.lineTo(x1, y1);
   ctx.strokeStyle = INK;
-  ctx.lineWidth = w + 3;
+  ctx.lineWidth = w + 2.4;
   ctx.stroke();
   ctx.strokeStyle = col;
   ctx.lineWidth = w;
@@ -544,7 +534,7 @@ function leg(hx, hy, thigh, knee, col, bootCol, pad) {
   rr(fx - 3.2, fy - 3.4, 8.6, 5.6, 2.2);
   ctx.fill();
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 1.4;
   ctx.stroke();
   ctx.fillStyle = 'rgba(255,255,255,0.12)';
   ctx.fillRect(fx - 2, fy - 2.6, 5, 1);
@@ -682,9 +672,9 @@ function drawSoldier(s) {
   // bots are machines; the player is a bolder, outlined hero trooper
   const robot = !!s.bot;
   const hero = !robot;
-  const pants = robot ? BOT.limb : '#1f2833';
-  const pantsBack = robot ? BOT.limbBack : '#171d25';
-  const boots = robot ? '#1b222c' : '#0f1216';
+  const pants = robot ? '#808a94' : '#1f2833';
+  const pantsBack = robot ? '#5b646d' : '#171d25';
+  const boots = robot ? '#2e3338' : '#0f1216';
   const edge = hero ? 2.2 : 1.8;
 
   // pose
@@ -711,7 +701,7 @@ function drawSoldier(s) {
   ctx.translate(0, -hipY);
 
   // back leg
-  leg(-1.5, hipY, thighs[1][0], thighs[1][1], pantsBack, boots, robot ? BOT.joint : '#2c3440');
+  leg(-1.5, hipY, thighs[1][0], thighs[1][1], pantsBack, boots, robot ? '#9aa3ad' : '#2c3440');
 
   // jetpack: twin fuel tanks on a back frame
   const jx = -13;
@@ -725,7 +715,7 @@ function drawSoldier(s) {
     rr(tx, jy, 4.5, 18, 2.2);
     ctx.fill();
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.3;
     ctx.stroke();
   }
   ctx.fillStyle = '#2b3036';
@@ -744,9 +734,9 @@ function drawSoldier(s) {
   if (robot) {
     // torso: riveted steel chassis with a team-colour stripe and a core light
     const tg = ctx.createLinearGradient(-8, torsoTop, 8, hipY);
-    tg.addColorStop(0, BOT.hi);
-    tg.addColorStop(0.5, BOT.body);
-    tg.addColorStop(1, BOT.lo);
+    tg.addColorStop(0, '#c9d0d7');
+    tg.addColorStop(0.5, '#848e98');
+    tg.addColorStop(1, '#4a525a');
     ctx.fillStyle = tg;
     rr(-7.5, torsoTop, 15, hipY - torsoTop + 2, 2);
     ctx.fill();
@@ -758,12 +748,13 @@ function drawSoldier(s) {
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.fillRect(-7.5, hipY - 6, 15, 1);
     for (const [rx, ry] of [[-5.5, torsoTop + 8.5], [5.5, torsoTop + 8.5], [-5.5, hipY - 3], [5.5, hipY - 3]]) {
-      ctx.fillStyle = BOT.rivet;
+      ctx.fillStyle = '#e6ebf0';
       ctx.beginPath();
       ctx.arc(rx, ry, 0.9, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = BOT.accent;
+    const pulse = 0.6 + 0.4 * Math.sin(t * 5 + s.x * 0.01);
+    ctx.fillStyle = `rgba(255,${120 + 60 * pulse | 0},60,1)`;
     ctx.beginPath();
     ctx.arc(1, torsoTop + 10, 2.2, 0, Math.PI * 2);
     ctx.fill();
@@ -803,16 +794,16 @@ function drawSoldier(s) {
   }
 
   // front leg
-  leg(1.5, hipY, thighs[0][0], thighs[0][1], pants, boots, robot ? BOT.joint : '#39424e');
+  leg(1.5, hipY, thighs[0][0], thighs[0][1], pants, boots, robot ? '#b8c0c8' : '#39424e');
 
   if (robot) {
     // head: boxy sensor unit with an antenna and a glowing eye slit
     ctx.fillStyle = '#3a4047';
     ctx.fillRect(-2, headY + 4, 4, 4);
     const hg = ctx.createLinearGradient(0, headY - 8, 0, headY + 6);
-    hg.addColorStop(0, BOT.hi);
-    hg.addColorStop(0.55, BOT.body);
-    hg.addColorStop(1, BOT.lo);
+    hg.addColorStop(0, '#d7dde3');
+    hg.addColorStop(0.55, '#8a949e');
+    hg.addColorStop(1, '#4c545c');
     ctx.fillStyle = hg;
     rr(-6.5, headY - 7.5, 14, 12.5, 2.5);
     ctx.fill();
@@ -832,11 +823,11 @@ function drawSoldier(s) {
     rr(0.5, headY - 3.5, 7.5, 4, 1.6);
     ctx.fill();
     const eye = 0.7 + 0.3 * Math.sin(t * 7 + s.x);
-    ctx.fillStyle = BOT.accent;
+    ctx.fillStyle = `rgba(255,${60 + 40 * eye | 0},40,1)`;
     rr(1.5, headY - 2.6, 5.5, 2.2, 1.1);
     ctx.fill();
     ctx.globalCompositeOperation = 'lighter';
-    glow('217,78,78', 4.5, headY - 1.5, 7, 0.5 * eye);
+    glow('255,70,40', 4.5, headY - 1.5, 7, 0.5 * eye);
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = 'rgba(0,0,0,0.4)';
     for (let k = 0; k < 3; k++) ctx.fillRect(1.5 + k * 2.2, headY + 2, 1.2, 2);
@@ -893,8 +884,8 @@ function drawSoldier(s) {
   const len = w ? WEAPONS[w.key].len : 14;
   const fgx = gx + dx * len * 0.55;
   const fgy = gy2 + dy * len * 0.55;
-  const sleeve = robot ? BOT.limb : shade(base, -30);
-  const backArm = robot ? BOT.limbBack : shade(base, -60);
+  const sleeve = robot ? '#7a848e' : shade(base, -30);
+  const backArm = robot ? '#555d66' : shade(base, -60);
   const offW = s.dual ? s.weapons[1 - s.cur] : null;
   ctx.save();
   if (s.spawnProt > 0 && Math.floor(t * 12) % 2 === 0) ctx.globalAlpha = 0.5;
@@ -983,13 +974,11 @@ function drawSoldier(s) {
   ctx.fill();
   }
   // shoulder pad
-  ctx.fillStyle = robot ? BOT.joint : darkC;
+  ctx.fillStyle = robot ? '#9aa3ad' : darkC;
   ctx.beginPath();
   ctx.arc(sh.x + f, sh.y, 4.2, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
+  if (hero) { ctx.strokeStyle = 'rgba(8,10,14,0.85)'; ctx.lineWidth = 1.4; ctx.stroke(); }
   ctx.restore();
 
   drawThrusters(s);
@@ -1125,7 +1114,6 @@ function drawItems() {
 }
 
 // ---------- projectiles and effects ----------
-const TRACER = { core: '#FFD15C', trail: 'rgba(255,123,0,0.95)', fade: 'rgba(255,123,0,0)', glow: '255,190,80' };
 function drawProjectiles() {
   ctx.globalCompositeOperation = 'lighter';
   for (const b of G.bullets) {
@@ -1139,25 +1127,23 @@ function drawProjectiles() {
       const len = b.key === 'sniper' ? 90 : b.key === 'shotgun' ? 16 : 32;
       const x1 = b.x - (b.vx / sp) * len;
       const y1 = b.y - (b.vy / sp) * len;
-      ctx.globalCompositeOperation = 'source-over';
       const g = ctx.createLinearGradient(b.x, b.y, x1, y1);
-      g.addColorStop(0, TRACER.trail);
-      g.addColorStop(1, TRACER.fade);
+      g.addColorStop(0, 'rgba(255,240,190,1)');
+      g.addColorStop(1, 'rgba(255,180,80,0)');
       ctx.strokeStyle = g;
-      ctx.lineWidth = b.key === 'sniper' ? 3.2 : 2.4;
+      ctx.lineWidth = b.key === 'sniper' ? 3 : 2.2;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(b.x, b.y);
       ctx.lineTo(x1, y1);
       ctx.stroke();
-      ctx.strokeStyle = TRACER.core;
-      ctx.lineWidth = b.key === 'sniper' ? 1.6 : 1.2;
+      ctx.strokeStyle = 'rgba(255,255,245,0.95)';
+      ctx.lineWidth = b.key === 'sniper' ? 1.4 : 1;
       ctx.beginPath();
       ctx.moveTo(b.x, b.y);
-      ctx.lineTo(b.x - (b.vx / sp) * len * 0.5, b.y - (b.vy / sp) * len * 0.5);
+      ctx.lineTo(b.x - (b.vx / sp) * len * 0.45, b.y - (b.vy / sp) * len * 0.45);
       ctx.stroke();
-      ctx.globalCompositeOperation = 'lighter';
-      glow(TRACER.glow, b.x, b.y, b.key === 'sniper' ? 18 : 11, 0.85);
+      glow('255,210,120', b.x, b.y, b.key === 'sniper' ? 18 : 10, 0.8);
     }
   }
   for (const b of G.beams) {
@@ -1306,18 +1292,7 @@ function drawParticles() {
         break;
       case 'boom':
         glow(p.color, p.x, p.y, p.size * (1.2 - k * 0.4), k);
-        glow('255,250,232', p.x, p.y, p.size * 0.45, k);
-        if (k > 0.55) {
-          const op = ctx.globalCompositeOperation;
-          ctx.globalCompositeOperation = 'source-over';
-          ctx.globalAlpha = (k - 0.55) / 0.45;
-          ctx.fillStyle = '#FFF4DC';
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size * 0.14 * (1.6 - k), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.globalAlpha = 1;
-          ctx.globalCompositeOperation = op;
-        }
+        glow('255,255,240', p.x, p.y, p.size * 0.35, k);
         break;
       case 'wind': {
         const sp = Math.hypot(p.vx, p.vy) || 1;
@@ -2191,12 +2166,12 @@ function heroIsland(t) {
   ctx.lineTo(-28, 18);
   ctx.lineTo(-40, 8);
   ctx.closePath();
-  ctx.fillStyle = '#2C2420';
+  ctx.fillStyle = '#9d9e99';
   ctx.fill();
   ctx.save();
   ctx.clip();
   for (const [x, y, sz, lit] of [[-26, 8, 9, 1], [-4, 14, 11, 0], [18, 8, 9, 1], [6, 26, 7, 0], [-16, 20, 6, 1], [30, 6, 5, 0]]) {
-    ctx.fillStyle = lit ? '#3A302A' : '#1F1916';
+    ctx.fillStyle = lit ? '#b9bab5' : '#6f716d';
     ctx.beginPath();
     ctx.moveTo(x - sz, y + sz * 0.3);
     ctx.lineTo(x - sz * 0.2, y - sz * 0.7);
@@ -2207,7 +2182,7 @@ function heroIsland(t) {
   }
   const sh = ctx.createLinearGradient(0, 0, 0, 34);
   sh.addColorStop(0, 'rgba(0,0,0,0)');
-  sh.addColorStop(1, 'rgba(0,0,0,0.35)');
+  sh.addColorStop(1, 'rgba(0,0,0,0.25)');
   ctx.fillStyle = sh;
   ctx.fillRect(-50, 0, 100, 36);
   ctx.restore();
@@ -2217,14 +2192,14 @@ function heroIsland(t) {
   ctx.stroke();
   // rusted plate along the top with rivets
   const mg = ctx.createLinearGradient(0, -2, 0, 5);
-  mg.addColorStop(0, '#C8643B');
-  mg.addColorStop(0.4, '#9E472A');
-  mg.addColorStop(1, '#5E2A18');
+  mg.addColorStop(0, '#c3c7c8');
+  mg.addColorStop(0.4, '#8f9496');
+  mg.addColorStop(1, '#5f6466');
   ctx.fillStyle = mg;
   rr(-47, -2, 94, 7, 2);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#E8A27A';
+  ctx.fillStyle = '#e4e7e7';
   for (let x = -40; x <= 40; x += 10) {
     ctx.beginPath();
     ctx.arc(x, 1.5, 0.8, 0, Math.PI * 2);
