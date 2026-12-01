@@ -225,8 +225,6 @@ export function botThink(b, dt) {
     const inBurst = A.burstT > 0;
     I.fire = ready && inBurst && !tooCloseForRocket && Math.abs(angDiff(b.aim, desired)) < 0.3 && dist < def.range;
     if (ready && b.nadeCD <= 0 && dist > 160 && dist < 480 && Math.random() < sk.nade * dt) I.nade = true;
-    // a punch kills outright, so bots only throw one when truly face to face
-    if (dist < 34 && b.meleeCD <= 0 && Math.random() < 0.08 + 0.06 * b.skill) I.melee = true;
     if (I.fire && def.proj !== 'flame' && dist < 300 && Math.random() < 0.3 * dt) I.crouch = b.onGround;
   } else {
     I.fire = false;
