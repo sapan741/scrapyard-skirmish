@@ -4,7 +4,7 @@ import { formatTime, clamp } from './util.js';
 import { rayWall } from './physics.js';
 import { curW, shoulder, weaponLabel, jetNozzles, isEnemy } from './combat.js';
 import { standings } from './game.js';
-import { layoutButtons, sticks, STICK_R, isBtnDown, setHudButtons, mouseState, controlLayout, controls } from './input.js';
+import { layoutButtons, sticks, STICK_R, isBtnDown, setHudButtons, mouseState, controlLayout, controls, hudBoxes } from './input.js';
 import { drawTerrain } from './terrain.js';
 import { drawGunSprite } from './guns.js';
 import { glowSprite, softSprite, scorchSprite, metalPattern, cratePattern, sandbagPattern, hazardPattern, trussPattern, backdrop, solidDeco, hexA } from './art.js';
@@ -44,6 +44,9 @@ function text(str, x, y, size = 14, color = '#fff', align = 'left', weight = 700
   ctx.fillStyle = color;
   ctx.fillText(str, x, y);
 }
+
+const HP_RED = '#e5343d';
+const JET_BLUE = '#2f6fe0';
 
 // HUD panel: light glass with a crisp white rim, so nothing behind looks smeared.
 function hudPanel(x, y, w, h, r = 9) {
@@ -1537,31 +1540,29 @@ function jetIcon(x, y, r, col) {
   ctx.fill();
 }
 
-// Status panel: health and jet fuel with the pause button, top centre-left.
+// Status panel, top-left corner: health and jet fuel, with the pause button at its right end.
 function drawTopLeft(hud) {
   const p = G.player;
-  const { W, safe } = view;
-  const T = safe.t + 8;
-  const x = W * 0.262;
-  const pw = W * 0.42 - x;
-  const h = 46;
-  hudPanel(x, T, pw, h, 9);
+  const B = hudBoxes();
+  const { T, h } = B;
+  const x = B.healthX;
+  const pw = B.healthW;
+  hudPanel(x, T, pw, h, 7);
   const bx = x + 24;
   const bw = pw - 24 - 40;
   const hf = Math.max(0, p.hp / p.maxHp);
-  const hpCol = hf > 0.5 ? '#5fd67d' : hf > 0.25 ? '#ffd25a' : '#ff5a4a';
-  heartIcon(x + 12, T + 14, 6, '#ff7a7a');
-  bar(bx, T + 8, bw, 12, hf, hpCol, `${Math.ceil(Math.max(0, p.hp))}`);
-  jetIcon(x + 12, T + 32, 7, '#9fdcff');
-  bar(bx, T + 27, bw, 10, p.fuel / 100, '#4fc3f7', '');
-  // pause button at the right end of the panel
+  heartIcon(x + 12, T + 15, 6, HP_RED);
+  bar(bx, T + 9, bw, 12, hf, HP_RED, `${Math.ceil(Math.max(0, p.hp))}`);
+  jetIcon(x + 12, T + 33, 7, JET_BLUE);
+  bar(bx, T + 28, bw, 10, p.fuel / 100, JET_BLUE, '');
   const pcx = x + pw - 19;
   const pcy = T + h / 2;
-  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
   ctx.beginPath();
   ctx.arc(pcx, pcy, 14, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+  ctx.lineWidth = 1.5;
   ctx.stroke();
   ctx.fillStyle = '#fff';
   ctx.fillRect(pcx - 5, pcy - 6, 3.5, 12);
@@ -1572,12 +1573,12 @@ function drawTopLeft(hud) {
   const ny = T + h + 5;
   const t = p.nadeType;
   const sw = 74;
-  hudPanel(x, ny, sw, 24, 8);
+  hudPanel(x, ny, sw, 24, 7);
   const col = t === 'frag' ? '#6f9a5a' : t === 'gas' ? '#c8d65a' : '#9aa1aa';
   const gg = ctx.createRadialGradient(x + 11, ny + 10, 1, x + 13, ny + 12, 7);
   gg.addColorStop(0, '#ffffff');
   gg.addColorStop(0.3, col);
-  gg.addColorStop(1, shade(col.length === 7 ? col : '#888888', -70));
+  gg.addColorStop(1, shade(col, -70));
   ctx.fillStyle = gg;
   ctx.beginPath();
   ctx.arc(x + 14, ny + 13, 6.5, 0, Math.PI * 2);
@@ -1586,9 +1587,9 @@ function drawTopLeft(hud) {
   ctx.fillRect(x + 12, ny + 3.5, 4, 3);
   if (t === 'prox') { ctx.fillStyle = '#ff4a3a'; ctx.beginPath(); ctx.arc(x + 14, ny + 13, 2, 0, Math.PI * 2); ctx.fill(); }
   if (t === 'gas') { ctx.fillStyle = 'rgba(40,40,20,0.8)'; ctx.fillRect(x + 9, ny + 12, 10, 2); }
-  text(`${p.nades[t]}`, x + 34, ny + 12.5, 12, p.nades[t] ? '#ffd25a' : '#888', 'center', 900, false);
+  text(`${p.nades[t]}`, x + 34, ny + 12.5, 13, p.nades[t] ? '#ffffff' : '#9a9a9a', 'center', 900, true);
   NADE_TYPES.forEach((k, i) => {
-    ctx.fillStyle = k === t ? '#ffffff' : p.nades[k] ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.12)';
+    ctx.fillStyle = k === t ? '#ffffff' : p.nades[k] ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.18)';
     ctx.beginPath();
     ctx.arc(x + 50 + i * 7, ny + 12, 2.4, 0, Math.PI * 2);
     ctx.fill();
@@ -1598,37 +1599,24 @@ function drawTopLeft(hud) {
   if (G.mode === 'surv') {
     let lx = x + sw + 8;
     for (let i = 0; i < Math.min(p.lives, 8); i++) {
-      heartIcon(lx + 5, ny + 12, 5, '#ff6b6b');
+      heartIcon(lx + 5, ny + 12, 5, HP_RED);
       lx += 13;
     }
   }
 }
 
-// Compact score strip at the very top centre, above the swap and reload buttons.
+// Centre box: only the match clock (the wave number in survival). Tap it for the scoreboard.
 function drawTopCenter(hud) {
-  const { W, safe } = view;
+  const { W } = view;
+  const { T } = hudBoxes();
   const cx = W / 2;
-  const T = safe.t + 4;
-  const pw = 128;
-  hudPanel(cx - pw / 2, T, pw, 22, 8);
-  hud.push({ id: 'board', x: cx - pw / 2, y: T, w: pw, h: 22 });
-  const y = T + 11;
-  if (G.mode === 'surv') {
-    const alive = G.soldiers.filter((s) => s !== G.player && s.alive).length + G.waveQueue;
-    text(`W${G.wave}`, cx - 44, y, 12, '#ffd25a', 'center', 900, false);
-    text(`${alive} left`, cx, y, 11, '#ddd', 'center', 700, false);
-    text(`${G.score}`, cx + 44, y, 12, '#fff', 'center', 800, false);
-  } else if (G.mode === 'tdm') {
-    text(String(G.teamScore.A), cx - 44, y, 14, TEAM_COLORS.A, 'center', 900, false);
-    text(formatTime(G.clock), cx, y, 12, '#fff', 'center', 800, false);
-    text(String(G.teamScore.B), cx + 44, y, 14, TEAM_COLORS.B, 'center', 900, false);
-  } else {
-    const st = standings();
-    const rank = st.indexOf(G.player) + 1;
-    text(`#${rank}`, cx - 44, y, 12, '#ffd25a', 'center', 900, false);
-    text(formatTime(G.clock), cx, y, 12, '#fff', 'center', 800, false);
-    text(`${G.player.kills}/${MATCH.ffaLimit}`, cx + 44, y, 12, '#ddd', 'center', 800, false);
-  }
+  const label = G.mode === 'surv' ? `Wave ${G.wave}` : formatTime(G.clock);
+  const pw = G.mode === 'surv' ? 96 : 76;
+  const ph = 28;
+  hudPanel(cx - pw / 2, T, pw, ph, 7);
+  hud.push({ id: 'board', x: cx - pw / 2, y: T, w: pw, h: ph });
+  const urgent = G.mode !== 'surv' && G.clock < 30;
+  text(label, cx, T + ph / 2 + 1, 17, urgent ? HP_RED : '#ffffff', 'center', 900, true);
 }
 
 function feedLine(f) {
@@ -1658,56 +1646,67 @@ function drawFeed(y0) {
   ctx.globalAlpha = 1;
 }
 
-// Weapon panel, top centre-right: current gun, ammo, and the holstered gun. No names.
-function drawWeaponPanel() {
+// Gun box, top-right corner: tap it to swap guns; the round button at its right end reloads.
+function drawWeaponPanel(hud) {
   const p = G.player;
   if (!p.alive) return;
-  const { W, safe } = view;
   const w = curW(p);
   if (!w) return;
   const d = WEAPONS[w.key];
   const other = p.weapons[1 - p.cur];
-  const T = safe.t + 8;
-  const x = W * 0.57;
-  const pw = W * 0.757 - x;
-  const h = 46;
-  hudPanel(x, T, pw, h, 9);
-  // current weapon, scaled to fit the left part of the panel
-  const gw = pw * 0.56;
-  const sc = Math.min(1.5, gw / (d.len + 20));
+  const B = hudBoxes();
+  const { T, h } = B;
+  const x = B.gunX;
+  const pw = B.gunW;
+  hudPanel(x, T, pw, h, 7);
+  // reload button in the right corner
+  const rcx = x + pw - 22;
+  const rcy = T + h / 2;
+  const reloading = p.reloadT > 0;
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  ctx.beginPath();
+  ctx.arc(rcx, rcy, 16, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  if (reloading) {
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(rcx, rcy, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - p.reloadT / p.reloadDur));
+    ctx.stroke();
+  }
+  icon('reload', rcx, rcy, 20, '#ffffff');
+  hud.push({ id: 'reload', x: rcx - 22, y: T - 4, w: 44, h: h + 8 });
+  hud.push({ id: 'swap', x, y: T, w: pw - 44, h });
+  // current gun on the left
+  const gw = (pw - 44) * 0.5;
+  const sc = Math.min(1.4, gw / (d.len + 20));
   ctx.save();
-  ctx.translate(x + 10 + 14 * sc, T + h * 0.46);
+  ctx.translate(x + 10 + 14 * sc, T + h * 0.44);
   drawGun(w.key, sc);
   ctx.restore();
+  // ammo: magazine big, reserve small
   const res = w.res < 0 ? '\u221e' : String(w.res);
   const low = w.mag <= Math.ceil(d.mag * 0.25);
-  const ax = x + pw - 10;
-  text(`${w.mag}`, ax - 22, T + 17, 20, low ? '#ff7a6a' : '#fff', 'right', 900, false);
-  text(res, ax, T + 19, 11, '#bbb', 'right', 700, false);
-  // holstered weapon, small and faded
+  const ax = rcx - 24;
+  text(`${w.mag}`, ax - 30, T + 19, 21, low ? HP_RED : '#ffffff', 'right', 900, true);
+  text(`/${res}`, ax, T + 21, 12, '#eef2f2', 'right', 800, true);
+  // the other gun, small, under the ammo: what a tap swaps to
   if (other) {
-    // second gun: in the other hand when dual wielding, otherwise holstered
     const od = WEAPONS[other.key];
-    const os = 24 / (od.len + 14);
+    const os = 22 / (od.len + 14);
     ctx.save();
-    ctx.globalAlpha = p.dual ? 0.95 : 0.55;
-    ctx.translate(ax - 46, T + 36);
+    ctx.globalAlpha = 0.7;
+    ctx.translate(ax - 40, T + 37);
     drawGun(other.key, os);
     ctx.restore();
     ctx.globalAlpha = 1;
-    if (p.dual) {
-      const olow = other.mag <= Math.ceil(od.mag * 0.25);
-      text(p.reloadT2 > 0 ? '..' : `${other.mag}`, ax, T + 36, 12, olow ? '#ff7a6a' : '#fff', 'right', 900, false);
-    }
   }
-  if (p.reloadT > 0) {
-    ctx.fillStyle = 'rgba(255,255,255,0.15)';
-    ctx.fillRect(x + 6, T + h - 5, pw - 12, 3);
-    ctx.fillStyle = '#ffd25a';
-    ctx.fillRect(x + 6, T + h - 5, (pw - 12) * (1 - p.reloadT / p.reloadDur), 3);
-  } else if (w.mag === 0 && w.res === 0) {
-    ctx.fillStyle = 'rgba(255,90,74,0.25)';
-    rr(x, T, pw, h, 9);
+  if (!reloading && w.mag === 0 && w.res === 0) {
+    ctx.fillStyle = 'rgba(229,52,61,0.25)';
+    rr(x, T, pw, h, 7);
     ctx.fill();
   }
 }
@@ -2059,7 +2058,7 @@ export function drawControlsEditor(work, selected) {
   ctx.fillRect(0, 0, view.W, view.H);
   drawStick(L.stickL, null, work.swap, alpha, selected === 'stickL');
   drawStick(L.stickR, null, !work.swap, alpha, selected === 'stickR');
-  for (const id of ['nade', 'melee', 'reload', 'swap', 'zoom', 'pick']) {
+  for (const id of ['nade', 'melee', 'zoom', 'pick']) {
     drawControlButton({ id, ...L[id] }, alpha, { selected: selected === id, gun: id === 'pick' ? 'assault' : null });
   }
 }
@@ -2136,7 +2135,7 @@ export function renderHUD() {
   drawTopLeft(hud);
   drawTopCenter(hud);
   drawFeed(view.safe.t + Math.max(104, view.H * 0.27));
-  drawWeaponPanel();
+  drawWeaponPanel(hud);
   drawMessages();
   drawDeath();
   drawTouch();
@@ -2169,12 +2168,12 @@ function heroIsland(t) {
   ctx.lineTo(-28, 18);
   ctx.lineTo(-40, 8);
   ctx.closePath();
-  ctx.fillStyle = '#3B2D25';
+  ctx.fillStyle = '#9d9e99';
   ctx.fill();
   ctx.save();
   ctx.clip();
   for (const [x, y, sz, lit] of [[-26, 8, 9, 1], [-4, 14, 11, 0], [18, 8, 9, 1], [6, 26, 7, 0], [-16, 20, 6, 1], [30, 6, 5, 0]]) {
-    ctx.fillStyle = lit ? '#806652' : '#2e231c';
+    ctx.fillStyle = lit ? '#b9bab5' : '#6f716d';
     ctx.beginPath();
     ctx.moveTo(x - sz, y + sz * 0.3);
     ctx.lineTo(x - sz * 0.2, y - sz * 0.7);
@@ -2185,7 +2184,7 @@ function heroIsland(t) {
   }
   const sh = ctx.createLinearGradient(0, 0, 0, 34);
   sh.addColorStop(0, 'rgba(0,0,0,0)');
-  sh.addColorStop(1, 'rgba(0,0,0,0.4)');
+  sh.addColorStop(1, 'rgba(0,0,0,0.25)');
   ctx.fillStyle = sh;
   ctx.fillRect(-50, 0, 100, 36);
   ctx.restore();
@@ -2195,14 +2194,14 @@ function heroIsland(t) {
   ctx.stroke();
   // rusted plate along the top with rivets
   const mg = ctx.createLinearGradient(0, -2, 0, 5);
-  mg.addColorStop(0, '#c98652');
-  mg.addColorStop(0.4, '#8e4f2c');
-  mg.addColorStop(1, '#5a2e19');
+  mg.addColorStop(0, '#c3c7c8');
+  mg.addColorStop(0.4, '#8f9496');
+  mg.addColorStop(1, '#5f6466');
   ctx.fillStyle = mg;
   rr(-47, -2, 94, 7, 2);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#e0a271';
+  ctx.fillStyle = '#e4e7e7';
   for (let x = -40; x <= 40; x += 10) {
     ctx.beginPath();
     ctx.arc(x, 1.5, 0.8, 0, Math.PI * 2);

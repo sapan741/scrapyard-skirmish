@@ -23,20 +23,28 @@ export const controls = () => G.controls || DEFAULT_CONTROLS;
 // Default positions; the player's saved layout overrides them as screen fractions plus a size scale.
 // Default arrangement: movement and aim sticks low on each side, action buttons
 // along the top edge around the status and weapon panels.
+// Top HUD boxes: health in the top-left corner, the gun box in the top-right corner.
+export function hudBoxes() {
+  const { W, safe } = view;
+  const T = safe.t + 8;
+  const h = 48;
+  const healthW = Math.max(160, Math.min(230, W * 0.21));
+  const gunW = Math.max(190, Math.min(270, W * 0.25));
+  return { T, h, healthX: safe.l + 8, healthW, gunX: W - safe.r - 8 - gunW, gunW };
+}
+
 function baseLayout() {
   const { W, H, safe } = view;
   const u = Math.min(H, W * 0.5);
   const top = safe.t;
   const big = Math.max(34, u * 0.11);
-  const mid = Math.max(24, u * 0.072);
+  const B = hudBoxes();
   return {
     stickL: { x: Math.max(safe.l + STICK_R + 18, W * 0.15), y: H * 0.69, r: STICK_R, stick: true },
     stickR: { x: Math.min(W - safe.r - STICK_R - 18, W * 0.845), y: H * 0.69, r: STICK_R, stick: true },
-    zoom: { x: safe.l + Math.max(30, W * 0.04), y: top + Math.max(30, H * 0.075), r: Math.max(22, u * 0.06) },
-    nade: { x: W * 0.2, y: top + big + 6, r: big },
-    swap: { x: W * 0.462, y: top + mid + 34, r: mid },
-    reload: { x: W * 0.54, y: top + mid + 34, r: mid },
-    melee: { x: W * 0.815, y: top + big + 6, r: big },
+    nade: { x: B.healthX + B.healthW + 14 + big, y: top + big + 6, r: big },
+    melee: { x: B.gunX - 14 - big, y: top + big + 6, r: big },
+    zoom: { x: W - safe.r - 34, y: B.T + B.h + 36, r: Math.max(22, u * 0.06) },
     pick: { x: W / 2, y: H - safe.b - Math.max(48, H * 0.17), r: Math.max(30, u * 0.085) },
   };
 }
@@ -62,8 +70,6 @@ export function layoutButtons() {
   buttons = [
     { id: 'nade', ...L.nade, label: 'NADE' },
     { id: 'melee', ...L.melee, label: 'MELEE' },
-    { id: 'reload', ...L.reload, label: 'RELOAD' },
-    { id: 'swap', ...L.swap, label: 'SWAP' },
     { id: 'zoom', ...L.zoom, label: 'ZOOM', show: hasZoom },
     { id: 'pick', ...L.pick, label: 'PICK UP', show: !!G.pickPrompt },
   ];

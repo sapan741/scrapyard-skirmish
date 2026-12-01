@@ -25,6 +25,8 @@ export function ensureControls(settings) {
   if (!c.layoutVer || c.layoutVer < 2) { c.layout = {}; c.layoutVer = 2; }
   // v3 moved the pick-up button to the bottom centre
   if (c.layoutVer < 3) { delete c.layout.pick; c.layoutVer = 3; }
+  // v4 moved the health and gun boxes to the corners and every button around them
+  if (c.layoutVer < 4) { c.layout = {}; c.layoutVer = 4; }
   settings.controls = c;
   G.controls = c;
   return c;
