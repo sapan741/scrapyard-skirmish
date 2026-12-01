@@ -331,6 +331,22 @@ export const Snd = {
   },
 
   // name, volume 0..1, optional world x for stereo position and distance colouring
+  // Short spoken callout ("Nice shot!") using the device voice, when one is available.
+  say(text) {
+    if (this.muted || typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      const voice = speechSynthesis.getVoices().find((vc) => /^en(-|_)/i.test(vc.lang));
+      if (voice) u.voice = voice;
+      u.lang = 'en-US';
+      u.rate = 1.15;
+      u.pitch = 0.85;
+      u.volume = 1;
+      speechSynthesis.speak(u);
+    } catch (e) { /* voice is optional */ }
+  },
+
   play(name, vol = 1, x = null) {
     if (!this.ac || this.muted || vol <= 0.02) return;
     if (G.sndBudget <= 0) return;
@@ -457,13 +473,15 @@ export const Snd = {
           break;
         }
         case 'kill': {
-          // short confirm: a low thump under a bright two-note chime, under a quarter second
-          const o = this.out(0, 0.25);
-          this.tone(o, 'sine', 160, 70, 0.35 * v, 0.09, t);
-          this.noiseHit(o, 'highpass', 6000, 0.12 * v, 0.03, t, 0.7);
-          this.tone(o, 'triangle', 1318, 1318, 0.2 * v, 0.07, t + 0.01);
-          this.tone(o, 'triangle', 1976, 1976, 0.22 * v, 0.16, t + 0.07);
-          this.tone(o, 'sine', 3952, 3952, 0.05 * v, 0.12, t + 0.07);
+          // kill confirm: a punchy bass hit, a snap, then a bright rising three-note ding
+          const o = this.out(0, 0.45);
+          this.tone(o, 'sine', 180, 55, 0.6 * v, 0.14, t);
+          this.noiseHit(o, 'lowpass', 900, 0.35 * v, 0.06, t, 1);
+          this.noiseHit(o, 'highpass', 5000, 0.2 * v, 0.03, t, 0.7);
+          this.tone(o, 'square', 1046, 1046, 0.12 * v, 0.06, t + 0.03);
+          this.tone(o, 'triangle', 1568, 1568, 0.3 * v, 0.08, t + 0.09);
+          this.tone(o, 'triangle', 2093, 2093, 0.34 * v, 0.22, t + 0.16);
+          this.tone(o, 'sine', 4186, 4186, 0.07 * v, 0.18, t + 0.16);
           break;
         }
         case 'death': {

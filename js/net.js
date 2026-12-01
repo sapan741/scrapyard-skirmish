@@ -4,7 +4,7 @@
 import { G, cam, resetWorld, message } from './state.js';
 import { BODY, NADE_TYPES, MATCH } from './config.js';
 import { MAPS } from './maps.js';
-import { makeSoldier, updateItems } from './combat.js';
+import { makeSoldier, updateItems, announceKill } from './combat.js';
 import { particle } from './fx.js';
 import { thrusterFx } from './game.js';
 import { Snd } from './audio.js';
@@ -235,7 +235,7 @@ function onSnap(m) {
     G.feed.push(f);
     if (G.feed.length > 6) G.feed.shift();
     if (me && f.vid === me.id) G.killer = byId.get(f.aid) || null;
-    if (me && f.aid === me.id && f.vid !== me.id) { Snd.play('kill', 0.9); if (G.hooks.buzz) G.hooks.buzz('medium', 0); }
+    if (me && f.aid === me.id && f.vid !== me.id) announceKill(me, f.head);
   }
   for (const d of ev.dmg) {
     d.mine = !!me && d.by === me.id;
