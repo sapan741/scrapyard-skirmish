@@ -51,7 +51,7 @@ export function makeSoldier(o) {
     weapons: [null, null], cur: 0,
     reloadT: 0, reloadDur: 1, fireCD: 0, latch: false,
     nades: { frag: 2, prox: 1, gas: 1 }, nadeType: 'frag', nadeCD: 0,
-    meleeCD: 0, meleeAnim: 0,
+    meleeCD: 0, meleeAnim: 0, dashT: 0,
     lastHurt: -9, burnT: 0, burnBy: null, stunT: 0,
     kills: 0, deaths: 0, streak: 0, bestStreak: 0, shots: 0, hits: 0,
     lastShot: -9, lastKillT: -9, multi: 0,
@@ -379,12 +379,10 @@ export function melee(s) {
   s.spawnProt = 0;
   const sh = shoulder(s);
   const dir = Math.cos(s.aim) >= 0 ? 1 : -1;
-  s.vx += dir * MELEE.lunge;
-  for (let k = 0; k < 5; k++) {
-    const a = (Math.random() - 0.5) * 0.4;
-    const sp = 600 + Math.random() * 300;
-    particle({ type: 'wind', x: sh.x + dir * 14, y: sh.y + (Math.random() - 0.5) * 10, vx: Math.cos(a) * sp * dir, vy: Math.sin(a) * sp, life: 0.1, size: 12 + Math.random() * 10, color: '#ffffff', g: 0 });
-  }
+  // the punch throws the whole body forward
+  s.vx = dir * Math.max(MELEE.lunge, s.vx * dir);
+  if (!s.onGround) s.vy *= 0.4;
+  s.dashT = MELEE.dash;
   // the nearest enemy in front, within arm's reach, takes the hit
   let target = null;
   let best = Infinity;
@@ -393,7 +391,8 @@ export function melee(s) {
     const c = center(v);
     const dx = (c.x - sh.x) * dir;
     const dy = Math.abs(c.y - sh.y);
-    if (dx < -10 || dx > MELEE.reach || dy > MELEE.height) continue;
+    // the lunge carries the fist further, so the reach covers the dash too
+    if (dx < -10 || dx > MELEE.reach + MELEE.lunge * MELEE.dash || dy > MELEE.height) continue;
     const d = Math.hypot(dx, dy);
     if (d < best) { best = d; target = v; }
   }
@@ -404,9 +403,8 @@ export function melee(s) {
     v.vx = dir * 620;
     v.vy = Math.min(v.vy, -300);
     hurt(v, v.hp + 1000, s, 'melee', {});
-    sparks(c.x - dir * 8, c.y - 6, 14, '#fff2c0', 340);
-    particle({ type: 'ring', x: c.x - dir * 8, y: c.y - 6, vx: 0, vy: 0, life: 0.2, size: 30, color: '#ffffff', g: 0 });
-    particle({ type: 'boom', x: c.x - dir * 6, y: c.y - 2, vx: 0, vy: 0, life: 0.1, size: 80, color: '255,255,255', g: 0 });
+    // small impact ring where the fist lands, no muzzle-like flash
+    particle({ type: 'ring', x: c.x - dir * 8, y: c.y - 6, vx: 0, vy: 0, life: 0.16, size: 22, color: '#ffffff', g: 0 });
     if (s === G.player || v === G.player) G.hitStop = 0.09;
     shakeAt(c.x, c.y, 7);
     if (G.hooks.buzz && (s === G.player || v === G.player)) G.hooks.buzz('heavy', 0);

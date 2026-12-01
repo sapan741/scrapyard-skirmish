@@ -1,4 +1,4 @@
-export const VERSION = '3.19.0';
+export const VERSION = '3.19.1';
 
 export const PHYS = {
   GRAV: 1375,
@@ -59,7 +59,8 @@ export const NADE_TYPES = ['frag', 'prox', 'gas'];
 export const BOT_PACE = 0.7;
 
 // Melee: an instant jab that kills any enemy in reach in one hit.
-export const MELEE = { anim: 0.14, cooldown: 0.4, reach: 60, height: 40, lunge: 150 };
+// lunge: forward speed the punch throws the body to; dash: how long that speed is held
+export const MELEE = { anim: 0.14, cooldown: 0.4, reach: 60, height: 40, lunge: 420, dash: 0.08 };
 
 export const SKILL = [
   // err: aim wobble (radians), turn: aim speed, react: delay before first shot, spread: extra bullet spread,

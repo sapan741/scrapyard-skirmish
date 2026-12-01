@@ -95,7 +95,9 @@ function updateSoldier(s, dt) {
   const max = (s.crouch ? PHYS.CROUCH_MOVE : PHYS.MOVE) * pace;
   const target = mxIn * max;
   const acc = Math.abs(s.vx) > max * 1.05 ? PHYS.KNOCK_DECAY : (s.onGround ? PHYS.GROUND_ACC : PHYS.AIR_ACC) * pace;
-  s.vx = approach(s.vx, target, acc * dt);
+  // during a punch lunge the body keeps its forward speed
+  if (s.dashT > 0) s.dashT -= dt;
+  else s.vx = approach(s.vx, target, acc * dt);
 
   // Jetpack only, no jump: thrust spools up over a fraction of a second, so a take-off
   // from the ground is a smooth lift rather than a hop, and cutting it eases off too.
