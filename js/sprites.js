@@ -21,10 +21,7 @@ const LIST = {
   mushroomRed: 'props/mushroom_red.png',
   fence: 'props/fence_broken.png',
   crate: 'props/block_planks.png',
-  muzzle: 'fx/muzzle.png',
-  muzzleB: 'fx/muzzle_b.png',
   flame: 'fx/flame.png',
-  trace: 'fx/trace.png',
 };
 for (const k of ['pistol', 'smg', 'assault', 'shotgun', 'sniper', 'rocket', 'flamer', 'rail']) LIST[`gun_${k}`] = `guns/${k}.png`;
 for (const k of ['frag', 'gas', 'prox']) LIST[`nade_${k}`] = `guns/nade_${k}.png`;

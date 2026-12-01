@@ -887,6 +887,7 @@ function drawItems() {
 }
 
 // ---------- projectiles and effects ----------
+const TRACER_LEN = { pistol: 34, smg: 40, assault: 50, shotgun: 22, sniper: 130 };
 // Sprite drawn centred at its anchor along angle a; ax is the anchor across its length (0 = base, 0.5 = middle).
 function spriteAt(im, x, y, a, len, thick, ax = 0.5) {
   if (!im || im.stub || !im.width) return;
@@ -906,20 +907,34 @@ function drawProjectiles() {
     } else if (b.kind === 'rocket') {
       glow('255,170,70', b.x, b.y, 40, 0.8);
     } else {
-      const len = b.key === 'sniper' ? 90 : b.key === 'shotgun' ? 18 : 34;
-      const ang = Math.atan2(b.vy, b.vx);
-      spriteAt(IMG.trace, b.x, b.y, ang, len, b.key === 'sniper' ? 9 : 7, 0.92);
-      // crisp hot core on top, so the streak stays sharp at any zoom
+      const len = TRACER_LEN[b.key] || 40;
+      const ux = b.vx / (Math.hypot(b.vx, b.vy) || 1);
+      const uy = b.vy / (Math.hypot(b.vx, b.vy) || 1);
+      const tx = b.x - ux * len;
+      const ty = b.y - uy * len;
+      const heavy = b.key === 'sniper';
       ctx.globalCompositeOperation = 'source-over';
-      ctx.strokeStyle = '#FFD15C';
-      ctx.lineWidth = b.key === 'sniper' ? 1.8 : 1.3;
       ctx.lineCap = 'round';
+      const og = ctx.createLinearGradient(b.x, b.y, tx, ty);
+      og.addColorStop(0, 'rgba(255,170,40,0.95)');
+      og.addColorStop(1, 'rgba(255,110,0,0)');
+      ctx.strokeStyle = og;
+      ctx.lineWidth = heavy ? 4 : 3;
       ctx.beginPath();
       ctx.moveTo(b.x, b.y);
-      ctx.lineTo(b.x - Math.cos(ang) * len * 0.45, b.y - Math.sin(ang) * len * 0.45);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+      const cg = ctx.createLinearGradient(b.x, b.y, b.x - ux * len * 0.6, b.y - uy * len * 0.6);
+      cg.addColorStop(0, '#fffbe0');
+      cg.addColorStop(1, 'rgba(255,220,90,0)');
+      ctx.strokeStyle = cg;
+      ctx.lineWidth = heavy ? 1.8 : 1.3;
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(b.x - ux * len * 0.6, b.y - uy * len * 0.6);
       ctx.stroke();
       ctx.globalCompositeOperation = 'lighter';
-      glow('255,200,110', b.x, b.y, b.key === 'sniper' ? 16 : 9, 0.7);
+      glow('255,200,110', b.x, b.y, heavy ? 14 : 8, 0.6);
     }
   }
   for (const b of G.beams) {
@@ -1095,12 +1110,37 @@ function drawParticles() {
         break;
       case 'flash': {
         const k = p.life / (p.max || 0.05);
-        glow('255,170,70', p.x, p.y, p.size * 4, 0.7 * k);
-        const im = (p.seed || 0) > 0.5 ? IMG.muzzleB : IMG.muzzle;
-        const L = p.size * (2.6 + (p.seed || 0) * 0.8);
-        ctx.globalAlpha = Math.min(1, k * 1.5);
-        spriteAt(im, p.x, p.y, p.a || 0, L, L * 0.9, 0.08);
-        ctx.globalAlpha = 1;
+        glow('255,190,90', p.x, p.y, p.size * 1.8, 0.35 * k);
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.a || 0);
+        const L = p.size * (1.5 + (p.seed || 0) * 0.5);
+        const W = p.size * 0.55;
+        // sharp burst: long forward spike, two angled side spikes, short back flare
+        ctx.fillStyle = '#ff9a1f';
+        ctx.beginPath();
+        ctx.moveTo(-W * 0.4, 0);
+        ctx.lineTo(L * 0.25, -W);
+        ctx.lineTo(L * 0.45, -W * 0.25);
+        ctx.lineTo(L, 0);
+        ctx.lineTo(L * 0.45, W * 0.25);
+        ctx.lineTo(L * 0.25, W);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffe680';
+        ctx.beginPath();
+        ctx.moveTo(-W * 0.2, 0);
+        ctx.lineTo(L * 0.22, -W * 0.55);
+        ctx.lineTo(L * 0.72, 0);
+        ctx.lineTo(L * 0.22, W * 0.55);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fffdf2';
+        ctx.beginPath();
+        ctx.ellipse(L * 0.18, 0, L * 0.2, W * 0.28, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
         break;
       }
       default:
