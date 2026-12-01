@@ -602,9 +602,9 @@ function drawThrusters(s) {
       ctx.fill();
       // hot core
       const cg = ctx.createLinearGradient(0, 3, 0, 3 + L * 0.8);
-      cg.addColorStop(0, `rgba(230,245,255,${k})`);
-      cg.addColorStop(0.5, `rgba(150,210,255,${0.6 * k})`);
-      cg.addColorStop(1, 'rgba(120,180,255,0)');
+      cg.addColorStop(0, `rgba(255,255,240,${k})`);
+      cg.addColorStop(0.45, `rgba(255,238,150,${0.85 * k})`);
+      cg.addColorStop(1, 'rgba(255,190,80,0)');
       ctx.fillStyle = cg;
       ctx.beginPath();
       ctx.moveTo(-w * 0.5, 3);
@@ -621,8 +621,8 @@ function drawThrusters(s) {
           ctx.fill();
         }
       }
-      glow('255,160,70', 0, 3 + L * 0.35, 34 * k, 0.6);
-      glow('255,230,190', 0, 4, 12 * k, 0.9);
+      glow('255,130,40', 0, 3 + L * 0.45, 42 * k, 0.55);
+      glow('255,240,190', 0, 4, 13 * k, 0.95);
     } else if (!s.onGround) {
       // pilot light while gliding
       glow('110,170,255', 0, 4.5, 9, 0.7);
@@ -650,6 +650,16 @@ function drawSoldier(s) {
       ctx.ellipse(cx, gy + 1, 14 * (1 - d / 600), 3.5, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  // soft dark backing so the silhouette separates from busy terrain and sky
+  if (!s.preview) {
+    const by = feet - s.h * 0.55;
+    const rg = ctx.createRadialGradient(cx, by, 2, cx, by, 30);
+    rg.addColorStop(0, 'rgba(8,10,14,0.22)');
+    rg.addColorStop(1, 'rgba(8,10,14,0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(cx - 30, by - 30, 60, 60);
   }
 
   ctx.save();
@@ -1113,18 +1123,24 @@ function drawProjectiles() {
       glow('255,170,70', b.x, b.y, 40, 0.8);
     } else {
       const sp = Math.hypot(b.vx, b.vy) || 1;
-      const len = b.key === 'sniper' ? 70 : b.key === 'shotgun' ? 12 : 22;
+      const len = b.key === 'sniper' ? 90 : b.key === 'shotgun' ? 16 : 32;
       const x1 = b.x - (b.vx / sp) * len;
       const y1 = b.y - (b.vy / sp) * len;
       const g = ctx.createLinearGradient(b.x, b.y, x1, y1);
       g.addColorStop(0, 'rgba(255,240,190,1)');
       g.addColorStop(1, 'rgba(255,180,80,0)');
       ctx.strokeStyle = g;
-      ctx.lineWidth = b.key === 'sniper' ? 2.5 : 1.8;
+      ctx.lineWidth = b.key === 'sniper' ? 3 : 2.2;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(b.x, b.y);
       ctx.lineTo(x1, y1);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,245,0.95)';
+      ctx.lineWidth = b.key === 'sniper' ? 1.4 : 1;
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(b.x - (b.vx / sp) * len * 0.45, b.y - (b.vy / sp) * len * 0.45);
       ctx.stroke();
       glow('255,210,120', b.x, b.y, b.key === 'sniper' ? 18 : 10, 0.8);
     }
@@ -1210,15 +1226,43 @@ function drawParticles() {
       ctx.globalAlpha = Math.min(1, k * 1.4) * 0.8;
       const s = p.size * 2.4;
       ctx.drawImage(softSprite(rgb, rgb), p.x - s / 2, p.y - s / 2, s, s);
-    } else if (p.type === 'debris' || p.type === 'shell') {
+    } else if (p.type === 'shell') {
+      // brass casing: lit cylinder with a dark rim, glinting as it spins
+      ctx.globalAlpha = Math.min(1, k * 2);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot || 0);
+      const bg = ctx.createLinearGradient(-1.6, 0, 1.6, 0);
+      bg.addColorStop(0, '#8a6420');
+      bg.addColorStop(0.45, '#f6d77a');
+      bg.addColorStop(1, '#9c7228');
+      ctx.fillStyle = bg;
+      ctx.fillRect(-1.6, -2.6, 3.2, 5.2);
+      ctx.strokeStyle = 'rgba(40,26,6,0.85)';
+      ctx.lineWidth = 0.6;
+      ctx.strokeRect(-1.6, -2.6, 3.2, 5.2);
+      ctx.fillStyle = '#5a3f10';
+      ctx.fillRect(-1.6, 1.8, 3.2, 0.8);
+      if (Math.sin(p.rot * 3) > 0.7) {
+        ctx.fillStyle = 'rgba(255,255,230,0.9)';
+        ctx.fillRect(-0.5, -2.2, 1, 3);
+      }
+      ctx.restore();
+    } else if (p.type === 'debris' || p.type === 'chip') {
       ctx.globalAlpha = Math.min(1, k * 2);
       ctx.fillStyle = p.color;
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(p.rot || 0);
-      ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * (p.type === 'shell' ? 2 : 1));
-      ctx.fillStyle = 'rgba(255,255,255,0.25)';
-      ctx.fillRect(-p.size / 2, -p.size / 2, p.size, 1);
+      ctx.beginPath();
+      ctx.moveTo(-p.size / 2, -p.size / 2);
+      ctx.lineTo(p.size / 2, -p.size * 0.2);
+      ctx.lineTo(p.size * 0.2, p.size / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(20,14,10,0.7)';
+      ctx.lineWidth = 0.6;
+      ctx.stroke();
       ctx.restore();
     }
   }
@@ -1272,16 +1316,34 @@ function drawParticles() {
         ctx.globalAlpha = 1;
         break;
       case 'flash': {
-        glow('255,220,140', p.x, p.y, p.size * 4, 1);
+        const k = p.life / (p.max || 0.05);
+        glow('255,170,70', p.x, p.y, p.size * 5, 0.8 * k);
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.a || 0);
-        ctx.fillStyle = '#fff6d0';
+        const L = p.size * (1.1 + Math.random() * 0.4);
+        ctx.fillStyle = '#ffb347';
         ctx.beginPath();
-        ctx.moveTo(-2, -p.size * 0.35);
-        ctx.lineTo(p.size * 1.3, 0);
-        ctx.lineTo(-2, p.size * 0.35);
-        ctx.lineTo(p.size * 0.3, 0);
+        ctx.moveTo(-2, -p.size * 0.5);
+        ctx.lineTo(L * 1.45, 0);
+        ctx.lineTo(-2, p.size * 0.5);
+        ctx.lineTo(L * 0.2, 0);
+        ctx.closePath();
+        ctx.fill();
+        // side petals
+        for (const sgn of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(L * 0.15, 0);
+          ctx.lineTo(L * 0.55, sgn * p.size * 0.8);
+          ctx.lineTo(L * 0.5, 0);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.fillStyle = '#fffbe6';
+        ctx.beginPath();
+        ctx.moveTo(-1, -p.size * 0.22);
+        ctx.lineTo(L * 0.95, 0);
+        ctx.lineTo(-1, p.size * 0.22);
         ctx.closePath();
         ctx.fill();
         ctx.restore();
@@ -2010,7 +2072,8 @@ function drawEnemyArrows() {
   const { W, H, safe } = view;
   const left = safe.l + 26;
   const right = W - safe.r - 26;
-  const top = safe.t + Math.max(108, H * 0.27); // stay below the top button row
+  // stay below the top buttons and any kill-feed lines
+  const top = safe.t + Math.max(108, H * 0.27) + Math.min(3, G.feed.length) * 27;
   const bottom = H - safe.b - 26;
   const cx = W / 2 + (p.x + p.w / 2 - cam.x) * cam.scale;
   const cy = H / 2 + (p.y + p.h / 2 - cam.y) * cam.scale;
@@ -2091,27 +2154,136 @@ const hero = {
   walk: 0, spawnProt: 0, jetting: true, thrust: 0.8, thrustAng: 0, lean: 0, reloadT: 0, fireCD: 0, meleeAnim: 0,
   lastHurt: -9, burnT: 0, weapons: [{ key: 'assault', mag: 30, res: 120 }], cur: 0, aim: -0.12, maxHp: 300, hp: 300,
 };
-export function drawHero(c2d, w, h, color, t) {
+// A small floating scrapyard island, drawn in hero-canvas units under the lobby hero.
+function heroIsland(t) {
+  const sway = Math.sin(t * 0.8) * 1.2;
+  ctx.save();
+  ctx.translate(0, 36 + sway);
+  ctx.beginPath();
+  ctx.moveTo(-46, 0);
+  ctx.lineTo(46, 0);
+  ctx.lineTo(38, 10);
+  ctx.lineTo(22, 22);
+  ctx.lineTo(6, 34);
+  ctx.lineTo(-10, 28);
+  ctx.lineTo(-28, 18);
+  ctx.lineTo(-40, 8);
+  ctx.closePath();
+  ctx.fillStyle = '#3B2D25';
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  for (const [x, y, sz, lit] of [[-26, 8, 9, 1], [-4, 14, 11, 0], [18, 8, 9, 1], [6, 26, 7, 0], [-16, 20, 6, 1], [30, 6, 5, 0]]) {
+    ctx.fillStyle = lit ? '#806652' : '#2e231c';
+    ctx.beginPath();
+    ctx.moveTo(x - sz, y + sz * 0.3);
+    ctx.lineTo(x - sz * 0.2, y - sz * 0.7);
+    ctx.lineTo(x + sz, y - sz * 0.1);
+    ctx.lineTo(x + sz * 0.3, y + sz * 0.7);
+    ctx.closePath();
+    ctx.fill();
+  }
+  const sh = ctx.createLinearGradient(0, 0, 0, 34);
+  sh.addColorStop(0, 'rgba(0,0,0,0)');
+  sh.addColorStop(1, 'rgba(0,0,0,0.4)');
+  ctx.fillStyle = sh;
+  ctx.fillRect(-50, 0, 100, 36);
+  ctx.restore();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+  // rusted plate along the top with rivets
+  const mg = ctx.createLinearGradient(0, -2, 0, 5);
+  mg.addColorStop(0, '#c98652');
+  mg.addColorStop(0.4, '#8e4f2c');
+  mg.addColorStop(1, '#5a2e19');
+  ctx.fillStyle = mg;
+  rr(-47, -2, 94, 7, 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#e0a271';
+  for (let x = -40; x <= 40; x += 10) {
+    ctx.beginPath();
+    ctx.arc(x, 1.5, 0.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // props: a barrel and a tire stack
+  ctx.fillStyle = '#b0562a';
+  rr(26, -14, 9, 12, 1.5);
+  ctx.fill();
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(30,14,6,0.5)';
+  ctx.fillRect(26, -10, 9, 1);
+  ctx.fillRect(26, -6, 9, 1);
+  for (const [tx, ty] of [[-36, -5], [-28, -5], [-32, -11]]) {
+    ctx.fillStyle = '#26252a';
+    ctx.beginPath();
+    ctx.ellipse(tx, ty, 4.5, 3.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  // vines
+  ctx.strokeStyle = '#4f7c34';
+  ctx.lineWidth = 1.4;
+  for (const [vx, L] of [[-20, 22], [12, 30], [30, 16]]) {
+    ctx.beginPath();
+    ctx.moveTo(vx, 14);
+    ctx.quadraticCurveTo(vx + 3, 14 + L * 0.6, vx + 1 + Math.sin(t + vx) * 2, 14 + L);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+const heroSparks = [];
+export function drawHero(c2d, w, h, color, t, scene = false) {
   const prev = ctx;
   const prevSolids = G.solids;
   ctx = c2d;
   G.solids = [];
   ctx.clearRect(0, 0, w, h);
-  const sc = Math.min(w, h) / 95;
-  const bob = Math.sin(t * 2.2) * 4;
+  const sc = Math.min(w, h) / (scene ? 128 : 95);
+  // idle hover: a slow bob with a little sway, like riding the jetpack in place
+  const bob = Math.sin(t * 2.2) * 4 + Math.sin(t * 5.3) * 0.8;
   hero.color = color;
   hero.thrust = 0.7 + 0.15 * Math.sin(t * 7);
   hero.thrustAng = Math.sin(t * 0.9) * 0.18;
   hero.lean = Math.sin(t * 0.9) * -0.06;
   hero.aim = -0.12 + Math.sin(t * 0.7) * 0.08;
   ctx.save();
-  ctx.translate(w * 0.5, h * 0.62 + bob);
+  ctx.translate(w * 0.5, h * (scene ? 0.47 : 0.62));
   ctx.scale(sc, sc);
-  // soft spotlight under the hero
+  if (scene) {
+    heroIsland(t);
+    // warm light pool where the exhaust meets the island
+    ctx.globalCompositeOperation = 'lighter';
+    glow('255,150,60', -5, 33, 36, 0.35 + 0.1 * Math.sin(t * 9));
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.translate(0, bob / sc);
   ctx.globalCompositeOperation = 'lighter';
-  glow('255,170,80', 0, 30 - bob / sc, 70, 0.35);
+  glow('255,170,80', 0, 30, 70, scene ? 0.22 : 0.35);
   ctx.globalCompositeOperation = 'source-over';
   drawSoldier(hero);
+  if (scene) {
+    // glowing thruster sparks drifting down from the nozzles
+    if (heroSparks.length < 26 && Math.random() < 0.6) heroSparks.push({ x: -11 + (Math.random() - 0.5) * 4, y: -4, vx: (Math.random() - 0.5) * 10, vy: 18 + Math.random() * 22, life: 0.6 + Math.random() * 0.5, t: 0 });
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = heroSparks.length - 1; i >= 0; i--) {
+      const p = heroSparks[i];
+      p.t += 1 / 60;
+      p.x += p.vx / 60;
+      p.y += p.vy / 60;
+      const k = 1 - p.t / p.life;
+      if (k <= 0) { heroSparks.splice(i, 1); continue; }
+      ctx.fillStyle = `rgba(255,${170 + 70 * k | 0},90,${k})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 0.6 + k * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
   ctx.restore();
   ctx = prev;
   G.solids = prevSolids;

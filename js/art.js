@@ -341,6 +341,74 @@ function drawCrane(g, x, base, h, color, r) {
   g.fillRect(x + dir * jib * 0.8 - 5, base - h + 70, 20, 10);
 }
 
+function drawShed(g, x, base, w, h, color, rim) {
+  // corrugated shed with a pitched roof and a dark doorway
+  g.fillStyle = color;
+  g.beginPath();
+  g.moveTo(x, base);
+  g.lineTo(x, base - h);
+  g.lineTo(x + w * 0.5, base - h - w * 0.18);
+  g.lineTo(x + w, base - h);
+  g.lineTo(x + w, base);
+  g.closePath();
+  g.fill();
+  g.fillStyle = rim;
+  for (let k = x + 6; k < x + w - 4; k += 8) g.fillRect(k, base - h + 4, 2, h - 4);
+  g.fillStyle = 'rgba(0,0,0,0.25)';
+  g.fillRect(x + w * 0.35, base - h * 0.62, w * 0.3, h * 0.62);
+}
+
+function drawGear(g, x, y, rad, color, teeth = 10) {
+  g.fillStyle = color;
+  g.beginPath();
+  for (let i = 0; i < teeth * 2; i++) {
+    const a = (i / (teeth * 2)) * Math.PI * 2;
+    const rr = i % 2 ? rad : rad * 1.18;
+    const a2 = a + Math.PI / (teeth * 2);
+    g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    g.lineTo(x + Math.cos(a2) * rr, y + Math.sin(a2) * rr);
+  }
+  g.closePath();
+  g.arc(x, y, rad * 0.38, 0, Math.PI * 2, true);
+  g.fill('evenodd');
+}
+
+function drawContainer(g, x, y, w, h, ang, color, rim) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(ang);
+  g.fillStyle = color;
+  g.fillRect(-w / 2, -h, w, h);
+  g.fillStyle = rim;
+  for (let k = -w / 2 + 5; k < w / 2 - 3; k += 7) g.fillRect(k, -h + 3, 2, h - 6);
+  g.fillRect(-w / 2, -h, w, 2);
+  g.restore();
+}
+
+function palmSilhouette(g, x, base, h, col, r) {
+  const lean = (r() - 0.5) * 60;
+  g.strokeStyle = col;
+  g.lineWidth = 9;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(x, base);
+  g.quadraticCurveTo(x + lean * 0.2, base - h / 2, x + lean, base - h);
+  g.stroke();
+  g.fillStyle = col;
+  // weathered: fewer, drooping fronds
+  for (let k = 0; k < 5; k++) {
+    const a = -Math.PI / 2 + (k - 2) * 0.7;
+    const L = 55 + r() * 20;
+    const tx = x + lean;
+    const ty = base - h;
+    g.beginPath();
+    g.moveTo(tx, ty);
+    g.quadraticCurveTo(tx + Math.cos(a) * L * 0.5, ty + Math.sin(a) * L * 0.5 - 10, tx + Math.cos(a) * L, ty + Math.sin(a) * L * 0.4 + L * 0.45);
+    g.quadraticCurveTo(tx + Math.cos(a) * L * 0.5, ty + Math.sin(a) * L * 0.5 + 6, tx, ty);
+    g.fill();
+  }
+}
+
 const backdropCache = new Map();
 
 export function backdrop(map) {
@@ -355,69 +423,99 @@ export function backdrop(map) {
   const T = map.theme || {};
 
   if (T.jungle) {
-    // Far: soft rolling hills fading into haze.
+    // Far: hazy hills crowned by the silhouettes of a scrapyard: cranes, sheds, gears.
     {
       const { c, g } = makeCanvas(W * RES, H * RES);
       g.scale(RES, RES);
       const base = H - 120;
       const p1 = r() * 6;
       const p2 = r() * 6;
-      g.fillStyle = T.far;
+      const col = T.far;
+      const rim = hexA(skyLow, 0.18);
+      const hill = (x) => base - 150 - 90 * Math.sin(x * 0.0021 + p1) - 45 * Math.sin(x * 0.0057 + p2);
+      g.fillStyle = col;
+      for (let i = 0; i < W / 700; i++) {
+        const x = r() * W;
+        drawCrane(g, x, hill(x) + 20, 230 + r() * 140, col, r);
+      }
+      for (let x = 60; x < W; x += 220 + r() * 320) {
+        const k = r();
+        if (k < 0.45) drawShed(g, x, hill(x) + 30, 90 + r() * 90, 50 + r() * 40, col, rim);
+        else if (k < 0.7) drawGear(g, x, hill(x) - 10, 30 + r() * 40, col, 9 + ((r() * 5) | 0));
+        else drawContainer(g, x, hill(x) + 20, 120, 46, (r() - 0.5) * 0.3, col, rim);
+      }
+      g.fillStyle = col;
       g.beginPath();
       g.moveTo(0, H);
-      for (let x = 0; x <= W; x += 20) g.lineTo(x, base - 200 - 120 * Math.sin(x * 0.0021 + p1) - 60 * Math.sin(x * 0.0057 + p2));
+      for (let x = 0; x <= W; x += 20) g.lineTo(x, hill(x));
       g.lineTo(W, H);
       g.closePath();
       g.fill();
-      const fog = g.createLinearGradient(0, base - 380, 0, H);
-      fog.addColorStop(0, hexA(skyLow, 0.0));
-      fog.addColorStop(1, hexA(skyLow, 0.45));
+      const fog = g.createLinearGradient(0, base - 420, 0, H);
+      fog.addColorStop(0, hexA(skyLow, 0.12));
+      fog.addColorStop(1, hexA(skyLow, 0.5));
       g.fillStyle = fog;
       g.fillRect(0, 0, W, H);
-      layers.push({ canvas: c, f: 0.22, baseRow: 120, hz: 0.5, fill: T.far, H });
+      layers.push({ canvas: c, f: 0.22, baseRow: 120, hz: 0.5, fill: col, H });
     }
-    // Mid: jungle canopy of spiky bushes and palm silhouettes.
+    // Mid: scrap heaps of containers, wrecked cars, tires and girders, with a few
+    // weathered palms pushing through.
     {
       const { c, g } = makeCanvas(W * RES, H * RES);
       g.scale(RES, RES);
       const base = H - 80;
       const col = T.mid;
-      g.fillStyle = col;
-      g.fillRect(0, base - 60, W, H);
-      for (let x = -40; x < W + 60; x += 30 + r() * 36) {
-        const rad = 34 + r() * 46;
-        const y = base - 60 - r() * 70;
-        g.beginPath();
-        g.arc(x, y, rad, 0, Math.PI * 2);
-        g.arc(x + rad * 0.6, y + rad * 0.3, rad * 0.7, 0, Math.PI * 2);
-        g.fill();
-        g.fillRect(x - 4, y, 8, base - y);
+      const detail = hexA('#000000', 0.16);
+      const rim = hexA(skyLow, 0.16);
+      const pts = heapOutline(r, 0, W, base, 170, 90);
+      for (let i = 0; i < W / 520; i++) palmSilhouette(g, r() * W, base - 60, 180 + r() * 120, col, r);
+      for (let i = 0; i < W / 380; i++) {
+        const [px, py] = pts[(r() * pts.length) | 0];
+        drawContainer(g, px, py + 18, 110 + r() * 40, 44, (r() - 0.5) * 0.5, col, rim);
       }
-      for (let i = 0; i < W / 260; i++) {
-        const x = r() * W;
-        const h = 160 + r() * 140;
-        g.strokeStyle = col;
-        g.lineWidth = 10;
-        g.beginPath();
-        g.moveTo(x, base);
-        g.quadraticCurveTo(x + 10, base - h / 2, x + (r() - 0.5) * 60, base - h);
-        g.stroke();
-        const tx = x + (r() - 0.5) * 60;
-        const ty = base - h;
-        g.fillStyle = col;
-        for (let k = 0; k < 7; k++) {
-          const a = -Math.PI / 2 + (k - 3) * 0.5;
-          const L = 60 + r() * 20;
-          g.beginPath();
-          g.moveTo(tx, ty);
-          g.quadraticCurveTo(tx + Math.cos(a) * L * 0.5, ty + Math.sin(a) * L * 0.5 - 14, tx + Math.cos(a) * L, ty + Math.sin(a) * L * 0.5 + L * 0.35);
-          g.quadraticCurveTo(tx + Math.cos(a) * L * 0.5, ty + Math.sin(a) * L * 0.5 + 4, tx, ty);
-          g.fill();
+      g.fillStyle = col;
+      g.beginPath();
+      g.moveTo(0, H);
+      for (const [px, py] of pts) g.lineTo(px, py);
+      g.lineTo(W, H);
+      g.closePath();
+      g.fill();
+      g.save();
+      g.clip();
+      for (let i = 0; i < W / 80; i++) {
+        const px = r() * W;
+        const py = base - r() * 160;
+        const k = r();
+        if (k < 0.35) drawCar(g, px, py, 0.8 + r() * 0.7, (r() - 0.5) * 0.9, detail);
+        else if (k < 0.65) drawTire(g, px, py, 8 + r() * 12, detail);
+        else if (k < 0.8) drawGear(g, px, py, 10 + r() * 14, detail, 8);
+        else {
+          g.save();
+          g.translate(px, py);
+          g.rotate((r() - 0.5) * 2);
+          g.fillStyle = detail;
+          g.fillRect(-60, -4, 120, 8);
+          g.restore();
         }
       }
+      g.restore();
+      g.fillStyle = col;
+      for (let i = 0; i < W / 420; i++) {
+        const [px, py] = pts[(r() * pts.length) | 0];
+        g.save();
+        g.translate(px, py + 10);
+        g.rotate(-0.4 - r() * 0.9);
+        g.fillRect(0, -3, 50 + r() * 70, 6);
+        g.restore();
+      }
+      g.strokeStyle = hexA(skyLow, 0.3);
+      g.lineWidth = 3;
+      g.beginPath();
+      pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+      g.stroke();
       const haze = g.createLinearGradient(0, base - 260, 0, H);
-      haze.addColorStop(0, hexA(skyLow, 0.05));
-      haze.addColorStop(1, hexA(skyLow, 0.18));
+      haze.addColorStop(0, hexA(skyLow, 0.04));
+      haze.addColorStop(1, hexA(skyLow, 0.16));
       g.fillStyle = haze;
       g.fillRect(0, 0, W, H);
       layers.push({ canvas: c, f: 0.48, baseRow: 80, hz: 0.7, fill: col, H });
