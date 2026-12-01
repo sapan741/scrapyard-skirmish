@@ -17,7 +17,8 @@
   border: 0;
   border-radius: 14px;
   color: var(--bone);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -2px 0 rgba(0, 0, 0, 0.22), 0 4px 0 #0a1319, 0 8px 16px rgba(0, 0, 0, 0.35);
+  /* metallic bevel: bright top lip, fine inner border, dark lower lip, then the drop */
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 0 0 2px rgba(0, 0, 0, 0.18), inset 0 -2px 0 rgba(0, 0, 0, 0.25), 0 4px 0 #0a1319, 0 8px 16px rgba(0, 0, 0, 0.35);
 }
 
 /* recessed well: where guns, avatars and numbers are displayed */
@@ -66,7 +67,24 @@
 .xpbar.wide { width: 100%; height: 12px; margin: 6px 0 4px; }
 .xpbar i { display: block; height: 100%; width: 0; background: linear-gradient(180deg, var(--amber-hi), var(--amber)); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.15); }
 .icon-btn { width: 48px; height: 48px; display: grid; place-items: center; padding: 0; color: var(--bone); }
-.lobby-logo { text-align: center; pointer-events: none; }
+.lobby-logo { text-align: center; pointer-events: none; justify-self: center; }
+/* the logo sits on a distressed, riveted dark-steel badge so it reads against bright sky */
+.lobby-logo, .loading .logo {
+  position: relative; display: inline-block; padding: 8px 22px 9px;
+  border-radius: 12px;
+  background:
+    radial-gradient(circle at 10px 10px, #c7ced4 0 2px, #3a454e 2.5px, transparent 3.5px),
+    radial-gradient(circle at calc(100% - 10px) 10px, #c7ced4 0 2px, #3a454e 2.5px, transparent 3.5px),
+    radial-gradient(circle at 10px calc(100% - 10px), #c7ced4 0 2px, #3a454e 2.5px, transparent 3.5px),
+    radial-gradient(circle at calc(100% - 10px) calc(100% - 10px), #c7ced4 0 2px, #3a454e 2.5px, transparent 3.5px),
+    repeating-linear-gradient(-28deg, rgba(255, 255, 255, 0.025) 0 3px, transparent 3px 9px),
+    linear-gradient(180deg, #4a5862, #2b363e 45%, #1c242a);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 0 0 2px rgba(0, 0, 0, 0.35), inset 0 -3px 0 rgba(0, 0, 0, 0.3), 0 5px 0 #0b1013, 0 10px 22px rgba(0, 0, 0, 0.45);
+}
+.lobby-logo .l1, .lobby-logo .l2, .loading .logo .l1, .loading .logo .l2 {
+  -webkit-text-stroke: 3px #14100a; paint-order: stroke fill;
+}
+.lobby-logo .lobby-ver { position: absolute; left: 0; right: 0; top: 100%; margin-top: 8px; }
 .lobby-logo .l1, .lobby-logo .l2 { font-size: clamp(22px, 3.6vw, 40px); }
 .lobby-ver { display: block; margin-top: 6px; font-size: 13px; font-weight: 700; color: rgba(246, 238, 216, 0.75); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
 .coins { display: flex; align-items: center; gap: 8px; padding: 8px 16px 8px 10px; font-family: var(--display); font-weight: 400; font-size: 19px; font-variant-numeric: tabular-nums; }
@@ -152,6 +170,7 @@
 /* armory: each gun sits in a lit display case */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; padding: 2px 2px 10px; }
 .card { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.card.equipped canvas { background: radial-gradient(ellipse at 50% 60%, rgba(255, 190, 70, 0.55), rgba(255, 170, 40, 0.12) 45%, rgba(255, 170, 40, 0) 70%), linear-gradient(180deg, #0b151b, #152634); }
 .card.equipped { box-shadow: inset 0 0 0 2px var(--amber), inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 0 #0a1319, 0 8px 16px rgba(0, 0, 0, 0.35); }
 .card h4 { margin: 0; text-align: center; font-family: var(--display); font-weight: 400; font-size: 22px; line-height: 1; }
 .card .tag { text-align: center; font-size: 15px; font-weight: 700; color: var(--moss-hi); margin-top: -4px; }

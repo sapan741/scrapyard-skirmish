@@ -117,7 +117,7 @@ function paintCrate(c, open) {
 export function tickUI(t) {
   if (current === 'menu') {
     const f = fit($('hero'));
-    if (f) drawHero(f.g, f.w, f.h, settings.color, t);
+    if (f) drawHero(f.g, f.w, f.h, settings.color, t, true);
     const a = fit($('avatar-mini'));
     if (a) drawHero(a.g, a.w, a.h * 1.08, settings.color, t * 0.4);
     const ta = fit($('tile-avatar'));

@@ -3,7 +3,7 @@ import { BODY, MATCH, WEAPONS, NADES, NADE_TYPES, SKILL, MELEE } from './config.
 import { rand, pick } from './util.js';
 import { segRect, rayWall, los, overlapSolid, boxPhys } from './physics.js';
 import { Snd } from './audio.js';
-import { sparks, smoke, fire, debris, shell, flash, explosionFx, shakeAt, particle, decal } from './fx.js';
+import { sparks, smoke, fire, debris, shell, flash, explosionFx, shakeAt, particle, decal, impact } from './fx.js';
 
 export function isEnemy(a, b) {
   if (!a || !b || a === b) return false;
@@ -495,7 +495,7 @@ export function updateBullets(dt) {
         }
       } else if (b.kind === 'rocket') explode(bx, by, b.owner, 'rocket');
       else if (b.kind === 'flame') smoke(bx, by, 1, 6);
-      else { sparks(bx, by, 4); decal(hx, hy, 'hole', b.key === 'sniper' ? 4 : 2.6); }
+      else { const sp2 = Math.hypot(b.vx, b.vy) || 1; impact(bx, by, -b.vx / sp2, -b.vy / sp2); decal(hx, hy, 'hole', b.key === 'sniper' ? 4 : 2.6); }
       B.splice(i, 1);
       continue;
     }

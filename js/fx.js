@@ -44,6 +44,17 @@ export function shell(x, y, dir) {
   particle({ type: 'shell', x, y, vx: -dir * rand(60, 140), vy: rand(-220, -120), life: 0.6, size: 2, color: '#d9b45a', g: 1400, rot: 0, vr: rand(-20, 20) });
 }
 
+// Bullet hitting terrain: hot sparks, chips of rock and a puff of dust.
+export function impact(x, y, nx = 0, ny = -1) {
+  sparks(x, y, 6, '#ffe7a0', 320);
+  for (let i = 0; i < 4; i++) {
+    const a = Math.atan2(ny, nx) + rand(-0.9, 0.9);
+    const s = rand(90, 220);
+    particle({ type: 'chip', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 60, life: rand(0.35, 0.6), size: rand(2.5, 4), color: Math.random() < 0.5 ? '#6a5442' : '#a19b8f', g: 1200, rot: rand(0, 6), vr: rand(-18, 18) });
+  }
+  particle({ type: 'smoke', x, y, vx: nx * 30, vy: ny * 30 - 15, life: rand(0.35, 0.6), size: rand(4, 7), color: 'rgba(160,140,115,', g: 0 });
+}
+
 export function flash(x, y, a, size = 12) {
   particle({ type: 'flash', x, y, vx: 0, vy: 0, life: 0.05, size, a, color: '#fff3c4', g: 0 });
 }
@@ -114,8 +125,9 @@ export function exhaust(x, y, ex, ey, svx, svy, k) {
   const dx = ex * Math.cos(jit) - ey * Math.sin(jit);
   const dy = ex * Math.sin(jit) + ey * Math.cos(jit);
   particle({ type: 'fire', x, y, vx: dx * sp + svx * 0.35, vy: dy * sp + svy * 0.35, life: rand(0.1, 0.2), size: rand(4.5, 7) * (0.7 + 0.3 * k), color: '#ff9a3c', g: 0 });
-  if (Math.random() < 0.12) {
-    particle({ type: 'smoke', x: x + dx * 14, y: y + dy * 14, vx: dx * sp * 0.25 + svx * 0.2, vy: dy * sp * 0.25 + svy * 0.2 - 20, life: rand(0.4, 0.8), size: rand(4, 7), color: 'rgba(150,140,130,', g: 0 });
+  // fading smoke trail that lingers behind the flame
+  if (Math.random() < 0.22) {
+    particle({ type: 'smoke', x: x + dx * 16, y: y + dy * 16, vx: dx * sp * 0.2 + svx * 0.15, vy: dy * sp * 0.2 + svy * 0.15 - 25, life: rand(0.5, 1.0), size: rand(4, 8), color: 'rgba(150,140,130,', g: 0 });
   }
 }
 
