@@ -1,5 +1,5 @@
 import { G, cam, view, resetWorld, message } from './state.js';
-import { SPEEDS, PHYS, BODY, MATCH, WEAPONS, BOT_NAMES, FFA_COLORS, TEAM_COLORS, SURV_COLOR, SURV_POOL, NADES, NADE_TYPES, BOT_PACE, BOT_JET } from './config.js';
+import { SPEEDS, ONLINE_SPEED, PHYS, BODY, MATCH, WEAPONS, BOT_NAMES, FFA_COLORS, TEAM_COLORS, SURV_COLOR, SURV_POOL, NADES, NADE_TYPES, BOT_PACE, BOT_JET } from './config.js';
 import { MAPS } from './maps.js';
 import { clamp, approach, shuffle, pick, store, lerp } from './util.js';
 import { moveBody, overlapSolid } from './physics.js';
@@ -277,13 +277,13 @@ function spawnWaveBot() {
 // Online match: every human from the room roster plus bots to fill, all on the server.
 export function startNetMatch(cfg) {
   resetWorld();
-  G.settings = { mode: cfg.mode, map: '0', speed: 'normal', skill: String(cfg.skill ?? 1) };
+  G.settings = { mode: cfg.mode, map: '0', speed: 'fast', skill: String(cfg.skill ?? 1) };
   G.mode = cfg.mode === 'tdm' ? 'tdm' : 'ffa';
   G.map = MAPS[0];
   G.solids = G.map.solids;
   G.spots = G.map.spots.map((s) => ({ ...s, active: true, timer: 0 }));
   G.clock = cfg.time || MATCH.time;
-  G.speed = SPEEDS.normal;
+  G.speed = ONLINE_SPEED;
   const humans = cfg.players || [];
   const nb = Math.max(0, Math.min(10 - humans.length, cfg.bots ?? 0));
   const names = shuffle(BOT_NAMES);

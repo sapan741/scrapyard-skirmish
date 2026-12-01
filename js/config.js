@@ -1,4 +1,4 @@
-export const VERSION = '3.25.1';
+export const VERSION = '3.25.2';
 
 export const PHYS = {
   GRAV: 1375,
@@ -19,6 +19,8 @@ export const PHYS = {
 
 // Simulation speed presets; timers (respawn, match clock) always run in real seconds.
 export const SPEEDS = { slow: 0.68, normal: 0.8, fast: 1 };
+// online matches always run at full speed
+export const ONLINE_SPEED = 1;
 
 export const BODY = { W: 22, H: 42, CH: 30, HEAD: 12 };
 
