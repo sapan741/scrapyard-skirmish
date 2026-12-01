@@ -952,7 +952,11 @@ function drawProjectiles() {
     ctx.translate(n.x, n.y);
     ctx.rotate(n.spin);
     const im = IMG[`nade_${n.type}`];
-    if (im && !im.stub && im.width) ctx.drawImage(im, -6.5, -7.5, 13, 14.5);
+    if (im && !im.stub && im.width) {
+      const nh = 15;
+      const nw = (im.width / im.height) * nh;
+      ctx.drawImage(im, -nw / 2, -nh / 2, nw, nh);
+    }
     ctx.restore();
     if (n.type === 'prox' && n.stuck) {
       const armed = n.arm <= 0;
