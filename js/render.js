@@ -493,18 +493,24 @@ function groundBelow(x, feet) {
   return t < 1 ? feet + 1 + 230 * t : Infinity;
 }
 
+const INK = '#1f1a14';
+
+// Limbs are inked like the terrain: a dark outline stroke under the coloured one.
 function limb(x0, y0, x1, y1, w, col) {
-  ctx.strokeStyle = col;
-  ctx.lineWidth = w;
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(x0, y0);
   ctx.lineTo(x1, y1);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = w + 2.4;
+  ctx.stroke();
+  ctx.strokeStyle = col;
+  ctx.lineWidth = w;
   ctx.stroke();
 }
 
 // leg in facing-right local space; returns nothing
-function leg(hx, hy, thigh, knee, col, bootCol) {
+function leg(hx, hy, thigh, knee, col, bootCol, pad) {
   const kx = hx + Math.sin(thigh) * 9.5;
   const ky = hy + Math.cos(thigh) * 9.5;
   const sa = thigh - knee;
@@ -512,11 +518,26 @@ function leg(hx, hy, thigh, knee, col, bootCol) {
   const fy = ky + Math.cos(sa) * 9.5;
   limb(hx, hy, kx, ky, 6, col);
   limb(kx, ky, fx, fy, 5.5, col);
+  // knee pad (trooper) or joint cap (robot)
+  if (pad) {
+    ctx.fillStyle = pad;
+    ctx.beginPath();
+    ctx.arc(kx + 0.6, ky, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+  // boot with a sole
   ctx.fillStyle = bootCol;
-  rr(fx - 3, fy - 3, 8, 5, 2);
+  rr(fx - 3.2, fy - 3.4, 8.6, 5.6, 2.2);
   ctx.fill();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.fillRect(fx - 2, fy - 2.6, 5, 1);
 }
-
 
 // Gimballed nozzles with layered, throttle-driven exhaust.
 function drawThrusters(s) {
@@ -643,7 +664,7 @@ function drawSoldier(s) {
   const pants = robot ? '#808a94' : '#1f2833';
   const pantsBack = robot ? '#5b646d' : '#171d25';
   const boots = robot ? '#2e3338' : '#0f1216';
-  const edge = hero ? 2 : 1.2;
+  const edge = hero ? 2.2 : 1.8;
 
   // pose
   const moving = s.onGround && Math.abs(s.vx) > 20;
@@ -669,7 +690,7 @@ function drawSoldier(s) {
   ctx.translate(0, -hipY);
 
   // back leg
-  leg(-1.5, hipY, thighs[1][0], thighs[1][1], pantsBack, boots);
+  leg(-1.5, hipY, thighs[1][0], thighs[1][1], pantsBack, boots, robot ? '#9aa3ad' : '#2c3440');
 
   // jetpack: twin fuel tanks on a back frame
   const jx = -13;
@@ -682,8 +703,8 @@ function drawSoldier(s) {
     ctx.fillStyle = jg;
     rr(tx, jy, 4.5, 18, 2.2);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
-    ctx.lineWidth = 0.9;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.3;
     ctx.stroke();
   }
   ctx.fillStyle = '#2b3036';
@@ -708,8 +729,8 @@ function drawSoldier(s) {
     ctx.fillStyle = tg;
     rr(-7.5, torsoTop, 15, hipY - torsoTop + 2, 2);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(8,10,14,0.7)';
-    ctx.lineWidth = edge;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.8;
     ctx.stroke();
     ctx.fillStyle = base;
     ctx.fillRect(-7.5, torsoTop + 3, 15, 3);
@@ -734,9 +755,18 @@ function drawSoldier(s) {
     ctx.fillStyle = tg;
     rr(-7.5, torsoTop, 15, hipY - torsoTop + 2, 4);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(8,10,14,0.85)';
-    ctx.lineWidth = edge;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
     ctx.stroke();
+    // vest pouches
+    for (const px of [-6.5, -1.5]) {
+      ctx.fillStyle = shade(base, -35);
+      rr(px, hipY - 9, 4.2, 5, 1.2);
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+    }
     ctx.fillStyle = 'rgba(0,0,0,0.22)';
     rr(-4, torsoTop + 4, 10, 7, 2);
     ctx.fill();
@@ -753,7 +783,7 @@ function drawSoldier(s) {
   }
 
   // front leg
-  leg(1.5, hipY, thighs[0][0], thighs[0][1], pants, boots);
+  leg(1.5, hipY, thighs[0][0], thighs[0][1], pants, boots, robot ? '#b8c0c8' : '#39424e');
 
   if (robot) {
     // head: boxy sensor unit with an antenna and a glowing eye slit
@@ -766,7 +796,7 @@ function drawSoldier(s) {
     ctx.fillStyle = hg;
     rr(-6.5, headY - 7.5, 14, 12.5, 2.5);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(8,10,14,0.75)';
+    ctx.strokeStyle = INK;
     ctx.lineWidth = edge;
     ctx.stroke();
     ctx.strokeStyle = '#2e3338';
@@ -811,7 +841,7 @@ function drawSoldier(s) {
     ctx.beginPath();
     ctx.arc(0.5, headY, 8, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(8,10,14,0.9)';
+    ctx.strokeStyle = INK;
     ctx.lineWidth = edge;
     ctx.stroke();
     ctx.fillStyle = '#d6372b';
