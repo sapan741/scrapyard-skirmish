@@ -1,6 +1,6 @@
 {
   "name": "scrapyard-skirmish",
-  "version": "3.20.2",
+  "version": "3.21.0",
   "private": true,
   "description": "Jetpack arena shooter for phone and desktop browsers.",
   "type": "module",

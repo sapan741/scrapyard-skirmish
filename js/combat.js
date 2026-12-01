@@ -1,5 +1,5 @@
 import { G, cam, message } from './state.js';
-import { BODY, MATCH, WEAPONS, NADES, NADE_TYPES, SKILL, MELEE } from './config.js';
+import { BODY, MATCH, WEAPONS, NADES, NADE_TYPES, SKILL, MELEE, GUN_VIEW } from './config.js';
 import { rand, pick } from './util.js';
 import { segRect, rayWall, los, overlapSolid, boxPhys } from './physics.js';
 import { Snd } from './audio.js';
@@ -214,8 +214,9 @@ export function tryFire(s) {
       });
     }
   }
-  const mx = sh.x + Math.cos(ang) * (d.len + 10);
-  const my = sh.y + Math.sin(ang) * (d.len + 10);
+  const reach = 9 + d.len * GUN_VIEW.scale + 4;
+  const mx = sh.x + Math.cos(ang) * reach;
+  const my = sh.y + GUN_VIEW.drop + 2 + Math.sin(ang) * reach;
   if (d.proj === 'flame') fire(mx, my, 1, 6);
   else {
     flash(mx, my, ang, d.proj === 'rocket' ? 18 : 12);
