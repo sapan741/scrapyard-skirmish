@@ -115,6 +115,17 @@ export function moveBody(b, dt) {
   for (let i = 0; i < vsteps; i++) {
     b.y += sy;
     if (over(b)) {
+      // rising into a small lip: slip sideways around it instead of sticking under it
+      if (sy < 0) {
+        let slid = false;
+        for (const d of b.hitWall ? [-b.hitWall] : [-1, 1]) {
+          for (let off = 1; off <= 6 && !slid; off++) {
+            if (!overlapSolid(b.x + d * off, b.y, b.w, b.h)) { b.x += d * off; slid = true; }
+          }
+          if (slid) break;
+        }
+        if (slid) continue;
+      }
       b.y -= sy;
       if (sy > 0) b.onGround = true;
       else b.hitCeil = true;
