@@ -23,16 +23,36 @@ function rr(x, y, w, h, r) {
   ctx.closePath();
 }
 
+const DISPLAY_FONT = 'Lilita, "Arial Rounded MT Bold", ui-rounded, system-ui, sans-serif';
+const BODY_FONT = '"Barlow C", "Arial Narrow", ui-sans-serif, system-ui, sans-serif';
+
+// Text is drawn with a hard dark outline rather than a soft shadow, so it stays sharp
+// and readable over any part of the map. Heavy weights use the chunky display face.
 function text(str, x, y, size = 14, color = '#fff', align = 'left', weight = 700, shadow = true) {
-  ctx.font = `${weight} ${size}px ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  shadow = shadow !== 'none'; // every HUD label gets the outline; pass 'none' to skip it
+  const display = weight >= 900;
+  ctx.font = display ? `${Math.round(size * 1.05)}px ${DISPLAY_FONT}` : `${weight >= 800 ? 800 : 700} ${Math.round(size * 1.12)}px ${BODY_FONT}`;
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
   if (shadow) {
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
-    ctx.fillText(str, x + 1, y + 1.5);
+    ctx.lineJoin = 'round';
+    ctx.miterLimit = 2;
+    ctx.lineWidth = Math.max(2.5, size * 0.22);
+    ctx.strokeStyle = 'rgba(10,14,18,0.92)';
+    ctx.strokeText(str, x, y);
   }
   ctx.fillStyle = color;
   ctx.fillText(str, x, y);
+}
+
+// HUD panel: light glass with a crisp white rim, so nothing behind looks smeared.
+function hudPanel(x, y, w, h, r = 9) {
+  ctx.fillStyle = 'rgba(200,215,222,0.2)';
+  rr(x, y, w, h, r);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
 }
 
 function shade(hex, amt) {
@@ -962,7 +982,7 @@ function drawSoldier(s) {
   if (s !== G.player && !s.preview) {
     const friendly = G.mode === 'tdm' && G.player && s.team === G.player.team;
     const top = s.y - (crouch ? 14 : 10);
-    ctx.font = '700 10px ui-sans-serif, system-ui, sans-serif';
+    ctx.font = `700 11px ${BODY_FONT}`;
     const tw = ctx.measureText(s.name).width + 10;
     ctx.fillStyle = 'rgba(8,10,14,0.55)';
     rr(cx - tw / 2, top - 22, tw, 13, 6);
@@ -1392,7 +1412,7 @@ export function renderMenuScene(t, map) {
 
 // ---------- HUD ----------
 function bar(x, y, w, h, frac, color, label) {
-  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.fillStyle = 'rgba(12,18,22,0.75)';
   rr(x, y, w, h, h / 2);
   ctx.fill();
   if (frac > 0) {
@@ -1400,7 +1420,7 @@ function bar(x, y, w, h, frac, color, label) {
     rr(x, y, Math.max(h, w * clamp(frac, 0, 1)), h, h / 2);
     ctx.fill();
   }
-  if (label) text(label, x + 6, y + h / 2, Math.max(9, h - 3), '#fff', 'left', 800, false);
+  if (label) text(label, x + 6, y + h / 2, Math.max(9, h - 2), '#fff', 'left', 800, true);
 }
 
 function heartIcon(x, y, r, col) {
@@ -1432,12 +1452,7 @@ function drawTopLeft(hud) {
   const x = W * 0.262;
   const pw = W * 0.42 - x;
   const h = 46;
-  ctx.fillStyle = 'rgba(10,14,20,0.66)';
-  rr(x, T, pw, h, 9);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
+  hudPanel(x, T, pw, h, 9);
   const bx = x + 24;
   const bw = pw - 24 - 40;
   const hf = Math.max(0, p.hp / p.maxHp);
@@ -1464,9 +1479,7 @@ function drawTopLeft(hud) {
   const ny = T + h + 5;
   const t = p.nadeType;
   const sw = 74;
-  ctx.fillStyle = 'rgba(10,14,20,0.66)';
-  rr(x, ny, sw, 24, 8);
-  ctx.fill();
+  hudPanel(x, ny, sw, 24, 8);
   const col = t === 'frag' ? '#6f9a5a' : t === 'gas' ? '#c8d65a' : '#9aa1aa';
   const gg = ctx.createRadialGradient(x + 11, ny + 10, 1, x + 13, ny + 12, 7);
   gg.addColorStop(0, '#ffffff');
@@ -1504,9 +1517,7 @@ function drawTopCenter(hud) {
   const cx = W / 2;
   const T = safe.t + 4;
   const pw = 128;
-  ctx.fillStyle = 'rgba(10,14,20,0.66)';
-  rr(cx - pw / 2, T, pw, 22, 8);
-  ctx.fill();
+  hudPanel(cx - pw / 2, T, pw, 22, 8);
   hud.push({ id: 'board', x: cx - pw / 2, y: T, w: pw, h: 22 });
   const y = T + 11;
   if (G.mode === 'surv') {
@@ -1527,37 +1538,29 @@ function drawTopCenter(hud) {
   }
 }
 
+function feedLine(f) {
+  // "Rook killed Vexa", with each name in its soldier's colour
+  if (f.a) return [[f.a, f.ac], [f.head ? ' headshot ' : ' killed ', f.head ? '#ff8a6a' : '#ffffff'], [f.v, f.vc]];
+  const how = f.w === 'Fell' ? ' fell off the map' : f.w === 'Sludge' ? ' sank in the sludge' : f.w === 'Flamer' ? ' burned up' : ' blew himself up';
+  return [[f.v, f.vc], [how, '#ffffff']];
+}
+
 function drawFeed(y0) {
-  const { W, safe } = view;
-  let y = y0 + 8;
-  const R = W - safe.r - 12;
-  ctx.font = '700 11px ui-sans-serif, system-ui, sans-serif';
-  for (const f of G.feed) {
-    ctx.globalAlpha = Math.min(1, f.t);
-    const gunKey = f.k && WEAPONS[f.k] ? f.k : null;
-    const tag = gunKey ? (f.head ? 'HS' : '') : `[${f.w}${f.head ? ' HS' : ''}]`;
-    const vw = ctx.measureText(f.v).width;
-    const tw = ctx.measureText(tag).width + (gunKey ? 30 : 0);
-    const aw = f.a ? ctx.measureText(f.a).width : 0;
-    const total = aw + tw + vw + (f.a ? 12 : 6);
-    ctx.fillStyle = 'rgba(0,0,0,0.4)';
-    rr(R - total - 8, y - 9, total + 8, 18, 5);
-    ctx.fill();
-    let x = R - 4;
-    text(f.v, x, y, 11, f.vc, 'right', 700, false);
-    x -= vw + 4;
-    if (gunKey) {
-      const gl = WEAPONS[gunKey].len;
-      const sc = 22 / (gl + 20);
-      ctx.save();
-      ctx.translate(x - 4 - (gl + 2) * sc, y + 1);
-      drawGun(gunKey, sc);
-      ctx.restore();
-      if (tag) text(tag, x - 30, y, 11, '#ff8a7a', 'right', 800, false);
-    } else text(tag, x, y, 11, f.head ? '#ff8a7a' : '#cfcfcf', 'right', 700, false);
-    x -= tw + 4;
-    if (f.a) text(f.a, x, y, 11, f.ac, 'right', 700, false);
-    y += 21;
+  const { W } = view;
+  let y = y0;
+  const size = Math.max(14, Math.min(19, W * 0.021));
+  const lines = G.feed.slice(-3).reverse();
+  for (const f of lines) {
+    ctx.globalAlpha = Math.min(1, f.t * 1.5);
+    const parts = feedLine(f);
+    ctx.font = `${Math.round(size * 1.05)}px ${DISPLAY_FONT}`;
+    const widths = parts.map(([t]) => ctx.measureText(t).width);
+    let x = W / 2 - widths.reduce((a, b) => a + b, 0) / 2;
+    parts.forEach(([t, c], i) => {
+      text(t, x, y, size, c, 'left', 900, true);
+      x += widths[i];
+    });
+    y += size + 8;
   }
   ctx.globalAlpha = 1;
 }
@@ -1575,12 +1578,7 @@ function drawWeaponPanel() {
   const x = W * 0.57;
   const pw = W * 0.757 - x;
   const h = 46;
-  ctx.fillStyle = 'rgba(10,14,20,0.66)';
-  rr(x, T, pw, h, 9);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
+  hudPanel(x, T, pw, h, 9);
   // current weapon, scaled to fit the left part of the panel
   const gw = pw * 0.56;
   const sc = Math.min(1.5, gw / (d.len + 20));
@@ -1687,7 +1685,7 @@ function drawHurt() {
 
 function drawMessages() {
   const { W, H } = view;
-  let y = H * 0.3;
+  let y = H * 0.6;
   for (const m of G.msgs) {
     const k = m.t / m.dur;
     ctx.globalAlpha = Math.min(1, m.t * 3);
@@ -1698,10 +1696,8 @@ function drawMessages() {
   ctx.globalAlpha = 1;
   if (G.pickPrompt && G.player.alive && !G.touch) {
     const py = H - view.safe.b - 92;
-    ctx.fillStyle = 'rgba(0,0,0,0.5)';
-    rr(W / 2 - 52, py - 16, 104, 32, 9);
-    ctx.fill();
-    text('E', W / 2 - 38, py, 14, '#bfe9ff', 'center', 900, false);
+    hudPanel(W / 2 - 52, py - 16, 104, 32, 9);
+    text('E', W / 2 - 38, py, 14, '#bfe9ff', 'center', 900, true);
     ctx.save();
     ctx.translate(W / 2 - 22, py + 2);
     drawGun(G.pickPrompt.key, 50 / (WEAPONS[G.pickPrompt.key].len + 14));
@@ -2045,7 +2041,7 @@ export function renderHUD() {
   drawEnemyArrows();
   drawTopLeft(hud);
   drawTopCenter(hud);
-  drawFeed(view.safe.t + Math.max(96, view.H * 0.24));
+  drawFeed(view.safe.t + Math.max(104, view.H * 0.27));
   drawWeaponPanel();
   drawMessages();
   drawDeath();

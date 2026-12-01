@@ -243,6 +243,12 @@ Cloud.initCloud({
   },
   resetLocalTime: () => { profile().savedAt = 0; },
 });
+// make sure the canvas has the game fonts before the HUD draws any text
+if (document.fonts && document.fonts.load) {
+  document.fonts.load('20px Lilita').catch(() => {});
+  document.fonts.load('700 20px "Barlow C"').catch(() => {});
+  document.fonts.load('800 20px "Barlow C"').catch(() => {});
+}
 bindInput(canvas);
 requestAnimationFrame(frame);
 
