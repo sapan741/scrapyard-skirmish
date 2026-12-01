@@ -125,25 +125,40 @@ function pathOf(g, pts) {
   g.closePath();
 }
 
-function stone(g, x, y, rad, r, fill, line) {
+// Faceted cartoon rock: irregular outline, a lit top facet and a dark ink line.
+function stone(g, x, y, rad, r, fill, line, lit = '#c9c3b6') {
   const n = 5 + ((r() * 3) | 0);
   const a0 = r() * 6;
-  g.beginPath();
+  const pts = [];
   for (let i = 0; i < n; i++) {
     const a = a0 + (i / n) * Math.PI * 2;
-    const rr = rad * (0.7 + r() * 0.45);
-    const px = x + Math.cos(a) * rr;
-    const py = y + Math.sin(a) * rr * 0.8;
-    if (i) g.lineTo(px, py); else g.moveTo(px, py);
+    const rr = rad * (0.72 + r() * 0.4);
+    pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.82]);
   }
+  g.beginPath();
+  pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
   g.closePath();
   g.fillStyle = fill;
   g.fill();
+  // lit facet: the upper-left part of the rock catches the sky
+  g.save();
+  g.clip();
+  g.fillStyle = lit;
+  g.beginPath();
+  g.moveTo(x - rad * 1.2, y - rad * 1.2);
+  g.lineTo(x + rad * 0.5, y - rad * 1.2);
+  g.lineTo(x - rad * 0.15, y + rad * 0.05);
+  g.lineTo(x - rad * 1.2, y + rad * 0.25);
+  g.closePath();
+  g.fill();
+  g.restore();
+  g.beginPath();
+  pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+  g.closePath();
   g.strokeStyle = line;
-  g.lineWidth = 2;
+  g.lineWidth = Math.max(1.6, rad * 0.16);
+  g.lineJoin = 'round';
   g.stroke();
-  g.fillStyle = 'rgba(255,255,255,0.25)';
-  g.fillRect(x - rad * 0.4, y - rad * 0.45, rad * 0.5, 1.5);
 }
 
 function bush(g, x, y, s, r, dark, light) {
@@ -241,95 +256,172 @@ function renderChunk(map, cx, cy, makeCanvas) {
     if (d.kind === 'palm') palm(g, d.x, d.y, d.h, rr);
   }
 
+  const INK = '#2a2219';
   for (const s of R.shapes) {
     if (!inChunk(s.bb)) continue;
     const r = rng(s.seed);
+    const w = s.bb[2] - s.bb[0];
+    const h = s.bb[3] - s.bb[1];
     pathOf(g, s.pts);
     if (s.carve) {
-      // cave interior: darker earth seen through the tunnel
-      g.fillStyle = '#5a4a3b';
+      // cave: deep shadow toward the back, rocks studding the walls
+      const cg = g.createLinearGradient(0, s.bb[1], 0, s.bb[3]);
+      cg.addColorStop(0, '#2b2219');
+      cg.addColorStop(0.5, '#3d3127');
+      cg.addColorStop(1, '#2b2219');
+      g.fillStyle = cg;
       g.fill();
       g.save();
       g.clip();
-      g.fillStyle = 'rgba(0,0,0,0.25)';
-      g.fillRect(s.bb[0], s.bb[1], s.bb[2] - s.bb[0], (s.bb[3] - s.bb[1]) * 0.35);
-      for (let k = 0; k < (s.bb[2] - s.bb[0]) / 40; k++) stone(g, s.bb[0] + r() * (s.bb[2] - s.bb[0]), s.bb[1] + r() * (s.bb[3] - s.bb[1]), 6 + r() * 8, r, '#6d6256', '#3a3028');
+      for (let k = 0; k < w / 26; k++) {
+        const px = s.bb[0] + r() * w;
+        const py = s.bb[1] + r() * h;
+        stone(g, px, py, 6 + r() * 9, r, '#4e463d', '#1c1712', '#655c51');
+      }
+      const vg = g.createLinearGradient(0, s.bb[1], 0, s.bb[1] + h * 0.4);
+      vg.addColorStop(0, 'rgba(0,0,0,0.45)');
+      vg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = vg;
+      g.fillRect(s.bb[0], s.bb[1], w, h * 0.4);
       g.restore();
+      pathOf(g, s.pts);
+      g.strokeStyle = INK;
+      g.lineWidth = 3;
+      g.stroke();
       continue;
     }
-    // earth body: warm sandstone with soft strata
+    // earth body: dark jungle soil, lighter toward the sunlit top
     const bg = g.createLinearGradient(0, s.bb[1], 0, s.bb[3]);
-    bg.addColorStop(0, '#b48a5e');
-    bg.addColorStop(1, '#7d5c3f');
+    bg.addColorStop(0, '#7a6449');
+    bg.addColorStop(0.4, '#5e4c38');
+    bg.addColorStop(1, '#45372a');
     g.fillStyle = bg;
     g.fill();
     g.save();
     g.clip();
-    for (let y = s.bb[1] + 18; y < s.bb[3]; y += 26 + r() * 22) {
-      g.fillStyle = r() < 0.5 ? 'rgba(255,225,180,0.10)' : 'rgba(60,35,15,0.12)';
-      g.beginPath();
-      g.moveTo(s.bb[0], y);
-      for (let x = s.bb[0]; x <= s.bb[2]; x += 40) g.lineTo(x, y + Math.sin(x * 0.013 + y) * 6);
-      g.lineTo(s.bb[2], y + 14);
-      g.lineTo(s.bb[0], y + 14);
-      g.closePath();
-      g.fill();
-    }
-    const area = (s.bb[2] - s.bb[0]) * (s.bb[3] - s.bb[1]);
-    const count = Math.min(500, area / 1800);
+    // buried stones and pebbles
+    const area = w * h;
+    const count = Math.min(420, area / 2600);
     for (let k = 0; k < count; k++) {
-      const px = s.bb[0] + r() * (s.bb[2] - s.bb[0]);
-      const py = s.bb[1] + r() * (s.bb[3] - s.bb[1]);
-      const rad = 2 + r() * 5;
-      if (px < x0 - 20 || px > x0 + CHUNK + 20 || py < y0 - 20 || py > y0 + CHUNK + 20) continue;
-      g.fillStyle = r() < 0.5 ? 'rgba(70,45,25,0.35)' : 'rgba(240,215,170,0.28)';
-      g.beginPath();
-      g.ellipse(px, py, rad * 1.3, rad, 0, 0, Math.PI * 2);
-      g.fill();
+      const px = s.bb[0] + r() * w;
+      const py = s.bb[1] + r() * h;
+      const rad = 4 + r() * 9;
+      if (px < x0 - 30 || px > x0 + CHUNK + 30 || py < y0 - 30 || py > y0 + CHUNK + 30) continue;
+      if (r() < 0.55) stone(g, px, py, rad, r, '#8b857a', '#2f2820', '#aaa397');
+      else {
+        g.fillStyle = r() < 0.5 ? 'rgba(30,20,12,0.35)' : 'rgba(255,230,190,0.12)';
+        g.beginPath();
+        g.ellipse(px, py, rad * 0.7, rad * 0.45, 0, 0, Math.PI * 2);
+        g.fill();
+      }
     }
-    // soft inner shadow along the rim
-    g.strokeStyle = 'rgba(60,35,15,0.22)';
-    g.lineWidth = 22;
+    // rocky crust: bigger rocks packed just inside every edge
+    for (let i = 0; i < s.pts.length; i++) {
+      const [nx, ny] = s.normals[i];
+      const [ax, ay] = s.pts[i];
+      const [bx, by] = s.pts[(i + 1) % s.pts.length];
+      const len = Math.hypot(bx - ax, by - ay);
+      const n = Math.max(1, Math.round(len / 24));
+      for (let k = 0; k < n; k++) {
+        const t = (k + r()) / n;
+        const px = ax + (bx - ax) * t - nx * (12 + r() * 8);
+        const py = ay + (by - ay) * t - ny * (12 + r() * 8);
+        if (px < x0 - 40 || px > x0 + CHUNK + 40 || py < y0 - 40 || py > y0 + CHUNK + 40) continue;
+        stone(g, px, py, 9 + r() * 7, r, '#a19b8f', '#2c251d', '#c8c2b5');
+      }
+    }
+    // inner rim shadow gives the landmass thickness
+    g.strokeStyle = 'rgba(20,12,6,0.35)';
+    g.lineWidth = 10;
     pathOf(g, s.pts);
     g.stroke();
     g.restore();
-    // outline
+    // thick ink outline
     pathOf(g, s.pts);
-    g.strokeStyle = '#5a3e26';
-    g.lineWidth = 2.5;
+    g.strokeStyle = INK;
+    g.lineWidth = 4;
     g.lineJoin = 'round';
     g.stroke();
-    // grass on upward-facing edges
-    g.lineCap = 'round';
+
+    // roots and vines hanging from undersides
+    for (let i = 0; i < s.pts.length; i++) {
+      const [nx, ny] = s.normals[i];
+      if (ny < 0.6) continue;
+      const [ax, ay] = s.pts[i];
+      const [bx, by] = s.pts[(i + 1) % s.pts.length];
+      const len = Math.hypot(bx - ax, by - ay);
+      for (let k = 0; k < len / 70; k++) {
+        if (r() < 0.45) continue;
+        const t = r();
+        const px = ax + (bx - ax) * t;
+        const py = ay + (by - ay) * t;
+        const L = 18 + r() * 46;
+        const sway = (r() - 0.5) * 16;
+        g.strokeStyle = INK;
+        g.lineWidth = 4.5;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(px, py);
+        g.quadraticCurveTo(px + sway, py + L * 0.6, px + sway * 0.4, py + L);
+        g.stroke();
+        g.strokeStyle = '#4f7c34';
+        g.lineWidth = 2.2;
+        g.stroke();
+        for (let q = 1; q < 4; q++) {
+          const ly = py + (L * q) / 4;
+          const lx = px + sway * (q / 4) * 0.8;
+          g.fillStyle = '#5f9a3d';
+          g.beginPath();
+          g.ellipse(lx + (q % 2 ? 4 : -4), ly, 4, 2.2, q % 2 ? 0.6 : -0.6, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+    }
+
+    // spiky grass on upward-facing edges, inked like everything else
     for (let i = 0; i < s.pts.length; i++) {
       const [nx, ny] = s.normals[i];
       if (ny > -0.45) continue;
       const [ax, ay] = s.pts[i];
       const [bx, by] = s.pts[(i + 1) % s.pts.length];
-      g.strokeStyle = '#4f8a3a';
-      g.lineWidth = 14;
-      g.beginPath();
-      g.moveTo(ax - nx * 3, ay - ny * 3);
-      g.lineTo(bx - nx * 3, by - ny * 3);
-      g.stroke();
-      g.strokeStyle = '#7cbf5a';
-      g.lineWidth = 6;
-      g.beginPath();
-      g.moveTo(ax - nx * 6, ay - ny * 6);
-      g.lineTo(bx - nx * 6, by - ny * 6);
-      g.stroke();
-      // rounded moss lumps along the edge
       const len = Math.hypot(bx - ax, by - ay);
-      const lumps = Math.max(1, Math.round(len / 16));
-      for (let k = 0; k < lumps; k++) {
-        const t = (k + 0.5) / lumps;
-        const px = ax + (bx - ax) * t - nx * 4;
-        const py = ay + (by - ay) * t - ny * 4;
-        g.fillStyle = r() < 0.5 ? '#5d9a44' : '#6aab4e';
-        g.beginPath();
-        g.ellipse(px, py, 8 + r() * 4, 5 + r() * 2, Math.atan2(by - ay, bx - ax), Math.PI, 0);
-        g.fill();
+      const tx = (bx - ax) / (len || 1);
+      const ty = (by - ay) / (len || 1);
+      // sod strip
+      g.lineCap = 'round';
+      g.strokeStyle = INK;
+      g.lineWidth = 15;
+      g.beginPath();
+      g.moveTo(ax - nx * 4, ay - ny * 4);
+      g.lineTo(bx - nx * 4, by - ny * 4);
+      g.stroke();
+      g.strokeStyle = '#4c8a32';
+      g.lineWidth = 10;
+      g.stroke();
+      // blades: alternating tall and short spikes pointing outward
+      const blades = Math.max(2, Math.round(len / 9));
+      const pts = [];
+      for (let k = 0; k <= blades; k++) {
+        const t = k / blades;
+        const px = ax + (bx - ax) * t;
+        const py = ay + (by - ay) * t;
+        const hgt = k % 2 ? 5 + r() * 4 : 11 + r() * 8;
+        const lean = (r() - 0.3) * 4;
+        pts.push([px - nx * 1, py - ny * 1]);
+        if (k < blades) pts.push([px + tx * 4.5 + nx * hgt + tx * lean, py + ty * 4.5 + ny * hgt + ty * lean]);
       }
+      g.beginPath();
+      pts.forEach(([px, py], j) => (j ? g.lineTo(px, py) : g.moveTo(px, py)));
+      g.strokeStyle = INK;
+      g.lineWidth = 3;
+      g.lineJoin = 'round';
+      g.stroke();
+      g.fillStyle = '#6cb845';
+      g.fill();
+      // highlight along the blade tips
+      g.strokeStyle = 'rgba(200,255,150,0.35)';
+      g.lineWidth = 1;
+      g.stroke();
     }
   }
 

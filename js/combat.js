@@ -260,10 +260,11 @@ export function hurt(v, dmg, a, key, o = {}) {
   if (v.spawnProt > 0 && a !== v) return;
   if (a && a !== v && !isEnemy(a, v)) return;
   if (a === v) dmg *= 0.5;
+  const shown = Math.min(dmg, Math.max(1, v.hp)); // a one-punch kill shows the health it took
   v.hp -= dmg;
   v.lastHurt = G.time;
   if (!o.silent) {
-    G.dmgNums.push({ x: v.x + v.w / 2 + rand(-8, 8), y: v.y - 6, v: Math.round(dmg), t: 0.9, head: !!o.head, mine: a === G.player, by: a ? a.id : 0, vid: v.id });
+    G.dmgNums.push({ x: v.x + v.w / 2 + rand(-8, 8), y: v.y - 6, v: Math.round(shown), t: 0.9, head: !!o.head, mine: a === G.player, by: a ? a.id : 0, vid: v.id });
   }
   if (a === G.player && v !== G.player) {
     G.hitMark = o.head ? 0.3 : 0.18;
