@@ -1,3 +1,4 @@
 Sprites in this folder come from packs by Kenney (www.kenney.nl):
 New Platformer Pack, Platformer Art Requests, Platformer Characters 1.
 License: Creative Commons Zero (CC0 1.0).
+Also from Kenney: Particle Pack, Smoke Particles, UI Pack (CC0 1.0).
