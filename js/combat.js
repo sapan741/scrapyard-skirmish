@@ -333,19 +333,27 @@ export function kill(v, a, key, head) {
     G.killer = realKill ? a : null;
     cam.zoom = false;
   }
-  if (realKill && a === G.player) {
-    a.multi = G.time - a.lastKillT < 4 ? a.multi + 1 : 1;
-    a.lastKillT = G.time;
-    Snd.play('kill', 0.9);
-    if (G.hooks.buzz) G.hooks.buzz('medium', 0);
-    const multiNames = [null, null, 'DOUBLE KILL', 'TRIPLE KILL', 'QUAD KILL', 'UNSTOPPABLE'];
-    if (a.multi >= 2) message(multiNames[Math.min(a.multi, 5)], '#ffd25a', 1.6, 30);
-    else if (head) message('HEADSHOT', '#ff6b5a', 1.1, 24);
-    if (a.streak === 5) message('5 KILL STREAK', '#7fd3ff', 1.8, 26);
-    if (a.streak === 10) message('10 KILL STREAK', '#7fd3ff', 1.8, 26);
-  }
+  if (realKill && a === G.player) announceKill(a, head, true);
   v.respawnT = MATCH.respawn;
   if (G.hooks.onKill) G.hooks.onKill(v, a);
+}
+
+const MULTI = [null, null, 'DOUBLE KILL', 'TRIPLE KILL', 'QUAD KILL', 'UNSTOPPABLE'];
+
+// Kill confirm for the local player: sound, buzz, on-screen callout and a spoken line.
+export function announceKill(a, head, streaks = false) {
+  a.multi = G.time - (a.lastKillT ?? -9) < 4 ? (a.multi || 0) + 1 : 1;
+  a.lastKillT = G.time;
+  Snd.play('kill', 1);
+  if (G.hooks.buzz) G.hooks.buzz('medium', 0);
+  let text = 'NICE SHOT';
+  let color = '#7dff9a';
+  if (a.multi >= 2) { text = MULTI[Math.min(a.multi, 5)]; color = '#ffd25a'; }
+  else if (head) { text = 'HEADSHOT'; color = '#ff6b5a'; }
+  message(text, color, 1.3, a.multi >= 2 ? 30 : 26);
+  Snd.say(text.toLowerCase());
+  if (streaks && a.streak === 5) message('5 KILL STREAK', '#7fd3ff', 1.8, 26);
+  if (streaks && a.streak === 10) message('10 KILL STREAK', '#7fd3ff', 1.8, 26);
 }
 
 export function explode(x, y, owner, key, direct = null) {
