@@ -214,9 +214,11 @@ export function tryFire(s) {
       });
     }
   }
-  const reach = 9 + d.len * GUN_VIEW.scale + 4;
-  const mx = sh.x + Math.cos(ang) * reach;
-  const my = sh.y + GUN_VIEW.drop + 2 + Math.sin(ang) * reach;
+  // muzzle of the drawn gun: grip offset, gun length, and the barrel sitting a little above the grip
+  const reach = 9 + (d.len + 4) * GUN_VIEW.scale;
+  const up = Math.cos(ang) >= 0 ? 1 : -1;
+  const mx = sh.x + Math.cos(ang) * reach + Math.sin(ang) * 3 * up;
+  const my = sh.y + GUN_VIEW.drop + 2 + Math.sin(ang) * reach - Math.cos(ang) * 3 * up;
   if (d.proj === 'flame') fire(mx, my, 1, 6);
   else {
     flash(mx, my, ang, d.proj === 'rocket' ? 18 : 12);
