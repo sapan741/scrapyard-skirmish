@@ -23,21 +23,19 @@ function rr(x, y, w, h, r) {
   ctx.closePath();
 }
 
-const DISPLAY_FONT = 'Lilita, "Arial Rounded MT Bold", ui-rounded, system-ui, sans-serif';
 const BODY_FONT = '"Barlow C", "Arial Narrow", ui-sans-serif, system-ui, sans-serif';
 
 // Text is drawn with a hard dark outline rather than a soft shadow, so it stays sharp
-// and readable over any part of the map. Heavy weights use the chunky display face.
+// and readable over any part of the map. One semi-bold condensed weight, never heavy.
 function text(str, x, y, size = 14, color = '#fff', align = 'left', weight = 700, shadow = true) {
   shadow = shadow !== 'none'; // every HUD label gets the outline; pass 'none' to skip it
-  const display = weight >= 900;
-  ctx.font = display ? `${Math.round(size * 1.05)}px ${DISPLAY_FONT}` : `${weight >= 800 ? 800 : 700} ${Math.round(size * 1.12)}px ${BODY_FONT}`;
+  ctx.font = `600 ${Math.round(size * 1.12)}px ${BODY_FONT}`;
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
   if (shadow) {
     ctx.lineJoin = 'round';
     ctx.miterLimit = 2;
-    ctx.lineWidth = Math.max(2.5, size * 0.22);
+    ctx.lineWidth = Math.max(1.6, size * 0.12);
     ctx.strokeStyle = 'rgba(10,14,18,0.92)';
     ctx.strokeText(str, x, y);
   }
@@ -1025,7 +1023,7 @@ function drawSoldier(s) {
   if (s !== G.player && !s.preview) {
     const friendly = G.mode === 'tdm' && G.player && s.team === G.player.team;
     const top = s.y - (crouch ? 14 : 10);
-    ctx.font = `700 11px ${BODY_FONT}`;
+    ctx.font = `600 11px ${BODY_FONT}`;
     const tw = ctx.measureText(s.name).width + 10;
     ctx.fillStyle = 'rgba(8,10,14,0.55)';
     rr(cx - tw / 2, top - 22, tw, 13, 6);
@@ -1634,7 +1632,7 @@ function drawFeed(y0) {
   for (const f of lines) {
     ctx.globalAlpha = Math.min(1, f.t * 1.5);
     const parts = feedLine(f);
-    ctx.font = `${Math.round(size * 1.05)}px ${DISPLAY_FONT}`;
+    ctx.font = `600 ${Math.round(size * 1.12)}px ${BODY_FONT}`;
     const widths = parts.map(([t]) => ctx.measureText(t).width);
     let x = W / 2 - widths.reduce((a, b) => a + b, 0) / 2;
     parts.forEach(([t, c], i) => {
