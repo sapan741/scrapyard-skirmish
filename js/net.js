@@ -2,7 +2,7 @@
 // local player's input, rebuilds the world from 20 Hz snapshots, smooths other players
 // by interpolating between snapshots, and replays the effects and sounds the server saw.
 import { G, cam, resetWorld, message } from './state.js';
-import { BODY, NADE_TYPES, MATCH } from './config.js';
+import { BODY, NADE_TYPES, MATCH, ONLINE_SPEED } from './config.js';
 import { MAPS } from './maps.js';
 import { makeSoldier, updateItems, announceKill } from './combat.js';
 import { particle } from './fx.js';
@@ -112,12 +112,12 @@ const byId = new Map();
 function beginMatch(m) {
   resetWorld();
   G.mode = m.mode;
-  G.settings = { mode: m.mode, map: '0', speed: 'normal' };
+  G.settings = { mode: m.mode, map: '0', speed: 'fast' };
   G.map = MAPS[0];
   G.solids = G.map.solids;
   G.spots = G.map.spots.map((s) => ({ ...s, active: true, timer: 0 }));
   G.clock = MATCH.time;
-  G.speed = 0.8;
+  G.speed = ONLINE_SPEED;
   byId.clear();
   for (const r of m.roster) {
     const s = makeSoldier({ name: r.name, color: r.color, team: r.team, bot: r.bot, maxHp: r.maxHp });
