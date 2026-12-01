@@ -426,6 +426,30 @@ const DRAW = {
   },
 };
 
+const SIL_COLOR = '#141110';
+const SIL_WIDTH = 1.2;
+
+// A dark rim around the whole gun, so it reads against any background.
+function silhouette(src) {
+  const w = src.width;
+  const h = src.height;
+  const tint = makeCanvas(w, h);
+  const tg = tint.getContext('2d');
+  tg.drawImage(src, 0, 0);
+  tg.globalCompositeOperation = 'source-in';
+  tg.fillStyle = SIL_COLOR;
+  tg.fillRect(0, 0, w, h);
+  const out = makeCanvas(w, h);
+  const og = out.getContext('2d');
+  const d = SIL_WIDTH * RES;
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    og.drawImage(tint, Math.cos(a) * d, Math.sin(a) * d);
+  }
+  og.drawImage(src, 0, 0);
+  return out;
+}
+
 function sprite(key) {
   if (cache.has(key)) return cache.get(key);
   const d = WEAPONS[key];
@@ -442,7 +466,7 @@ function sprite(key) {
   g.shadowOffsetY = 0.3 * RES;
   (DRAW[key] || DRAW.pistol)(g);
   g.restore();
-  const out = { c, ox: PAD_L, oy: PAD_T, wu, hu };
+  const out = { c: silhouette(c), ox: PAD_L, oy: PAD_T, wu, hu };
   cache.set(key, out);
   return out;
 }

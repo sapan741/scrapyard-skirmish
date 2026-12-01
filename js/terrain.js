@@ -119,6 +119,26 @@ function edgeNormals(T, pts) {
   return out;
 }
 
+const PAL = {
+  ink: '#141110',
+  earth: '#2C2420',
+  facetLit: '#3A302A',
+  facetDark: '#1F1916',
+  deepLit: '#332A25',
+  deepDark: '#1A1512',
+  stone: '#4A3F38',
+  stoneLit: '#605249',
+  rust: '#9E472A',
+  rustHi: '#C8643B',
+  rustLo: '#5E2A18',
+  moss: '#4A6B32',
+  mossTip: '#6E9448',
+  mossMid: '#5A7F3D',
+  bushDark: '#3F5C2B',
+  trunk: '#4A3A2E',
+  cable: '#3A302A',
+};
+
 function pathOf(g, pts) {
   g.beginPath();
   g.moveTo(pts[0][0], pts[0][1]);
@@ -179,7 +199,7 @@ function bush(g, x, y, s, r, dark, light) {
 function palm(g, x, y, h, r) {
   // curved trunk
   const lean = (r() - 0.5) * 50;
-  g.strokeStyle = '#7a6a58';
+  g.strokeStyle = PAL.trunk;
   g.lineWidth = 9;
   g.lineCap = 'round';
   g.beginPath();
@@ -205,13 +225,13 @@ function palm(g, x, y, h, r) {
     const L = 42 + r() * 18;
     const ex = tx + Math.cos(a) * L;
     const ey = ty + Math.sin(a) * L * 0.55 + L * 0.35;
-    g.fillStyle = i % 2 ? '#5d9650' : '#6aa35b';
+    g.fillStyle = i % 2 ? PAL.moss : PAL.mossMid;
     g.beginPath();
     g.moveTo(tx, ty);
     g.quadraticCurveTo((tx + ex) / 2 + Math.sin(a) * 10, (ty + ey) / 2 - 14, ex, ey);
     g.quadraticCurveTo((tx + ex) / 2 - Math.sin(a) * 6, (ty + ey) / 2 + 2, tx, ty);
     g.fill();
-    g.strokeStyle = '#2e3b2c';
+    g.strokeStyle = PAL.ink;
     g.lineWidth = 1.5;
     g.stroke();
   }
@@ -253,7 +273,7 @@ function prop(g, d) {
   g.translate(d.x, d.y);
   g.scale(d.s, d.s);
   g.lineJoin = 'round';
-  g.strokeStyle = '#2e2f2e';
+  g.strokeStyle = PAL.ink;
   if (d.kind === 'tires') {
     for (const [tx, ty] of [[-9, -7], [9, -7], [0, -21]]) {
       g.lineWidth = 2.5;
@@ -290,15 +310,15 @@ function prop(g, d) {
   } else {
     // steel I-beam leaning on the ground
     g.rotate(-0.25 + d.a * 0.5);
-    g.fillStyle = '#6f7476';
+    g.fillStyle = PAL.rust;
     g.fillRect(-26, -5, 52, 10);
-    g.fillStyle = '#9a9fa1';
+    g.fillStyle = PAL.rustHi;
     g.fillRect(-26, -5, 52, 3);
-    g.fillStyle = '#4f5355';
+    g.fillStyle = PAL.rustLo;
     g.fillRect(-26, 2, 52, 3);
     g.lineWidth = 2;
     g.strokeRect(-26, -5, 52, 10);
-    g.fillStyle = '#d0d4d5';
+    g.fillStyle = '#E08A5C';
     for (const hx of [-18, -6, 6, 18]) {
       g.beginPath();
       g.arc(hx, 0, 1.3, 0, Math.PI * 2);
@@ -343,19 +363,19 @@ function crustMetal(g, ax, ay, bx, by, nx, ny, r) {
   quad.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
   g.closePath();
   const mg = g.createLinearGradient(ax + nx * 3, ay + ny * 3, ax - nx * d, ay - ny * d);
-  mg.addColorStop(0, '#c3c7c8');
-  mg.addColorStop(0.35, '#8f9496');
-  mg.addColorStop(1, '#5f6466');
+  mg.addColorStop(0, PAL.rustHi);
+  mg.addColorStop(0.35, PAL.rust);
+  mg.addColorStop(1, PAL.rustLo);
   g.fillStyle = mg;
   g.fill();
-  g.strokeStyle = '#2e2f2e';
+  g.strokeStyle = PAL.ink;
   g.lineWidth = 2.5;
   g.stroke();
   // plate seams, rivets and rust streaks running down into the earth
   for (let k = 0; k < len; k += 34 + r() * 18) {
     const sx = ax + tx * k;
     const sy = ay + ty * k;
-    g.strokeStyle = 'rgba(46,47,46,0.7)';
+    g.strokeStyle = 'rgba(20,17,16,0.75)';
     g.lineWidth = 1.5;
     g.beginPath();
     g.moveTo(sx + nx * 2, sy + ny * 2);
@@ -363,13 +383,13 @@ function crustMetal(g, ax, ay, bx, by, nx, ny, r) {
     g.stroke();
     for (const o of [6, -6]) {
       if (k + o < 2 || k + o > len - 2) continue;
-      g.fillStyle = '#e4e7e7';
+      g.fillStyle = '#E8A27A';
       g.beginPath();
       g.arc(sx + tx * o - nx * 4, sy + ty * o - ny * 4, 1.3, 0, Math.PI * 2);
       g.fill();
     }
     if (r() < 0.55) {
-      g.strokeStyle = 'rgba(150,92,56,0.32)';
+      g.strokeStyle = 'rgba(158,71,42,0.4)';
       g.lineWidth = 2;
       g.beginPath();
       g.moveTo(sx + tx * 14 - nx * d, sy + ty * 14 - ny * d);
@@ -377,7 +397,7 @@ function crustMetal(g, ax, ay, bx, by, nx, ny, r) {
       g.stroke();
     }
   }
-  g.fillStyle = 'rgba(255,255,255,0.45)';
+  g.fillStyle = 'rgba(255,190,140,0.5)';
   g.beginPath();
   g.moveTo(ax + nx * 2, ay + ny * 2);
   g.lineTo(bx + nx * 2, by + ny * 2);
@@ -394,13 +414,13 @@ function crustGrass(g, ax, ay, bx, by, nx, ny, r) {
   const tx = (bx - ax) / len;
   const ty = (by - ay) / len;
   g.lineCap = 'round';
-  g.strokeStyle = '#2e2f2e';
+  g.strokeStyle = PAL.ink;
   g.lineWidth = 15;
   g.beginPath();
   g.moveTo(ax - nx * 4, ay - ny * 4);
   g.lineTo(bx - nx * 4, by - ny * 4);
   g.stroke();
-  g.strokeStyle = '#4f8f45';
+  g.strokeStyle = PAL.moss;
   g.lineWidth = 10;
   g.stroke();
   const blades = Math.max(2, Math.round(len / 9));
@@ -416,15 +436,16 @@ function crustGrass(g, ax, ay, bx, by, nx, ny, r) {
   }
   g.beginPath();
   pts.forEach(([px, py], j) => (j ? g.lineTo(px, py) : g.moveTo(px, py)));
-  g.strokeStyle = '#2e2f2e';
-  g.lineWidth = 3;
+  g.strokeStyle = PAL.ink;
+  g.lineWidth = 2.5;
   g.lineJoin = 'round';
   g.stroke();
-  g.fillStyle = '#62a456';
+  const tip = g.createLinearGradient(ax - nx, ay - ny, ax + nx * 16, ay + ny * 16);
+  tip.addColorStop(0, PAL.moss);
+  tip.addColorStop(0.45, PAL.moss);
+  tip.addColorStop(1, PAL.mossTip);
+  g.fillStyle = tip;
   g.fill();
-  g.strokeStyle = 'rgba(220,255,200,0.3)';
-  g.lineWidth = 1;
-  g.stroke();
 }
 
 // Grass tufts flopping over the side where a grassy top ends at a cliff.
@@ -437,9 +458,9 @@ function hangingTufts(g, x, y, side, r) {
     g.quadraticCurveTo(sx + side * 7, y + L * 0.3, sx + side * (4 + r() * 4), y + L);
     g.quadraticCurveTo(sx + side * 2, y + L * 0.5, sx + 3, y - 2);
     g.closePath();
-    g.fillStyle = k % 2 ? '#56994b' : '#62a456';
+    g.fillStyle = k % 2 ? PAL.moss : PAL.mossMid;
     g.fill();
-    g.strokeStyle = '#2e2f2e';
+    g.strokeStyle = PAL.ink;
     g.lineWidth = 1.6;
     g.stroke();
   }
@@ -462,7 +483,7 @@ function renderChunk(map, cx, cy, makeCanvas) {
     if (d.kind === 'palm') palm(g, d.x, d.y, d.h, rr);
   }
 
-  const INK = '#2e2f2e';
+  const INK = PAL.ink;
   for (const s of R.shapes) {
     if (!inChunk(s.bb)) continue;
     const r = rng(s.seed);
@@ -471,14 +492,14 @@ function renderChunk(map, cx, cy, makeCanvas) {
     pathOf(g, s.pts);
     if (s.carve) {
       const cg = g.createLinearGradient(0, s.bb[1], 0, s.bb[3]);
-      cg.addColorStop(0, '#4c4e4c');
-      cg.addColorStop(0.5, '#5a5c5a');
-      cg.addColorStop(1, '#4c4e4c');
+      cg.addColorStop(0, PAL.deepDark);
+      cg.addColorStop(0.5, PAL.facetDark);
+      cg.addColorStop(1, PAL.deepDark);
       g.fillStyle = cg;
       g.fill();
       g.save();
       g.clip();
-      for (let k = 0; k < w / 30; k++) shard(g, s.bb[0] + r() * w, s.bb[1] + r() * h, 10 + r() * 14, r() * 6, r, '#6a6c69', '#444644');
+      for (let k = 0; k < w / 30; k++) shard(g, s.bb[0] + r() * w, s.bb[1] + r() * h, 10 + r() * 14, r() * 6, r, PAL.deepLit, PAL.deepDark);
       g.restore();
       pathOf(g, s.pts);
       g.strokeStyle = INK;
@@ -487,7 +508,7 @@ function renderChunk(map, cx, cy, makeCanvas) {
       continue;
     }
     // layer 1: solid dark earth
-    g.fillStyle = '#9d9e99';
+    g.fillStyle = PAL.earth;
     g.fill();
     g.save();
     g.clip();
@@ -504,26 +525,26 @@ function renderChunk(map, cx, cy, makeCanvas) {
         const px = gx + cr() * step;
         const py = gy + cr() * step;
         const depth = clamp((py - s.bb[1]) / Math.max(1, h), 0, 1);
-        const lit = depth < 0.3 ? '#b9bab5' : '#a2a39e';
-        const dark = depth < 0.3 ? '#7d7f7b' : '#5f615f';
+        const lit = depth < 0.3 ? PAL.facetLit : PAL.deepLit;
+        const dark = depth < 0.3 ? PAL.facetDark : PAL.deepDark;
         shard(g, px, py, 9 + cr() * 13, cr() * 6, cr, lit, dark);
       }
     }
     // inner shading: light from the sky above, depth toward the bottom
     const sh = g.createLinearGradient(0, s.bb[1], 0, s.bb[3]);
-    sh.addColorStop(0, 'rgba(255,255,255,0.1)');
+    sh.addColorStop(0, 'rgba(255,200,150,0.06)');
     sh.addColorStop(0.5, 'rgba(0,0,0,0)');
-    sh.addColorStop(1, 'rgba(0,0,0,0.22)');
+    sh.addColorStop(1, 'rgba(0,0,0,0.35)');
     g.fillStyle = sh;
     g.fillRect(s.bb[0], s.bb[1], w, h);
-    g.strokeStyle = 'rgba(40,42,40,0.22)';
+    g.strokeStyle = 'rgba(0,0,0,0.3)';
     g.lineWidth = 12;
     pathOf(g, s.pts);
     g.stroke();
     g.restore();
     pathOf(g, s.pts);
     g.strokeStyle = INK;
-    g.lineWidth = 4;
+    g.lineWidth = 2.5;
     g.lineJoin = 'round';
     g.stroke();
 
@@ -535,7 +556,7 @@ function renderChunk(map, cx, cy, makeCanvas) {
       const len = Math.hypot(bx - ax, by - ay);
       for (let k = 10; k < len - 6; k += 20 + r() * 16) {
         const t = k / len;
-        stone(g, ax + (bx - ax) * t, ay + (by - ay) * t, 5 + r() * 4, r, '#e2e2de', INK, '#f6f6f3');
+        stone(g, ax + (bx - ax) * t, ay + (by - ay) * t, 5 + r() * 4, r, PAL.stone, INK, PAL.stoneLit);
       }
     }
 
@@ -560,12 +581,12 @@ function renderChunk(map, cx, cy, makeCanvas) {
         g.moveTo(px, py);
         g.quadraticCurveTo(px + sway, py + L * 0.6, px + sway * 0.4, py + L);
         g.stroke();
-        g.strokeStyle = s.crust === 'metal' ? '#5b5d5b' : '#4f8f45';
+        g.strokeStyle = s.crust === 'metal' ? PAL.cable : PAL.moss;
         g.lineWidth = 2.2;
         g.stroke();
         if (s.crust === 'metal') continue; // cables, no leaves
         for (let q = 1; q < 4; q++) {
-          g.fillStyle = '#62a456';
+          g.fillStyle = PAL.mossTip;
           g.beginPath();
           g.ellipse(px + sway * (q / 4) * 0.8 + (q % 2 ? 4 : -4), py + (L * q) / 4, 4, 2.2, q % 2 ? 0.6 : -0.6, 0, Math.PI * 2);
           g.fill();
@@ -598,7 +619,7 @@ function renderChunk(map, cx, cy, makeCanvas) {
   // bushes in front of the grass line
   for (const d of R.decor) {
     if (d.kind !== 'bush' || d.x < x0 - 60 || d.x > x0 + CHUNK + 60 || d.y < y0 - 40 || d.y > y0 + CHUNK + 40) continue;
-    bush(g, d.x, d.y, d.s, rng(Math.round(d.x * 3 + d.y)), '#6f9a5c', '#86ad6f');
+    bush(g, d.x, d.y, d.s, rng(Math.round(d.x * 3 + d.y)), PAL.bushDark, PAL.mossMid);
   }
   return c;
 }
