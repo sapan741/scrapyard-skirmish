@@ -1,5 +1,5 @@
 import { G, cam, message } from './state.js';
-import { BODY, MATCH, WEAPONS, NADES, NADE_TYPES, SKILL } from './config.js';
+import { BODY, MATCH, WEAPONS, NADES, NADE_TYPES, SKILL, MELEE } from './config.js';
 import { rand, pick } from './util.js';
 import { segRect, rayWall, los, overlapSolid, boxPhys } from './physics.js';
 import { Snd } from './audio.js';
@@ -373,49 +373,47 @@ export function explode(x, y, owner, key, direct = null) {
 
 export function melee(s) {
   if (s.meleeCD > 0) return;
-  s.meleeCD = 0.55;
-  s.meleeAnim = 0.25;
+  s.meleeCD = MELEE.cooldown;
+  s.meleeAnim = MELEE.anim;
   s.spawnProt = 0;
   const sh = shoulder(s);
   const dir = Math.cos(s.aim) >= 0 ? 1 : -1;
-  // lunge into the strike, a short hop forward like a boxer's step
-  s.vx += dir * 220;
-  // rushing air cone in the push direction
-  for (let k = 0; k < 9; k++) {
-    const a = (Math.random() - 0.5) * 0.7;
-    const sp = 520 + Math.random() * 380;
-    particle({ type: 'wind', x: sh.x + dir * 10, y: sh.y + (Math.random() - 0.5) * 16, vx: Math.cos(a) * sp * dir, vy: Math.sin(a) * sp, life: 0.16 + Math.random() * 0.08, size: 14 + Math.random() * 14, color: '#ffffff', g: 0 });
+  s.vx += dir * MELEE.lunge;
+  for (let k = 0; k < 5; k++) {
+    const a = (Math.random() - 0.5) * 0.4;
+    const sp = 600 + Math.random() * 300;
+    particle({ type: 'wind', x: sh.x + dir * 14, y: sh.y + (Math.random() - 0.5) * 10, vx: Math.cos(a) * sp * dir, vy: Math.sin(a) * sp, life: 0.1, size: 12 + Math.random() * 10, color: '#ffffff', g: 0 });
   }
-  let hit = false;
+  // the nearest enemy in front, within arm's reach, takes the hit
+  let target = null;
+  let best = Infinity;
   for (const v of G.soldiers) {
-    if (!v.alive || v === s || !isEnemy(s, v)) continue;
+    if (!v.alive || v === s || !isEnemy(s, v) || v.spawnProt > 0) continue;
     const c = center(v);
-    const dx = c.x - sh.x;
-    const dy = c.y - sh.y;
-    if (Math.abs(dy) < 38 && dx * dir > -8 && Math.abs(dx) < 54) {
-      // shove: strong horizontal push plus a lift, then a short stagger
-      v.vx = dir * 560;
-      v.vy = Math.min(v.vy, -280);
-      v.onGround = false;
-      v.stunT = 0.35;
-      hurt(v, 50, s, 'melee', {});
-      hit = true;
-      sparks(c.x - dir * 8, c.y - 6, 12, '#fff2c0', 300);
-      particle({ type: 'ring', x: c.x - dir * 8, y: c.y - 6, vx: 0, vy: 0, life: 0.22, size: 26, color: '#ffffff', g: 0 });
-      particle({ type: 'boom', x: c.x - dir * 6, y: c.y - 2, vx: 0, vy: 0, life: 0.12, size: 70, color: '255,255,255', g: 0 });
-      {
-        for (let k = 0; k < 6; k++) particle({ type: 'smoke', x: v.x + v.w / 2, y: v.y + v.h - 2, vx: -dir * (40 + Math.random() * 120), vy: -(10 + Math.random() * 50), life: 0.5 + Math.random() * 0.3, size: 5 + Math.random() * 4, color: 'rgba(170,150,120,', g: 0 });
-      }
-      if (s === G.player || v === G.player) G.hitStop = 0.07;
-      shakeAt(c.x, c.y, 5);
-      if (G.hooks.buzz && (s === G.player || v === G.player)) G.hooks.buzz('heavy', 0);
-    }
+    const dx = (c.x - sh.x) * dir;
+    const dy = Math.abs(c.y - sh.y);
+    if (dx < -10 || dx > MELEE.reach || dy > MELEE.height) continue;
+    const d = Math.hypot(dx, dy);
+    if (d < best) { best = d; target = v; }
   }
-  // knock loose weapons on the ground too
+  if (target) {
+    const v = target;
+    const c = center(v);
+    // full power: one punch is a kill, and the body flies off the fist
+    v.vx = dir * 620;
+    v.vy = Math.min(v.vy, -300);
+    hurt(v, v.hp + 1000, s, 'melee', {});
+    sparks(c.x - dir * 8, c.y - 6, 14, '#fff2c0', 340);
+    particle({ type: 'ring', x: c.x - dir * 8, y: c.y - 6, vx: 0, vy: 0, life: 0.2, size: 30, color: '#ffffff', g: 0 });
+    particle({ type: 'boom', x: c.x - dir * 6, y: c.y - 2, vx: 0, vy: 0, life: 0.1, size: 80, color: '255,255,255', g: 0 });
+    if (s === G.player || v === G.player) G.hitStop = 0.09;
+    shakeAt(c.x, c.y, 7);
+    if (G.hooks.buzz && (s === G.player || v === G.player)) G.hooks.buzz('heavy', 0);
+    Snd.play('punch', s === G.player ? 1 : volAt(s.x, s.y) * 0.7, s.x);
+  }
   for (const d of G.drops) {
     if (Math.abs(d.x - (sh.x + dir * 24)) < 40 && Math.abs(d.y - sh.y) < 40) { d.vx = dir * 420; d.vy = -220; }
   }
-  if (hit) Snd.play('punch', s === G.player ? 1 : volAt(s.x, s.y) * 0.6, s.x);
   Snd.play('melee', s === G.player ? 0.9 : volAt(s.x, s.y) * 0.5, s.x);
 }
 

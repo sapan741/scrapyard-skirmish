@@ -1,5 +1,5 @@
 import { G, cam, view } from './state.js';
-import { WEAPONS, NADES, NADE_TYPES, TEAM_COLORS, MATCH, BODY } from './config.js';
+import { WEAPONS, NADES, NADE_TYPES, TEAM_COLORS, MATCH, BODY, MELEE } from './config.js';
 import { formatTime, clamp } from './util.js';
 import { rayWall } from './physics.js';
 import { curW, shoulder, weaponLabel, jetNozzles, isEnemy } from './combat.js';
@@ -830,8 +830,9 @@ function drawSoldier(s) {
   if (s.spawnProt > 0 && Math.floor(t * 12) % 2 === 0) ctx.globalAlpha = 0.5;
   if (s.meleeAnim > 0) {
     // punch: the gun drops into the back hand while the front fist jabs straight out
-    const k = 1 - s.meleeAnim / 0.25;
-    const ext = k < 0.3 ? k / 0.3 : Math.max(0, 1 - (k - 0.3) / 0.7);
+    const k = 1 - s.meleeAnim / MELEE.anim;
+    // snap out fast, hold a moment at full reach, then pull back
+    const ext = k < 0.25 ? k / 0.25 : k < 0.5 ? 1 : Math.max(0, 1 - (k - 0.5) / 0.5);
     const am = Math.atan2(Math.sin(s.aim), Math.cos(s.aim));
     const pa = f > 0 ? clamp(am, -0.35, 0.35) : am > 0 ? Math.max(am, Math.PI - 0.35) : Math.min(am, -Math.PI + 0.35);
     const hx = sh.x - f * 2 - Math.cos(a) * ext * 4;
