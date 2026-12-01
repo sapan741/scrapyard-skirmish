@@ -6,7 +6,8 @@ const MAX_PARTICLES = 700;
 
 export function particle(p) {
   if (G.netOut) { G.netOut.push(p); return; } // server: forward to clients instead of simulating
-  if (G.lowFx && p.type !== 'boom' && p.type !== 'ring' && Math.random() < 0.5) return;
+  if (G.lowFx && p.type !== 'boom' && p.type !== 'ring' && p.type !== 'explosion' && Math.random() < 0.5) return;
+  if (p.seed === undefined) p.seed = Math.random();
   if (G.particles.length >= MAX_PARTICLES) G.particles.shift();
   p.max = p.life;
   G.particles.push(p);
@@ -60,9 +61,9 @@ export function flash(x, y, a, size = 12) {
 }
 
 export function explosionFx(x, y, r) {
-  particle({ type: 'boom', x, y, vx: 0, vy: 0, life: 0.32, size: r * 2.6, color: '255,190,110', g: 0 });
-  particle({ type: 'ring', x, y, vx: 0, vy: 0, life: 0.4, size: r, color: '#ffe2a8', g: 0 });
-  for (let i = 0; i < 16; i++) {
+  particle({ type: 'explosion', x, y, vx: 0, vy: -20, life: 0.6, size: r * 2.4, rot: rand(-0.4, 0.4), g: 0 });
+  particle({ type: 'boom', x, y, vx: 0, vy: 0, life: 0.16, size: r * 1.1, color: '255,190,110', g: 0 });
+  for (let i = 0; i < 6; i++) {
     const a = rand(0, Math.PI * 2);
     const s = rand(40, 260);
     particle({ type: 'fireball', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 40, life: rand(0.35, 0.7), size: rand(16, 30), color: '255,140,50', g: -60 });

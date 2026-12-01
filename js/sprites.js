@@ -21,7 +21,15 @@ const LIST = {
   mushroomRed: 'props/mushroom_red.png',
   fence: 'props/fence_broken.png',
   crate: 'props/block_planks.png',
+  muzzle: 'fx/muzzle.png',
+  muzzleB: 'fx/muzzle_b.png',
+  flame: 'fx/flame.png',
+  trace: 'fx/trace.png',
 };
+export const EXPLOSION_FRAMES = 9;
+export const SMOKE_FRAMES = 5;
+for (let i = 0; i < EXPLOSION_FRAMES; i++) LIST[`explosion${i}`] = `fx/explosion_${i}.png`;
+for (let i = 0; i < SMOKE_FRAMES; i++) LIST[`smoke${i}`] = `fx/smoke_${i}.png`;
 for (const s of SKINS) for (const p of PARTS) LIST[`${s}.${p}`] = `chars/${s}/${p}.png`;
 
 export const IMG = {};

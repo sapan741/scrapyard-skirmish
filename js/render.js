@@ -7,7 +7,7 @@ import { standings } from './game.js';
 import { layoutButtons, sticks, STICK_R, isBtnDown, setHudButtons, mouseState, controlLayout, controls, hudBoxes } from './input.js';
 import { drawTerrain } from './terrain.js';
 import { drawGunSprite } from './guns.js';
-import { IMG, SKINS, tilePattern } from './sprites.js';
+import { IMG, SKINS, tilePattern, EXPLOSION_FRAMES, SMOKE_FRAMES } from './sprites.js';
 import { glowSprite, softSprite, scorchSprite, metalPattern, cratePattern, sandbagPattern, hazardPattern, trussPattern, backdrop, solidDeco, hexA } from './art.js';
 
 let ctx = null;
@@ -592,38 +592,11 @@ function drawThrusters(s) {
       const speedStretch = 1 + Math.min(0.6, Math.abs(s.vy) / 1500);
       const L = (17 + i * 2) * k * flick * speedStretch;
       const w = 2.9 * (0.65 + 0.35 * k);
-      // outer cone
-      const og = ctx.createLinearGradient(0, 3, 0, 3 + L * 1.7);
-      og.addColorStop(0, `rgba(255,190,90,${0.95 * k})`);
-      og.addColorStop(0.4, `rgba(255,110,40,${0.7 * k})`);
-      og.addColorStop(1, 'rgba(200,40,10,0)');
-      ctx.fillStyle = og;
-      ctx.beginPath();
-      ctx.moveTo(-w, 3);
-      ctx.quadraticCurveTo(-w * 1.25, 3 + L * 0.55, 0, 3 + L * 1.7);
-      ctx.quadraticCurveTo(w * 1.25, 3 + L * 0.55, w, 3);
-      ctx.closePath();
-      ctx.fill();
-      // hot core
-      const cg = ctx.createLinearGradient(0, 3, 0, 3 + L * 0.8);
-      cg.addColorStop(0, `rgba(255,255,240,${k})`);
-      cg.addColorStop(0.45, `rgba(255,238,150,${0.85 * k})`);
-      cg.addColorStop(1, 'rgba(255,190,80,0)');
-      ctx.fillStyle = cg;
-      ctx.beginPath();
-      ctx.moveTo(-w * 0.5, 3);
-      ctx.quadraticCurveTo(-w * 0.55, 3 + L * 0.35, 0, 3 + L * 0.8);
-      ctx.quadraticCurveTo(w * 0.55, 3 + L * 0.35, w * 0.5, 3);
-      ctx.closePath();
-      ctx.fill();
-      // shock diamonds at full throttle
-      if (k > 0.8) {
-        for (let d = 1; d <= 3; d++) {
-          ctx.fillStyle = `rgba(255,240,210,${0.55 / d})`;
-          ctx.beginPath();
-          ctx.ellipse(0, 3 + L * 0.22 * d, w * 0.45, 1.4, 0, 0, Math.PI * 2);
-          ctx.fill();
-        }
+      const fl = IMG.flame;
+      if (fl && !fl.stub && fl.width) {
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.drawImage(fl, -w * 1.6, 2, w * 3.2, L * 1.9);
+        ctx.globalCompositeOperation = 'lighter';
       }
       glow('255,130,40', 0, 3 + L * 0.45, 42 * k, 0.55);
       glow('255,240,190', 0, 4, 13 * k, 0.95);
@@ -922,6 +895,16 @@ function drawItems() {
 }
 
 // ---------- projectiles and effects ----------
+// Sprite drawn centred at its anchor along angle a; ax is the anchor across its length (0 = base, 0.5 = middle).
+function spriteAt(im, x, y, a, len, thick, ax = 0.5) {
+  if (!im || im.stub || !im.width) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.translate(x, y);
+  ctx.rotate(a);
+  ctx.drawImage(im, -len * ax, -thick / 2, len, thick);
+  ctx.restore();
+}
 function drawProjectiles() {
   ctx.globalCompositeOperation = 'lighter';
   for (const b of G.bullets) {
@@ -931,27 +914,10 @@ function drawProjectiles() {
     } else if (b.kind === 'rocket') {
       glow('255,170,70', b.x, b.y, 40, 0.8);
     } else {
-      const sp = Math.hypot(b.vx, b.vy) || 1;
-      const len = b.key === 'sniper' ? 90 : b.key === 'shotgun' ? 16 : 32;
-      const x1 = b.x - (b.vx / sp) * len;
-      const y1 = b.y - (b.vy / sp) * len;
-      const g = ctx.createLinearGradient(b.x, b.y, x1, y1);
-      g.addColorStop(0, 'rgba(255,240,190,1)');
-      g.addColorStop(1, 'rgba(255,180,80,0)');
-      ctx.strokeStyle = g;
-      ctx.lineWidth = b.key === 'sniper' ? 3 : 2.2;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(b.x, b.y);
-      ctx.lineTo(x1, y1);
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,245,0.95)';
-      ctx.lineWidth = b.key === 'sniper' ? 1.4 : 1;
-      ctx.beginPath();
-      ctx.moveTo(b.x, b.y);
-      ctx.lineTo(b.x - (b.vx / sp) * len * 0.45, b.y - (b.vy / sp) * len * 0.45);
-      ctx.stroke();
-      glow('255,210,120', b.x, b.y, b.key === 'sniper' ? 18 : 10, 0.8);
+      const len = b.key === 'sniper' ? 90 : b.key === 'shotgun' ? 18 : 34;
+      const ang = Math.atan2(b.vy, b.vx);
+      spriteAt(IMG.trace, b.x, b.y, ang, len, b.key === 'sniper' ? 7 : 5, 0.92);
+      glow('255,200,110', b.x, b.y, b.key === 'sniper' ? 16 : 9, 0.7);
     }
   }
   for (const b of G.beams) {
@@ -1032,9 +998,17 @@ function drawParticles() {
     const k = p.life / p.max;
     if (p.type === 'smoke') {
       const rgb = p.color.slice(5, -1);
+      const dark = rgb.split(',').reduce((a, v) => a + +v, 0) < 330;
       ctx.globalAlpha = Math.min(1, k * 1.4) * 0.8;
-      const s = p.size * 2.4;
-      ctx.drawImage(softSprite(rgb, rgb), p.x - s / 2, p.y - s / 2, s, s);
+      const s = p.size * (dark ? 3 : 2.4);
+      const im = dark && IMG[`smoke${(p.seed * SMOKE_FRAMES) | 0}`];
+      if (im && !im.stub && im.width) spriteAt(im, p.x, p.y, (p.seed || 0) * 6.28, s, s);
+      else ctx.drawImage(softSprite(rgb, rgb), p.x - s / 2, p.y - s / 2, s, s);
+    } else if (p.type === 'explosion') {
+      const f = Math.min(EXPLOSION_FRAMES - 1, ((1 - k) * EXPLOSION_FRAMES) | 0);
+      ctx.globalAlpha = Math.min(1, k * 3);
+      spriteAt(IMG[`explosion${f}`], p.x, p.y, p.rot || 0, p.size, p.size);
+      ctx.globalAlpha = 1;
     } else if (p.type === 'shell') {
       // brass casing: lit cylinder with a dark rim, glinting as it spins
       ctx.globalAlpha = Math.min(1, k * 2);
@@ -1126,36 +1100,12 @@ function drawParticles() {
         break;
       case 'flash': {
         const k = p.life / (p.max || 0.05);
-        glow('255,170,70', p.x, p.y, p.size * 5, 0.8 * k);
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.a || 0);
-        const L = p.size * (1.1 + Math.random() * 0.4);
-        ctx.fillStyle = '#ffb347';
-        ctx.beginPath();
-        ctx.moveTo(-2, -p.size * 0.5);
-        ctx.lineTo(L * 1.45, 0);
-        ctx.lineTo(-2, p.size * 0.5);
-        ctx.lineTo(L * 0.2, 0);
-        ctx.closePath();
-        ctx.fill();
-        // side petals
-        for (const sgn of [-1, 1]) {
-          ctx.beginPath();
-          ctx.moveTo(L * 0.15, 0);
-          ctx.lineTo(L * 0.55, sgn * p.size * 0.8);
-          ctx.lineTo(L * 0.5, 0);
-          ctx.closePath();
-          ctx.fill();
-        }
-        ctx.fillStyle = '#fffbe6';
-        ctx.beginPath();
-        ctx.moveTo(-1, -p.size * 0.22);
-        ctx.lineTo(L * 0.95, 0);
-        ctx.lineTo(-1, p.size * 0.22);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
+        glow('255,170,70', p.x, p.y, p.size * 4, 0.7 * k);
+        const im = (p.seed || 0) > 0.5 ? IMG.muzzleB : IMG.muzzle;
+        const L = p.size * (2.6 + (p.seed || 0) * 0.8);
+        ctx.globalAlpha = Math.min(1, k * 1.5);
+        spriteAt(im, p.x, p.y, p.a || 0, L, L * 0.9, 0.08);
+        ctx.globalAlpha = 1;
         break;
       }
       default:
