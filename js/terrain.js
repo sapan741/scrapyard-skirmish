@@ -276,13 +276,31 @@ function renderChunk(map, cx, cy, makeCanvas) {
     const h = s.bb[3] - s.bb[1];
     pathOf(g, s.pts);
     if (s.carve) {
-      // cavity: darkened ground, painted only over rock already drawn
+      // open to the sky outside the roof: cut the rock away; under the roof: dark cave wall
+      const [r0, r1] = s.roof || [s.bb[0], s.bb[2]];
       g.save();
+      g.beginPath();
+      g.rect(s.bb[0] - 4, s.bb[1] - 4, r0 - s.bb[0] + 4, s.bb[3] - s.bb[1] + 8);
+      g.rect(r1, s.bb[1] - 4, s.bb[2] - r1 + 4, s.bb[3] - s.bb[1] + 8);
+      g.clip();
+      pathOf(g, s.pts);
+      g.globalCompositeOperation = 'destination-out';
+      g.fill();
+      g.restore();
+      g.save();
+      g.beginPath();
+      g.rect(r0, s.bb[1] - 4, r1 - r0, s.bb[3] - s.bb[1] + 8);
+      g.clip();
+      pathOf(g, s.pts);
       g.globalCompositeOperation = 'source-atop';
       g.fillStyle = dirt || '#c96f3f';
       g.fill();
       g.fillStyle = 'rgba(28,22,34,0.55)';
       g.fill();
+      g.restore();
+      g.save();
+      pathOf(g, s.pts);
+      g.globalCompositeOperation = 'source-atop';
       g.strokeStyle = INK;
       g.lineWidth = 4;
       g.stroke();
