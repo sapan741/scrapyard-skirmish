@@ -452,8 +452,8 @@ export function backdrop(map) {
       g.closePath();
       g.fill();
       const fog = g.createLinearGradient(0, base - 420, 0, H);
-      fog.addColorStop(0, hexA(skyLow, 0.12));
-      fog.addColorStop(1, hexA(skyLow, 0.5));
+      fog.addColorStop(0, hexA(skyLow, 0.06));
+      fog.addColorStop(1, hexA(skyLow, 0.32));
       g.fillStyle = fog;
       g.fillRect(0, 0, W, H);
       layers.push({ canvas: c, f: 0.22, baseRow: 120, hz: 0.5, fill: col, H });
