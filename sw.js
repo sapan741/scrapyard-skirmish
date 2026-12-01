@@ -1,5 +1,5 @@
 // Bump CACHE on every release so clients pick up new files.
-const CACHE = 'scrapyard-v3.22.0';
+const CACHE = 'scrapyard-v3.23.0';
 const ASSETS = [
   './',
   './index.html',
@@ -40,6 +40,17 @@ const ASSETS = [
   './assets/fonts/barlow-condensed-800.woff2',
   './js/sprites.js',
   './css/kenney-ui.css',
+  './assets/sprites/guns/assault.png',
+  './assets/sprites/guns/flamer.png',
+  './assets/sprites/guns/nade_frag.png',
+  './assets/sprites/guns/nade_gas.png',
+  './assets/sprites/guns/nade_prox.png',
+  './assets/sprites/guns/pistol.png',
+  './assets/sprites/guns/rail.png',
+  './assets/sprites/guns/rocket.png',
+  './assets/sprites/guns/shotgun.png',
+  './assets/sprites/guns/smg.png',
+  './assets/sprites/guns/sniper.png',
   './assets/ui/bar-fill.png',
   './assets/ui/bar-track.png',
   './assets/ui/btn-blue.png',

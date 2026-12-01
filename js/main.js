@@ -9,7 +9,6 @@ import { initUI, showScreen, hideScreens, tickUI, runLoading, renderRewards, cur
 import { profile, applyMatch } from './meta.js';
 import { metalPattern, cratePattern, sandbagPattern, trussPattern, hazardPattern, backdrop, glowSprite, scorchSprite } from './art.js';
 import { warmTerrain } from './terrain.js';
-import { warmGuns } from './guns.js';
 import { loadSprites, spritesReady } from './sprites.js';
 import * as Cloud from './cloud.js';
 import { Music } from './music.js';
@@ -280,7 +279,6 @@ runLoading([
   () => warmTerrain(MAPS[0], (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }),
   () => { ['255,190,110', '255,150,60', '255,230,190', '120,240,255', '255,200,140'].forEach(glowSprite); },
   () => scorchSprite(),
-  () => warmGuns(),
 ], () => { showScreen('menu'); Music.play('lobby'); });
 
 // ---------- PWA ----------

@@ -6,7 +6,7 @@ import { curW, shoulder, weaponLabel, jetNozzles, isEnemy } from './combat.js';
 import { standings } from './game.js';
 import { layoutButtons, sticks, STICK_R, isBtnDown, setHudButtons, mouseState, controlLayout, controls, hudBoxes } from './input.js';
 import { drawTerrain } from './terrain.js';
-import { drawGunSprite } from './guns.js';
+import { drawGunSprite, GUN_ART } from './guns.js';
 import { IMG, SKINS, tilePattern, EXPLOSION_FRAMES, SMOKE_FRAMES } from './sprites.js';
 import { glowSprite, softSprite, scorchSprite, metalPattern, cratePattern, sandbagPattern, hazardPattern, trussPattern, backdrop, solidDeco, hexA } from './art.js';
 
@@ -474,17 +474,9 @@ function metalGrad(y0, y1, s, top, bottom) {
 
 export function drawGun(key, s = 1) {
   drawGunSprite(ctx, key, s);
-  // live parts layered over the cached sprite
   if (key === 'flamer') {
     ctx.globalCompositeOperation = 'lighter';
-    glow('110,170,255', 30.5 * s, 2.4 * s, 7 * s, 0.6 + 0.4 * Math.sin(G.time * 18));
-    ctx.globalCompositeOperation = 'source-over';
-  } else if (key === 'rail') {
-    const pulse = 0.55 + 0.45 * Math.sin(G.time * 10);
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = `rgba(110,235,255,${0.75 * pulse})`;
-    ctx.fillRect(12.8 * s, -1.2 * s, 23.4 * s, 2.2 * s);
-    for (let k = 0; k < 4; k++) glow('120,240,255', (15.8 + k * 5) * s, -0.1 * s, 6 * s, 0.6 * pulse);
+    glow('110,170,255', (WEAPONS.flamer.len + 3) * s, 0, 7 * s, 0.6 + 0.4 * Math.sin(G.time * 18));
     ctx.globalCompositeOperation = 'source-over';
   }
 }
@@ -959,19 +951,8 @@ function drawProjectiles() {
     ctx.save();
     ctx.translate(n.x, n.y);
     ctx.rotate(n.spin);
-    const g = ctx.createRadialGradient(-2, -2, 1, 0, 0, 6);
-    const c0 = n.type === 'frag' ? '#6d8a55' : n.type === 'gas' ? '#c8d65a' : '#8e959e';
-    g.addColorStop(0, c0);
-    g.addColorStop(1, shade(c0.length === 7 ? c0 : '#888888', -60));
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.fillStyle = '#25292e';
-    ctx.fillRect(-2, -8, 4, 3);
+    const im = IMG[`nade_${n.type}`];
+    if (im && !im.stub && im.width) ctx.drawImage(im, -6.5, -7.5, 13, 14.5);
     ctx.restore();
     if (n.type === 'prox' && n.stuck) {
       const armed = n.arm <= 0;
@@ -2007,10 +1988,14 @@ export function drawGunIcon(c2d, w, h, key) {
   ctx = c2d;
   ctx.clearRect(0, 0, w, h);
   const d = WEAPONS[key];
-  const span = d.len + 30;
-  const sc = Math.min((w * 0.86) / span, (h * 0.8) / 22);
+  const art = GUN_ART[key] || GUN_ART.pistol;
+  const im = IMG[art.img];
+  const fwd = d.len + 4;
+  const total = fwd / (1 - art.grip[0]);
+  const tall = im && im.width ? (total * im.height) / im.width : 22;
+  const sc = Math.min((w * 0.9) / total, (h * 0.86) / tall);
   ctx.save();
-  ctx.translate(w / 2 - (d.len / 2 - 6) * sc, h / 2);
+  ctx.translate(w / 2 + (total / 2 - fwd) * sc, h / 2 + (art.grip[1] - 0.5) * tall * sc);
   drawGun(key, sc);
   ctx.restore();
   ctx = prev;
