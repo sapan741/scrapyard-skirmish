@@ -171,7 +171,7 @@ export function botThink(b, dt) {
       if (A.strafeT <= 0) { A.strafeDir = Math.random() < 0.5 ? -1 : 1; A.strafeT = rand(0.5, 1.4) / BOT_PACE; }
       mx = A.strafeDir * 0.8;
     }
-    if (T.y < b.y - 90) jet = true;
+    if (T.y < b.y - 220) jet = true;
     if (A.dodgeT > 0) jet = true;
   } else {
     const R = A.route || { tx: A.goalX, jet: false };
@@ -184,14 +184,14 @@ export function botThink(b, dt) {
 
   // Fuel discipline with hysteresis.
   if (b.fuel < 6) A.fuelLock = true;
-  if (A.fuelLock && b.fuel > 45) A.fuelLock = false;
-  if (A.fuelLock && !b.onGround) jet = false;
+  if (A.fuelLock && b.fuel > 95) A.fuelLock = false;
+  if (A.fuelLock) jet = false;
 
   // Stuck detection.
   if (mx !== 0) {
     if (Math.abs(b.x - A.lastX) > 4) { A.lastX = b.x; A.stuckT = 0; }
     else A.stuckT += dt;
-    if (b.hitWall === Math.sign(mx) || A.stuckT > 0.6) jet = !A.fuelLock || b.onGround;
+    if (b.hitWall === Math.sign(mx) || A.stuckT > 0.6) jet = !A.fuelLock;
     if (A.stuckT > 1.8) { A.sideT = 0.9; A.sideDir = -Math.sign(mx); A.stuckT = 0; }
   } else A.stuckT = 0;
 
