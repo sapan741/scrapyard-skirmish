@@ -166,7 +166,7 @@ function renderArmory() {
   $('armory-cards').innerHTML = cat.keys.map((k) => {
     const d = WEAPONS[k];
     const stats = weaponStats(k)
-      .map(([label, pct, val]) => `<div class="statrow"><span>${label}</span><div class="statbar"><i style="width:max(${pct}%, 30px)"></i><b>${escapeHtml(val)}</b></div></div>`)
+      .map(([label, pct, val]) => `<div class="statrow"><span>${label}</span><div class="statbar"><i style="width:${Math.max(4, pct)}%"></i></div><b>${escapeHtml(val)}</b></div>`)
       .join('');
     let act;
     let tag;
@@ -234,7 +234,7 @@ function renderPass() {
     else if (t.kind === 'color') icon = `<i class="swatch" style="background:${t.color}"></i>`;
     else icon = `<canvas data-gun="${t.key}"></canvas>`;
     const btn = claimed ? 'Claimed' : ready ? 'Claim' : 'Locked';
-    return `<div class="tier ${state}"><span class="tnum">TIER ${t.tier}</span><div class="reward">${icon}</div><span class="rlabel">${rewardLabel(t)}</span><button type="button" data-tier="${t.tier}" ${ready ? '' : 'disabled'}>${btn}</button></div>`;
+    return `<div class="tier ${state}"><span class="tnum">Tier ${t.tier}</span><div class="reward">${icon}</div><span class="rlabel">${rewardLabel(t)}</span><button type="button" data-tier="${t.tier}" ${ready ? '' : 'disabled'}>${btn}</button></div>`;
   }).join('');
   requestAnimationFrame(() => document.querySelectorAll('#pass-track canvas[data-gun]').forEach((c) => paintGun(c, c.dataset.gun)));
   const first = document.querySelector('#pass-track .tier.ready') || document.querySelectorAll('#pass-track .tier')[Math.max(0, pi.reached - 1)];
