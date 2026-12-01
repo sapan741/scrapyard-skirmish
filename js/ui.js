@@ -276,8 +276,10 @@ export function runLoading(steps, done) {
   const heroEl = $('load-hero');
   const next = () => {
     if (i < total) {
-      try { steps[i](); } catch (e) { /* asset warm-up is best effort */ }
+      let r = null;
+      try { r = steps[i](); } catch (e) { /* asset warm-up is best effort */ }
       i++;
+      if (r && r.then) { r.then(next, next); return; }
     }
     const elapsed = performance.now() - start;
     const k = Math.min(i / total, elapsed / 1400);

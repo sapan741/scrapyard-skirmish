@@ -1,0 +1,61 @@
+// Image sprites (Kenney CC0 packs, see assets/sprites/LICENSE.txt).
+// Outside a browser (headless tests, game server) every entry is a blank stand-in.
+const BASE = 'assets/sprites/';
+
+export const SKINS = ['soldier', 'player', 'adventurer', 'female', 'zombie'];
+const PARTS = ['head', 'head_hurt', 'head_focus', 'body_front', 'arm', 'hand', 'leg'];
+
+const LIST = {
+  dirt: 'terrain/dirt.png',
+  grassTop: 'terrain/grass_top.png',
+  rock: 'terrain/rock.png',
+  metalTop: 'terrain/metal_top.png',
+  sky: 'bg/sky.png',
+  clouds: 'bg/clouds.png',
+  far: 'bg/far.png',
+  mid: 'bg/mid.png',
+  bush: 'props/bush.png',
+  grass: 'props/grass.png',
+  stone: 'props/rock.png',
+  mushroomBrown: 'props/mushroom_brown.png',
+  mushroomRed: 'props/mushroom_red.png',
+  fence: 'props/fence_broken.png',
+  crate: 'props/block_planks.png',
+};
+for (const s of SKINS) for (const p of PARTS) LIST[`${s}.${p}`] = `chars/${s}/${p}.png`;
+
+export const IMG = {};
+const browser = typeof Image !== 'undefined';
+let loaded = !browser;
+
+export function spritesReady() {
+  return loaded;
+}
+
+export function loadSprites() {
+  const keys = Object.keys(LIST);
+  if (!browser) {
+    for (const k of keys) IMG[k] = { width: 128, height: 128, stub: true };
+    return Promise.resolve();
+  }
+  return Promise.all(keys.map((k) => new Promise((resolve) => {
+    const im = new Image();
+    im.onload = () => resolve();
+    im.onerror = () => resolve();
+    im.src = BASE + LIST[k];
+    IMG[k] = im;
+  }))).then(() => { loaded = true; });
+}
+
+if (!browser) loadSprites();
+
+// A repeating fill of `img` where one tile covers `size` world units, anchored to world 0,0.
+export function tilePattern(g, img, size) {
+  if (!img || img.stub || !img.width) return null;
+  const p = g.createPattern(img, 'repeat');
+  if (p && p.setTransform && typeof DOMMatrix !== 'undefined') {
+    const k = size / img.width;
+    p.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0]));
+  }
+  return p;
+}

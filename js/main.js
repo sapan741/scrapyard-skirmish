@@ -10,6 +10,7 @@ import { profile, applyMatch } from './meta.js';
 import { metalPattern, cratePattern, sandbagPattern, trussPattern, hazardPattern, backdrop, glowSprite, scorchSprite } from './art.js';
 import { warmTerrain } from './terrain.js';
 import { warmGuns } from './guns.js';
+import { loadSprites, spritesReady } from './sprites.js';
 import * as Cloud from './cloud.js';
 import { Music } from './music.js';
 import { net, netFrame, setNetHooks, leaveMatch } from './net.js';
@@ -197,7 +198,7 @@ function frame(now) {
 }
 
 function drawMenuBackdrop(t) {
-  renderMenuScene(t, MAPS[0]);
+  if (spritesReady()) renderMenuScene(t, MAPS[0]);
   tickUI(t);
   if (currentScreen() === 'editor' && editorState().work) {
     ctx.setTransform(view.DPR, 0, 0, view.DPR, 0, 0);
@@ -269,6 +270,7 @@ syncMusicSeg();
 
 // Warm up generated art (textures, backdrop, sprites) behind the loading screen.
 runLoading([
+  () => loadSprites(),
   () => metalPattern(ctx),
   () => cratePattern(ctx),
   () => sandbagPattern(ctx),
