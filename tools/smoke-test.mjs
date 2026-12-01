@@ -8,7 +8,6 @@ import { overlapSolid, pointInSolid } from '../js/physics.js';
 import { startMatch, update, frameTimers, updateCamera } from '../js/game.js';
 import { setContext, renderWorld, renderHUD, renderMenuScene } from '../js/render.js';
 import { makeSoldier } from '../js/combat.js';
-import { setGunCanvasFactory } from '../js/guns.js';
 
 let failures = 0;
 const fail = (msg) => { failures++; console.error('FAIL:', msg); };
@@ -26,7 +25,6 @@ const ctxStub = new Proxy({}, {
 });
 setContext(ctxStub);
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctxStub }) };
-setGunCanvasFactory((w, h) => ({ width: w, height: h, getContext: () => ctxStub }));
 view.W = 900; view.H = 420;
 
 // ---- static map validation ----

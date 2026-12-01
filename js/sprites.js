@@ -26,6 +26,8 @@ const LIST = {
   flame: 'fx/flame.png',
   trace: 'fx/trace.png',
 };
+for (const k of ['pistol', 'smg', 'assault', 'shotgun', 'sniper', 'rocket', 'flamer', 'rail']) LIST[`gun_${k}`] = `guns/${k}.png`;
+for (const k of ['frag', 'gas', 'prox']) LIST[`nade_${k}`] = `guns/nade_${k}.png`;
 export const EXPLOSION_FRAMES = 9;
 export const SMOKE_FRAMES = 5;
 for (let i = 0; i < EXPLOSION_FRAMES; i++) LIST[`explosion${i}`] = `fx/explosion_${i}.png`;
