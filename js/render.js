@@ -47,13 +47,13 @@ function text(str, x, y, size = 14, color = '#fff', align = 'left', weight = 700
 const HP_RED = '#e5343d';
 const JET_BLUE = '#2f6fe0';
 
-// HUD panel: light glass with a crisp white rim, so nothing behind looks smeared.
+// HUD panel: dark, mostly solid glass with a bold white rim, readable over any ground.
 function hudPanel(x, y, w, h, r = 9) {
-  ctx.fillStyle = 'rgba(200,215,222,0.2)';
+  ctx.fillStyle = 'rgba(24,30,36,0.55)';
   rr(x, y, w, h, r);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+  ctx.lineWidth = 2.5;
   ctx.stroke();
 }
 
@@ -175,12 +175,66 @@ function drawPlanks() {
   }
 }
 
+// toxic sludge pools and jump pads (both the old arenas and terrain maps)
+function drawHazards(m) {
+  // toxic sludge
+  for (const hz of m.hazards || []) {
+    if (!inView(hz.x, hz.y, hz.w, hz.h)) continue;
+    const sg = ctx.createLinearGradient(0, hz.y, 0, hz.y + hz.h);
+    sg.addColorStop(0, 'rgba(150,230,60,0.95)');
+    sg.addColorStop(1, 'rgba(40,90,20,0.98)');
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.moveTo(hz.x, hz.y + hz.h);
+    for (let x = hz.x; x <= hz.x + hz.w; x += 16) ctx.lineTo(x, hz.y + 4 + Math.sin(x * 0.05 + G.time * 3) * 3);
+    ctx.lineTo(hz.x + hz.w, hz.y + hz.h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let x = hz.x + 40; x < hz.x + hz.w; x += 120) glow('150,255,80', x, hz.y + 6, 160, 0.22 + 0.08 * Math.sin(G.time * 2 + x));
+    // bubbles
+    for (let k = 0; k < hz.w / 60; k++) {
+      const bx = hz.x + ((k * 97 + G.time * 23 * (k % 3 + 1)) % hz.w);
+      const ph = (G.time * 0.8 + k * 0.37) % 1;
+      ctx.fillStyle = `rgba(210,255,140,${0.6 * (1 - ph)})`;
+      ctx.beginPath();
+      ctx.arc(bx, hz.y + hz.h - ph * (hz.h - 4), 1.5 + ph * 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  // jump pads
+  for (const pd of m.pads || []) {
+    if (!inView(pd.x - 20, pd.y - 60, pd.w + 40, 70)) continue;
+    ctx.fillStyle = '#2a3037';
+    rr(pd.x - 4, pd.y - 7, pd.w + 8, 7, 2);
+    ctx.fill();
+    const pulse = 0.5 + 0.5 * Math.sin(G.time * 5 + pd.x);
+    ctx.fillStyle = `rgba(120,240,255,${0.55 + 0.45 * pulse})`;
+    ctx.fillRect(pd.x + 2, pd.y - 6, pd.w - 4, 2.5);
+    ctx.globalCompositeOperation = 'lighter';
+    glow('120,240,255', pd.x + pd.w / 2, pd.y - 8, 90, 0.35 + 0.2 * pulse);
+    for (let k = 0; k < 3; k++) {
+      const yy = pd.y - 14 - ((G.time * 40 + k * 14) % 42);
+      ctx.strokeStyle = `rgba(150,245,255,${0.6 * (1 - ((G.time * 40 + k * 14) % 42) / 42)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(pd.x + pd.w / 2 - 9, yy + 6);
+      ctx.lineTo(pd.x + pd.w / 2, yy);
+      ctx.lineTo(pd.x + pd.w / 2 + 9, yy + 6);
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+}
+
 function drawTerrainArena() {
   const m = G.map;
   const hw = cam.vw / 2 + 40;
   const hh = cam.vh / 2 + 40;
   drawTerrain(ctx, m, { x0: cam.x - hw, x1: cam.x + hw, y0: cam.y - hh, y1: cam.y + hh }, makeCanvas, 3);
   drawPlanks();
+  drawHazards(m);
   const sc = scorchSprite();
   for (const d of G.decals) {
     if (!inView(d.x - 40, d.y - 40, 80, 80)) continue;
@@ -364,55 +418,7 @@ function drawArena() {
     ctx.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
   });
 
-  // toxic sludge
-  for (const hz of m.hazards || []) {
-    if (!inView(hz.x, hz.y, hz.w, hz.h)) continue;
-    const sg = ctx.createLinearGradient(0, hz.y, 0, hz.y + hz.h);
-    sg.addColorStop(0, 'rgba(150,230,60,0.95)');
-    sg.addColorStop(1, 'rgba(40,90,20,0.98)');
-    ctx.fillStyle = sg;
-    ctx.beginPath();
-    ctx.moveTo(hz.x, hz.y + hz.h);
-    for (let x = hz.x; x <= hz.x + hz.w; x += 16) ctx.lineTo(x, hz.y + 4 + Math.sin(x * 0.05 + G.time * 3) * 3);
-    ctx.lineTo(hz.x + hz.w, hz.y + hz.h);
-    ctx.closePath();
-    ctx.fill();
-    ctx.globalCompositeOperation = 'lighter';
-    for (let x = hz.x + 40; x < hz.x + hz.w; x += 120) glow('150,255,80', x, hz.y + 6, 160, 0.22 + 0.08 * Math.sin(G.time * 2 + x));
-    // bubbles
-    for (let k = 0; k < hz.w / 60; k++) {
-      const bx = hz.x + ((k * 97 + G.time * 23 * (k % 3 + 1)) % hz.w);
-      const ph = (G.time * 0.8 + k * 0.37) % 1;
-      ctx.fillStyle = `rgba(210,255,140,${0.6 * (1 - ph)})`;
-      ctx.beginPath();
-      ctx.arc(bx, hz.y + hz.h - ph * (hz.h - 4), 1.5 + ph * 2.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalCompositeOperation = 'source-over';
-  }
-  // jump pads
-  for (const pd of m.pads || []) {
-    if (!inView(pd.x - 20, pd.y - 60, pd.w + 40, 70)) continue;
-    ctx.fillStyle = '#2a3037';
-    rr(pd.x - 4, pd.y - 7, pd.w + 8, 7, 2);
-    ctx.fill();
-    const pulse = 0.5 + 0.5 * Math.sin(G.time * 5 + pd.x);
-    ctx.fillStyle = `rgba(120,240,255,${0.55 + 0.45 * pulse})`;
-    ctx.fillRect(pd.x + 2, pd.y - 6, pd.w - 4, 2.5);
-    ctx.globalCompositeOperation = 'lighter';
-    glow('120,240,255', pd.x + pd.w / 2, pd.y - 8, 90, 0.35 + 0.2 * pulse);
-    for (let k = 0; k < 3; k++) {
-      const yy = pd.y - 14 - ((G.time * 40 + k * 14) % 42);
-      ctx.strokeStyle = `rgba(150,245,255,${0.6 * (1 - ((G.time * 40 + k * 14) % 42) / 42)})`;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(pd.x + pd.w / 2 - 9, yy + 6);
-      ctx.lineTo(pd.x + pd.w / 2, yy);
-      ctx.lineTo(pd.x + pd.w / 2 + 9, yy + 6);
-      ctx.stroke();
-    }
-    ctx.globalCompositeOperation = 'source-over';
-  }
+  drawHazards(m);
 
   // decals: scorch marks and bullet holes
   const sc = scorchSprite();
@@ -880,8 +886,8 @@ function drawItems() {
     ctx.globalCompositeOperation = 'source-over';
     if (sp.kind === 'weapon') {
       ctx.save();
-      ctx.translate(sp.x - WEAPONS[sp.key].len * 0.5, y);
-      drawGun(sp.key, 1.15);
+      ctx.translate(sp.x - WEAPONS[sp.key].len * 0.45, y);
+      drawGun(sp.key, 0.95);
       ctx.restore();
     } else if (sp.kind === 'health') {
       const g = ctx.createLinearGradient(0, y - 9, 0, y + 9);
@@ -921,8 +927,8 @@ function drawItems() {
     ctx.globalCompositeOperation = 'lighter';
     glow('120,220,255', d.x, d.y, 36, 0.25);
     ctx.globalCompositeOperation = 'source-over';
-    ctx.translate(d.x - WEAPONS[d.key].len * 0.45, d.y);
-    drawGun(d.key, 1);
+    ctx.translate(d.x - WEAPONS[d.key].len * 0.4, d.y);
+    drawGun(d.key, 0.9);
     ctx.restore();
   }
 }
@@ -1909,20 +1915,14 @@ function drawStick(home, st, isAim, alpha, selected) {
   const ox = st ? st.ox : home.x;
   const oy = st ? st.oy : home.y;
   ctx.globalAlpha = alpha;
-  ctx.fillStyle = 'rgba(255,255,255,0.1)';
-  ctx.strokeStyle = selected ? '#f2a93b' : 'rgba(255,255,255,0.35)';
-  ctx.lineWidth = selected ? 3 : 2;
+  // one bold ring per stick, nothing else around it
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  ctx.strokeStyle = selected ? '#f2a93b' : 'rgba(255,255,255,0.5)';
+  ctx.lineWidth = selected ? 6 : 5;
   ctx.beginPath();
-  ctx.arc(ox, oy, SR, 0, Math.PI * 2);
+  ctx.arc(ox, oy, SR - 2.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  if (isAim) {
-    ctx.strokeStyle = 'rgba(255,90,70,0.45)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(ox, oy, SR * 0.55, 0, Math.PI * 2);
-    ctx.stroke();
-  }
   let kx = ox;
   let ky = oy;
   if (st) {
@@ -1936,6 +1936,9 @@ function drawStick(home, st, isAim, alpha, selected) {
   ctx.beginPath();
   ctx.arc(kx, ky, SR * 0.42, 0, Math.PI * 2);
   ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+  ctx.lineWidth = 3;
+  ctx.stroke();
   // centre glyph: arrows for movement, reticle for aim
   if (isAim) icon('zoom', kx, ky, SR * 0.42, 'rgba(20,24,30,0.55)');
   else {
@@ -2163,12 +2166,12 @@ function heroIsland(t) {
   ctx.lineTo(-28, 18);
   ctx.lineTo(-40, 8);
   ctx.closePath();
-  ctx.fillStyle = '#9d9e99';
+  ctx.fillStyle = '#9a9283';
   ctx.fill();
   ctx.save();
   ctx.clip();
   for (const [x, y, sz, lit] of [[-26, 8, 9, 1], [-4, 14, 11, 0], [18, 8, 9, 1], [6, 26, 7, 0], [-16, 20, 6, 1], [30, 6, 5, 0]]) {
-    ctx.fillStyle = lit ? '#b9bab5' : '#6f716d';
+    ctx.fillStyle = lit ? '#cdc7ba' : '#7e776a';
     ctx.beginPath();
     ctx.moveTo(x - sz, y + sz * 0.3);
     ctx.lineTo(x - sz * 0.2, y - sz * 0.7);

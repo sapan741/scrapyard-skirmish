@@ -403,7 +403,8 @@ export function frameTimers(dt) {
 
 export function computeScale() {
   const { W, H } = view;
-  let s = G.touch ? Math.max(W / 1100, H / 600) : Math.max(W / 1150, H / 660);
+  // how much of the world fits on screen: tight enough that soldiers read clearly on a phone
+  let s = G.touch ? Math.max(W / 900, H / 490) : Math.max(W / 1000, H / 575);
   const p = G.player;
   if (cam.zoom && p && p.alive && curW(p)) {
     // zoom out by the gun's level, but never past the point where the whole map width fits

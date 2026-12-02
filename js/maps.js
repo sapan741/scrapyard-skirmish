@@ -30,8 +30,10 @@ function build(raw) {
   };
   const T = makeMask(def.w, def.h);
   const shapes = def.shapes.map((s) => ({ ...s, bb: bboxOf(s.pts) }));
-  for (const s of shapes) if (!s.carve) rasterPoly(T, s.pts, 1);
+  for (const s of shapes) if (!s.carve && !s.over) rasterPoly(T, s.pts, 1);
   for (const s of shapes) if (s.carve) rasterPoly(T, s.pts, 0);
+  // 'over' shapes stand inside carved spaces (machines in a hall), so they go in last
+  for (const s of shapes) if (s.over) rasterPoly(T, s.pts, 1);
   const solids = (def.planks || []).map(([x, y, w, h]) => ({ x, y, w, h, s: 6 }));
   for (const p of solids) rasterPoly(T, [[p.x, p.y], [p.x + p.w, p.y], [p.x + p.w, p.y + p.h], [p.x, p.y + p.h]], 1);
   const spawns = def.spawns.map(([x, probe]) => ({ x, y: surfaceBelow(T, x, probe) }));
@@ -44,7 +46,10 @@ function build(raw) {
   }));
   const map = {
     name: def.name, w: def.w, h: def.h, sky: def.sky, theme: def.theme || {},
-    terrain: T, shapes, solids, spawns, spots, hazards: [], pads: [],
+    terrain: T, shapes, solids, spawns, spots,
+    // toxic sludge pools [x, y, w, h, dps] and jump pads [x, y, w, power]
+    hazards: (def.hazards || []).map(([x, y, w, h, dps]) => ({ x, y, w, h, dps })),
+    pads: (def.pads || []).map(([x, y, w, power]) => ({ x, y, w, power })),
     skyTop: def.skyTop || 0,
     structureTop: Math.min(...shapes.filter((s) => !s.carve).map((s) => s.bb[1])),
   };
@@ -175,4 +180,122 @@ const canyon = build({
   ],
 });
 
-export const MAPS = [jungle, canyon];
+// ---------- Rooftops: city blocks with rooms, bridges and a helipad ----------
+// Medium, mirrored. Buildings of different heights with rooms you can fly through,
+// floating plank platforms between them, and a helipad high over the centre.
+const RW = 2400;
+const RH = 1000;
+const rm = RW / 2;
+// building block: straight walls, a flat roof split into short edges so rooftop props can sit on it
+function block(x0, x1, top) {
+  const pts = [[x0, RH + 10]];
+  for (let x = x0; x < x1; x += 40) pts.push([x, top]);
+  pts.push([x1, top], [x1, RH + 10]);
+  return { pts, crust: 'metal' };
+}
+const blockPair = (x0, x1, top) => [block(x0, x1, top), { ...block(RW - x1, RW - x0, top) }];
+// a room through a building: a doorway in each wall, dark inside, open air outside the walls
+const room = (x0, x1, y0, y1, wall0, wall1) => ({ pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], carve: true, roof: [wall0, wall1] });
+const roomPair = (x0, x1, y0, y1, w0, w1) => [room(x0, x1, y0, y1, w0, w1), room(RW - x1, RW - x0, y0, y1, RW - w1, RW - w0)];
+
+const rooftops = build({
+  name: 'Rooftops',
+  w: RW,
+  h: RH,
+  skyTop: 300,
+  sky: ['#c3ced4', '#d5dde0', '#e3e9ea'],
+  theme: { far: '#a7b2b8', mid: '#97a2a8', detail: '#87939a', windows: true, vignette: 0.08 },
+  // roof heights stay within a short hop of each other (bots run on limited jet fuel)
+  shapes: [
+    { pts: groundPoly(0, RW, RH + 10, (x) => 980 + 4 * Math.sin(x / 70)), crust: 'metal' },
+    ...blockPair(0, 240, 620),
+    ...blockPair(380, 660, 860),
+    ...blockPair(780, 940, 740),
+    block(1060, 1340, 880),
+    { pts: island(1010, 1390, 640, 100, 151), crust: 'metal' },
+    ...roomPair(60, 300, 700, 790, 0, 240),
+    ...roomPair(340, 700, 888, 972, 380, 660),
+    ...roomPair(740, 980, 790, 880, 780, 940),
+    room(1020, 1380, 904, 974, 1060, 1340),
+  ],
+  // free-standing steps in the middle of the wide gaps; nothing overhangs a wall, so
+  // climbing bots never get pinned under a ledge
+  planks: [
+    [292, 840, 50, 14], [RW - 342, 840, 50, 14],
+    [470, 760, 110, 14], [RW - 580, 760, 110, 14],
+  ],
+  spawns: [
+    [rm, 560], [rm, 860], [rm, 940],
+    ...[[120, 560], [150, 740], [520, 800], [520, 930], [860, 680], [860, 840], [300, 940], [1000, 940]].flatMap(([x, y]) => [[x, y], [RW - x, y]]),
+  ],
+  spots: [
+    [rm, 560, 'weapon', 'sniper'], [rm, 940, 'weapon', 'rocket'],
+    [520, 930, 'weapon', 'shotgun'], [RW - 520, 930, 'weapon', 'smg'],
+    [860, 680, 'weapon', 'assault'], [RW - 860, 680, 'weapon', 'flamer'],
+    [140, 740, 'health'], [RW - 140, 740, 'health'],
+  ],
+});
+
+// ---------- Chem Factory: a big hall between two yards with sludge pits ----------
+// Medium, mirrored. Inside: a dark hall with catwalks and a press machine for cover.
+// Outside: yards with watchtowers, sludge pits and jump pads up to the roof.
+const FW = 2600;
+const FH = 1100;
+const fm = FW / 2;
+const yardY = (x) => {
+  const d = Math.abs(x - fm);
+  const pit = d > 820 && d < 1000 ? 70 : 0; // sludge pit dug into each yard
+  return 960 + pit + 4 * Math.sin(x / 60);
+};
+const fblock = (x0, x1, top, bottom = FH + 10) => ({ pts: [[x0, bottom], [x0, top], [x1, top], [x1, bottom]], crust: 'metal' });
+const fpair = (x0, x1, top, bottom) => [fblock(x0, x1, top, bottom), fblock(FW - x1, FW - x0, top, bottom)];
+const fcut = (x0, x1, y0, y1, roof) => ({ pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], carve: true, roof });
+
+const factory = build({
+  name: 'Chem Factory',
+  w: FW,
+  h: FH,
+  skyTop: 260,
+  sky: ['#d3c4b3', '#dfd3c4', '#eae2d8'],
+  theme: { far: '#b2a596', mid: '#a19485', detail: '#91857a', windows: true, vignette: 0.1 },
+  shapes: [
+    { pts: groundPoly(0, FW, FH + 10, yardY), crust: 'metal' },
+    // the hall: one block, hollowed out, with a doorway at each end and a skylight in the roof
+    fblock(700, 1900, 520),
+    fcut(760, 1840, 580, 900, [700, 1900]),
+    fcut(660, 800, 800, 900, [700, 1900]),
+    fcut(1800, 1940, 800, 900, [700, 1900]),
+    fcut(1250, 1350, 500, 600, [-1, -1]),
+    // big windows in both end walls: sight lines (and a way in) between the yards and the hall
+    fcut(660, 800, 630, 720, [700, 1900]),
+    fcut(1800, 1940, 630, 720, [700, 1900]),
+    // press machine in the middle of the hall floor
+    { ...fblock(1230, 1370, 820, 905), over: true },
+    // smokestacks on the roof and watchtowers in the yards
+    ...fpair(880, 940, 330, 530),
+    ...fpair(130, 210, 770),
+  ],
+  planks: [
+    [800, 760, 280, 14], [FW - 1080, 760, 280, 14],
+    [1150, 670, 300, 14],
+    [430, 840, 120, 14], [FW - 550, 840, 120, 14],
+  ],
+  hazards: [
+    [FW / 2 - 1000 + 6, 990, 168, 50, 70], [FW / 2 + 820 + 6, 990, 168, 50, 70],
+  ],
+  pads: [
+    [590, 960, 60, 1150], [FW - 650, 960, 60, 1150],
+  ],
+  spawns: [
+    [fm, 480], [fm - 300, 860], [fm + 300, 860], [fm, 620],
+    ...[[80, 900], [470, 800], [170, 720], [1000, 480], [930, 720]].flatMap(([x, y]) => [[x, y], [FW - x, y]]),
+  ],
+  spots: [
+    [fm - 160, 480, 'weapon', 'sniper'], [fm, 780, 'weapon', 'rocket'],
+    [900, 860, 'weapon', 'shotgun'], [FW - 900, 860, 'weapon', 'smg'],
+    [170, 720, 'weapon', 'assault'], [FW - 170, 720, 'weapon', 'flamer'],
+    [60, 900, 'health'], [FW - 60, 900, 'health'],
+  ],
+});
+
+export const MAPS = [jungle, canyon, rooftops, factory];

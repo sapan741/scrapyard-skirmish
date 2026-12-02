@@ -1,6 +1,7 @@
 // Menu screens: loading, lobby, armory, profile, settings.
 import { G, view } from './state.js';
 import { MAPS } from './maps.js';
+import { ROCK, CAVE } from './terrain.js';
 import { WEAPONS, PLAYER_COLORS, VERSION } from './config.js';
 import { escapeHtml } from './util.js';
 import { Snd } from './audio.js';
@@ -564,7 +565,7 @@ function initEditor() {
 }
 
 // ---------- map picker ----------
-const MAP_NOTES = ['Big ridge, open sky and a tunnel', 'Small, close fights in tunnels'];
+const MAP_NOTES = ['Big ridge, open sky and a tunnel', 'Small, close fights in tunnels', 'City roofs, rooms and a helipad', 'Factory hall, yards and sludge pits'];
 
 // Small preview of a map: sky, rock and the tunnels cut into it.
 function drawMapThumb(cv, m) {
@@ -585,7 +586,7 @@ function drawMapThumb(cv, m) {
   g.translate(ox, oy);
   g.scale(k, k);
   // cave walls behind, then solid rock from the collision mask on top
-  g.fillStyle = '#4c4e4c';
+  g.fillStyle = CAVE;
   for (const s of m.shapes) {
     if (s.carve) continue;
     g.beginPath();
@@ -594,10 +595,14 @@ function drawMapThumb(cv, m) {
     g.fill();
   }
   const T = m.terrain;
-  g.fillStyle = '#9d9e99';
+  g.fillStyle = ROCK;
   for (let r = 0; r < T.rows; r++) for (let q = 0; q < T.cols; q++) if (T.mask[r * T.cols + q]) g.fillRect(q * T.cs, r * T.cs, T.cs + 0.6, T.cs + 0.6);
   g.fillStyle = '#8a5a2b';
   for (const p of m.solids) g.fillRect(p.x, p.y, p.w, p.h);
+  g.fillStyle = '#8fd43a';
+  for (const h of m.hazards || []) g.fillRect(h.x, h.y, h.w, h.h);
+  g.fillStyle = '#5fdcf0';
+  for (const p of m.pads || []) g.fillRect(p.x, p.y - 10, p.w, 10);
   g.restore();
 }
 
