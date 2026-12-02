@@ -20,8 +20,9 @@ const canvas = $('game');
 const ctx = canvas.getContext('2d');
 setContext(ctx);
 
-const DEFAULTS = { name: 'Player', mode: 'ffa', map: '0', speed: 'normal', bots: '3', skill: '1', color: PLAYER_COLORS[0], skin: 'trooper' };
+const DEFAULTS = { name: 'Player', mode: 'ffa', map: '0', speed: 'normal', bots: '3', skill: '1', color: PLAYER_COLORS[0], skin: 'bali' };
 const settings = Object.assign({}, DEFAULTS, store.get('settings', {}));
+if (!['bali', 'sugriva', 'angad', 'nala', 'neela', 'jambavan'].includes(settings.skin)) settings.skin = 'bali';
 let online = false; // online play is disabled in this version
 
 // ---------- sizing ----------

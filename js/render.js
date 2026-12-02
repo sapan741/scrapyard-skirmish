@@ -47,7 +47,7 @@ function text(str, x, y, size = 14, color = '#fff', align = 'left', weight = 700
 }
 
 const HP_RED = '#e5343d';
-const JET_BLUE = '#2f6fe0';
+const PRANA_GOLD = '#f4b938';
 
 // HUD panel: dark, mostly solid glass with a bold white rim, readable over any ground.
 function hudPanel(x, y, w, h, r = 9) {
@@ -581,127 +581,33 @@ function spriteArm(skin, x0, y0, x1, y1, fist = 1) {
   ctx.drawImage(hand, x1 - hw / 2, y1 - hh / 2, hw, hh);
 }
 
-// Twin-tank jetpack on the back, in rig pixels.
-function drawJetpack(s, lift) {
-  const top = -44 + lift;
-  return; // everyone flies on jet boots now (see jetNozzles); the back pack is no longer drawn
-  for (const x of [-30, -21]) {
-    const jg = ctx.createLinearGradient(x, 0, x + 9, 0);
-    jg.addColorStop(0, '#5d6874');
-    jg.addColorStop(0.45, '#c3ccd6');
-    jg.addColorStop(1, '#46505a');
-    ctx.fillStyle = jg;
-    rr(x, top, 9, 30, 4);
-    ctx.fill();
-    ctx.strokeStyle = '#363645';
-    ctx.lineWidth = 2.5;
+// Golden wind swirl under the feet during the vanara leap.
+function drawThrusters(s) {
+  const k = s.thrust;
+  if (k <= 0.03) return;
+  const cx = s.x + s.w / 2;
+  const fy = s.y + s.h + 2;
+  const t = G.time;
+  ctx.save();
+  ctx.translate(cx, fy);
+  ctx.rotate(-s.thrustAng * 0.6);
+  ctx.globalCompositeOperation = 'lighter';
+  glow('255,210,95', 0, 2, 30 * k, 0.35 * k);
+  ctx.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < 3; i++) {
+    const phase = t * 11 + i * 2.1;
+    const rx = (10 + i * 4.5) * (0.75 + 0.25 * k);
+    const ry = 3.2 + i * 1.1;
+    const yy = i * 4.2 + (Math.sin(phase) * 1.2);
+    ctx.strokeStyle = i === 0 ? `rgba(255,244,185,${0.85 * k})` : `rgba(244,185,56,${(0.75 - i * 0.18) * k})`;
+    ctx.lineWidth = 2.4 - i * 0.45;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    const start = phase % (Math.PI * 2);
+    ctx.ellipse(0, yy, rx, ry, 0, start, start + Math.PI * 1.25);
     ctx.stroke();
   }
-  ctx.fillStyle = s.thrust > 0.1 ? '#ffb347' : '#d94e4e';
-  ctx.fillRect(-26, top + 5, 4, 3);
-}
-
-function drawThrusters(s) {
-  const nz = jetNozzles(s);
-  const a = s.thrustAng;
-  const k = s.thrust;
-  const ex = Math.sin(a);
-  const ey = Math.cos(a);
-  // warm light pool where the blast hits a surface
-  if (k > 0.2) {
-    const mx = (nz[0].x + nz[1].x) / 2;
-    const my = (nz[0].y + nz[1].y) / 2;
-    const reach = 140;
-    const t = rayWall(mx, my, ex * reach, ey * reach);
-    if (t < 1) {
-      const hx = mx + ex * reach * t;
-      const hy = my + ey * reach * t;
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.save();
-      ctx.translate(hx, hy);
-      ctx.scale(1, 0.35);
-      glow('255,150,70', 0, 0, 120 * k * (1 - t * 0.7), 0.55 * (1 - t * 0.6));
-      ctx.restore();
-      ctx.globalCompositeOperation = 'source-over';
-    }
-  }
-  {
-    bootFlames(s, nz, a, k);
-    return;
-  }
-  for (let i = 0; i < 2; i++) {
-    const n = nz[i];
-    ctx.save();
-    ctx.translate(n.x, n.y);
-    ctx.rotate(-a);
-    // nozzle bell
-    const bg = ctx.createLinearGradient(-3, 0, 3, 0);
-    bg.addColorStop(0, '#2a2f35');
-    bg.addColorStop(0.5, '#6d7681');
-    bg.addColorStop(1, '#22262b');
-    ctx.fillStyle = bg;
-    ctx.beginPath();
-    ctx.moveTo(-1.6, -1.5);
-    ctx.lineTo(1.6, -1.5);
-    ctx.lineTo(2.8, 3.5);
-    ctx.lineTo(-2.8, 3.5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.globalCompositeOperation = 'lighter';
-    if (k > 0.03) {
-      const flick = 0.85 + Math.random() * 0.3;
-      const speedStretch = 1 + Math.min(0.6, Math.abs(s.vy) / 1500);
-      const L = (17 + i * 2) * k * flick * speedStretch;
-      const w = 2.9 * (0.65 + 0.35 * k);
-      const fl = IMG.flame;
-      if (fl && !fl.stub && fl.width) {
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.drawImage(fl, -w * 1.6, 2, w * 3.2, L * 1.9);
-        ctx.globalCompositeOperation = 'lighter';
-      }
-      glow('255,130,40', 0, 3 + L * 0.45, 42 * k, 0.55);
-      glow('255,240,190', 0, 4, 13 * k, 0.95);
-    } else if (!s.onGround) {
-      // pilot light while gliding
-      glow('110,170,255', 0, 4.5, 9, 0.7);
-    }
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.restore();
-  }
-}
-
-// Jet-boot exhaust: a short, sharp layered cone from each heel nozzle (the bell is in the leg art).
-function bootFlames(s, nz, a, k) {
-  for (let i = 0; i < 2; i++) {
-    const n = nz[i];
-    ctx.save();
-    ctx.translate(n.x, n.y);
-    ctx.rotate(-a);
-    if (k > 0.03) {
-      const flick = 0.9 + Math.random() * 0.2;
-      const L = (8 + i * 0.8) * (0.55 + 0.45 * k) * flick;
-      const w = 1.9;
-      const cone = (len, wid, col) => {
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.moveTo(-wid, 0);
-        ctx.quadraticCurveTo(-wid * 0.9, len * 0.45, 0, len);
-        ctx.quadraticCurveTo(wid * 0.9, len * 0.45, wid, 0);
-        ctx.closePath();
-        ctx.fill();
-      };
-      cone(L, w, 'rgba(240,90,20,0.95)');
-      cone(L * 0.72, w * 0.68, 'rgba(255,190,50,1)');
-      cone(L * 0.42, w * 0.38, 'rgba(255,250,225,1)');
-      ctx.globalCompositeOperation = 'lighter';
-      glow('255,140,50', 0, 2, 10 * k, 0.35);
-    } else if (!s.onGround) {
-      ctx.globalCompositeOperation = 'lighter';
-      glow('110,170,255', 0, 1, 5, 0.6);
-    }
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.restore();
-  }
+  ctx.restore();
 }
 
 function drawSoldier(s) {
@@ -744,13 +650,13 @@ function drawSoldier(s) {
   const ph = s.walk;
   let legs;
   if (crouch) legs = [1.1, 0.7];
-  else if (!s.onGround) legs = [0.45 + Math.sin(t * 6) * 0.06, -0.25];
+  else if (!s.onGround) legs = [s.jetting ? 0.68 + Math.sin(t * 8) * 0.08 : 0.45 + Math.sin(t * 6) * 0.06, s.jetting ? -0.45 : -0.25];
   else if (moving) {
     const k = Math.min(1, Math.abs(s.vx) / 200);
     legs = [Math.sin(ph) * 0.7 * k, Math.sin(ph + Math.PI) * 0.7 * k];
   } else legs = [0.06, -0.06];
   const bob = moving ? Math.abs(Math.sin(ph)) * 3 : Math.sin(t * 2) * 0.8;
-  const drop = crouch ? 22 : 0;
+  const drop = crouch ? 22 : (s.jetting && s.onGround ? 4 : 0);
   const hipY = -21 + drop * 0.45;
 
   ctx.translate(cx, feet);
@@ -759,7 +665,20 @@ function drawSoldier(s) {
   ctx.rotate(s.lean * f);
   ctx.translate(0, -hipY);
 
-  drawJetpack(s, -drop - bob);
+  const body = part('body_front');
+  const by = -46 + drop - bob * 0.5;
+  const tail = part('tail');
+  if (tail && tail.width) {
+    // Vanara tail drawn behind the torso, streaming during the leap.
+    const wag = !s.onGround
+      ? -0.45 - Math.min(0.4, (s.thrust || 0) * 0.35) + Math.sin(t * 9) * 0.1
+      : Math.sin(t * 3 + cx * 0.05) * 0.14;
+    ctx.save();
+    ctx.translate(-body.width / 2 + 5, by + body.height - 6);
+    ctx.rotate(wag);
+    ctx.drawImage(tail, -tail.width + 4, -tail.height * 0.65, tail.width, tail.height);
+    ctx.restore();
+  }
   for (const [i, hx] of [[1, -7], [0, 7]]) {
     const leg = part('leg');
     ctx.save();
@@ -768,8 +687,6 @@ function drawSoldier(s) {
     ctx.drawImage(leg, -leg.width / 2, -2, leg.width, leg.height);
     ctx.restore();
   }
-  const body = part('body_front');
-  const by = -46 + drop - bob * 0.5;
   ctx.drawImage(body, -body.width / 2, by, body.width, body.height);
   // belt in the soldier's own colour, so teams and FFA colours stay readable
   ctx.fillStyle = s.color;
@@ -1549,19 +1466,23 @@ function heartIcon(x, y, r, col) {
   ctx.fill();
 }
 
-function jetIcon(x, y, r, col) {
+function pranaIcon(x, y, r, col) {
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 1.9;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.72, -Math.PI * 0.75, Math.PI * 0.55);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x - r * 0.1, y + r * 0.1, r * 0.36, 0, Math.PI * 1.35);
+  ctx.stroke();
   ctx.fillStyle = col;
   ctx.beginPath();
-  ctx.moveTo(x, y - r); ctx.lineTo(x + r * 0.55, y - r * 0.1); ctx.lineTo(x + r * 0.2, y - r * 0.1);
-  ctx.lineTo(x + r * 0.2, y + r * 0.5); ctx.lineTo(x - r * 0.2, y + r * 0.5); ctx.lineTo(x - r * 0.2, y - r * 0.1);
-  ctx.lineTo(x - r * 0.55, y - r * 0.1); ctx.closePath();
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(x - r * 0.2, y + r * 0.6); ctx.quadraticCurveTo(x, y + r * 1.2, x + r * 0.2, y + r * 0.6);
+  ctx.arc(x + r * 0.45, y - r * 0.45, r * 0.22, 0, Math.PI * 2);
   ctx.fill();
 }
 
-// Status panel, top-left corner: health and jet fuel, with the pause button at its right end.
+// Status panel, top-left corner: health and Prana, with the pause button at its right end.
 function drawTopLeft(hud) {
   const p = G.player;
   const B = hudBoxes();
@@ -1574,8 +1495,8 @@ function drawTopLeft(hud) {
   const hf = Math.max(0, p.hp / p.maxHp);
   heartIcon(x + 12, T + 15, 6, HP_RED);
   bar(bx, T + 9, bw, 12, hf, HP_RED, `${Math.ceil(Math.max(0, p.hp))}`);
-  jetIcon(x + 12, T + 33, 7, JET_BLUE);
-  bar(bx, T + 28, bw, 10, p.fuel / 100, JET_BLUE, '');
+  pranaIcon(x + 12, T + 33, 6.5, PRANA_GOLD);
+  bar(bx, T + 28, bw, 10, p.fuel / 100, PRANA_GOLD, 'Prana');
   const pcx = x + pw - 19;
   const pcy = T + h / 2;
   ctx.fillStyle = 'rgba(0,0,0,0.28)';
@@ -2290,13 +2211,13 @@ function drawTraining(hud) {
 
 export { weaponLabel, BODY };
 
-// Lobby hero: an idle, hovering trooper drawn into its own canvas.
+// Lobby hero: vanara champion standing on a mossy rock (or hovering in thumbnails).
 const hero = {
-  preview: true, name: '', x: -11, y: -42, w: 22, h: 42, vx: 0, vy: 0, facing: 1, crouch: false, onGround: false,
-  walk: 0, spawnProt: 0, jetting: true, thrust: 0.8, thrustAng: 0, lean: 0, reloadT: 0, fireCD: 0, meleeAnim: 0,
+  preview: true, name: '', x: -11, y: -8, w: 22, h: 42, vx: 0, vy: 0, facing: 1, crouch: false, onGround: true,
+  walk: 0, spawnProt: 0, jetting: false, thrust: 0, thrustAng: 0, lean: 0, reloadT: 0, fireCD: 0, meleeAnim: 0,
   lastHurt: -9, burnT: 0, weapons: [{ key: 'assault', mag: 30, res: 120 }], cur: 0, aim: -0.12, maxHp: 300, hp: 300,
 };
-// A small floating scrapyard island, drawn in hero-canvas units under the lobby hero.
+// A warm sandstone and mossy forest rock, drawn in hero-canvas units under the lobby hero.
 const INK = '#2e2f2e';
 function heroIsland(t) {
   const sway = Math.sin(t * 0.8) * 1.2;
@@ -2312,12 +2233,12 @@ function heroIsland(t) {
   ctx.lineTo(-28, 18);
   ctx.lineTo(-40, 8);
   ctx.closePath();
-  ctx.fillStyle = '#9a9283';
+  ctx.fillStyle = '#a88456';
   ctx.fill();
   ctx.save();
   ctx.clip();
   for (const [x, y, sz, lit] of [[-26, 8, 9, 1], [-4, 14, 11, 0], [18, 8, 9, 1], [6, 26, 7, 0], [-16, 20, 6, 1], [30, 6, 5, 0]]) {
-    ctx.fillStyle = lit ? '#cdc7ba' : '#7e776a';
+    ctx.fillStyle = lit ? '#c8a675' : '#85653d';
     ctx.beginPath();
     ctx.moveTo(x - sz, y + sz * 0.3);
     ctx.lineTo(x - sz * 0.2, y - sz * 0.7);
@@ -2328,7 +2249,7 @@ function heroIsland(t) {
   }
   const sh = ctx.createLinearGradient(0, 0, 0, 34);
   sh.addColorStop(0, 'rgba(0,0,0,0)');
-  sh.addColorStop(1, 'rgba(0,0,0,0.25)');
+  sh.addColorStop(1, 'rgba(0,0,0,0.28)');
   ctx.fillStyle = sh;
   ctx.fillRect(-50, 0, 100, 36);
   ctx.restore();
@@ -2336,37 +2257,33 @@ function heroIsland(t) {
   ctx.lineWidth = 2;
   ctx.lineJoin = 'round';
   ctx.stroke();
-  // rusted plate along the top with rivets
+  // Carved sandstone ledge with moss tufts
   const mg = ctx.createLinearGradient(0, -2, 0, 5);
-  mg.addColorStop(0, '#c3c7c8');
-  mg.addColorStop(0.4, '#8f9496');
-  mg.addColorStop(1, '#5f6466');
+  mg.addColorStop(0, '#d8b57e');
+  mg.addColorStop(0.5, '#b68e58');
+  mg.addColorStop(1, '#7c5c34');
   ctx.fillStyle = mg;
   rr(-47, -2, 94, 7, 2);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#e4e7e7';
-  for (let x = -40; x <= 40; x += 10) {
+  ctx.fillStyle = '#538a36';
+  for (const gx of [-38, -22, 18, 34]) {
     ctx.beginPath();
-    ctx.arc(x, 1.5, 0.8, 0, Math.PI * 2);
+    ctx.ellipse(gx, -2, 6, 2.2, 0, Math.PI, 0);
     ctx.fill();
   }
-  // props: a barrel and a tire stack
-  ctx.fillStyle = '#b0562a';
-  rr(26, -14, 9, 12, 1.5);
+  // Small clay diya lamp on the rock
+  ctx.fillStyle = '#9e4c24';
+  ctx.beginPath();
+  ctx.moveTo(26, -6); ctx.lineTo(35, -6); ctx.lineTo(33, -2); ctx.lineTo(28, -2); ctx.closePath();
   ctx.fill();
-  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.2;
   ctx.stroke();
-  ctx.fillStyle = 'rgba(30,14,6,0.5)';
-  ctx.fillRect(26, -10, 9, 1);
-  ctx.fillRect(26, -6, 9, 1);
-  for (const [tx, ty] of [[-36, -5], [-28, -5], [-32, -11]]) {
-    ctx.fillStyle = '#26252a';
-    ctx.beginPath();
-    ctx.ellipse(tx, ty, 4.5, 3.2, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
+  ctx.fillStyle = '#ffd55a';
+  ctx.beginPath();
+  ctx.ellipse(30.5, -8.5 + Math.sin(t * 7) * 0.4, 1.8, 3, 0, 0, Math.PI * 2);
+  ctx.fill();
   // vines
   ctx.strokeStyle = '#4f7c34';
   ctx.lineWidth = 1.4;
@@ -2387,31 +2304,32 @@ export function drawHero(c2d, w, h, color, t, scene = false) {
   G.solids = [];
   ctx.clearRect(0, 0, w, h);
   const sc = Math.min(w, h) / (scene ? 128 : 95);
-  // idle hover: a slow bob with a little sway, like riding the jetpack in place
-  const bob = Math.sin(t * 2.2) * 4 + Math.sin(t * 5.3) * 0.8;
+  const bob = scene ? Math.sin(t * 0.8) * 1.2 : Math.sin(t * 2.2) * 3;
   hero.color = color;
-  hero.thrust = 0.7 + 0.15 * Math.sin(t * 7);
-  hero.thrustAng = Math.sin(t * 0.9) * 0.18;
-  hero.lean = Math.sin(t * 0.9) * -0.06;
+  hero.y = scene ? -8 : -42;
+  hero.onGround = scene;
+  hero.jetting = false;
+  hero.thrust = 0;
+  hero.thrustAng = 0;
+  hero.lean = scene ? 0 : Math.sin(t * 0.9) * -0.05;
   hero.aim = -0.12 + Math.sin(t * 0.7) * 0.08;
   ctx.save();
-  ctx.translate(w * 0.5, h * (scene ? 0.47 : 0.62));
+  ctx.translate(w * 0.5, h * (scene ? 0.47 : 0.78));
   ctx.scale(sc, sc);
   if (scene) {
     heroIsland(t);
-    // warm light pool where the exhaust meets the island
     ctx.globalCompositeOperation = 'lighter';
-    glow('255,150,60', -5, 33, 36, 0.35 + 0.1 * Math.sin(t * 9));
+    glow('255,190,90', 30, 26, 26, 0.35 + 0.1 * Math.sin(t * 7));
     ctx.globalCompositeOperation = 'source-over';
   }
-  ctx.translate(0, bob / sc);
+  ctx.translate(0, scene ? bob : bob / sc);
   ctx.globalCompositeOperation = 'lighter';
-  glow('255,170,80', 0, 30, 70, scene ? 0.22 : 0.35);
+  glow('255,190,95', 0, scene ? 8 : -20, 70, scene ? 0.2 : 0.28);
   ctx.globalCompositeOperation = 'source-over';
   drawSoldier(hero);
   if (scene) {
-    // glowing thruster sparks drifting down from the nozzles
-    if (heroSparks.length < 26 && Math.random() < 0.6) heroSparks.push({ x: -11 + (Math.random() - 0.5) * 4, y: -4, vx: (Math.random() - 0.5) * 10, vy: 18 + Math.random() * 22, life: 0.6 + Math.random() * 0.5, t: 0 });
+    // Warm golden dust motes drifting gently upward around the rock
+    if (heroSparks.length < 18 && Math.random() < 0.3) heroSparks.push({ x: (Math.random() - 0.5) * 76, y: 34, vx: (Math.random() - 0.5) * 8, vy: -12 - Math.random() * 14, life: 1.2 + Math.random() * 0.8, t: 0 });
     ctx.globalCompositeOperation = 'lighter';
     for (let i = heroSparks.length - 1; i >= 0; i--) {
       const p = heroSparks[i];
@@ -2420,9 +2338,9 @@ export function drawHero(c2d, w, h, color, t, scene = false) {
       p.y += p.vy / 60;
       const k = 1 - p.t / p.life;
       if (k <= 0) { heroSparks.splice(i, 1); continue; }
-      ctx.fillStyle = `rgba(255,${170 + 70 * k | 0},90,${k})`;
+      ctx.fillStyle = `rgba(255,${200 + 40 * k | 0},110,${k * 0.7})`;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 0.6 + k * 0.9, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, 0.6 + k * 0.7, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalCompositeOperation = 'source-over';

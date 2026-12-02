@@ -267,10 +267,10 @@ function syncSettings() {
 
 // ---------- loading ----------
 const TIPS = [
-  'Push the left stick up to fire your jetpack.',
+  'Push the left stick up for the vanara leap.',
   'Crouch to shrink your hitbox and steady your aim.',
-  'Headshots deal extra damage. The sniper doubles it.',
-  'Mines stick to walls and wait for enemies.',
+  'Headshots deal extra damage. The great bow doubles it.',
+  'Traps stick to surfaces and wait for enemies.',
   'Health comes back on its own if you avoid damage for a few seconds.',
   'Unlock new weapons in the Armory with the coins you earn.',
 ];

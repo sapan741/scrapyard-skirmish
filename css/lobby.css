@@ -379,10 +379,10 @@
 .tile[hidden] { display: none; }
 
 /* character choice on the profile page */
-.chars { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 6px 0 8px; }
-.chars button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 6px 6px; min-width: 58px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.25); background: rgba(10,20,30,0.35); color: #fff; font: inherit; font-size: 12px; cursor: pointer; }
+.chars { display: flex; gap: 5px; justify-content: center; flex-wrap: wrap; margin: 4px 0 6px; }
+.chars button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px 6px 4px; min-width: 62px; border-radius: 9px; border: 2px solid rgba(255,255,255,0.25); background: rgba(10,20,30,0.35); color: #fff; font: inherit; font-size: 10px; cursor: pointer; }
 .chars button.on { border-color: #f2a93b; box-shadow: 0 0 0 2px rgba(242,169,59,0.35); }
-.chars canvas { width: 44px; height: 44px; }
+.chars canvas { width: 34px; height: 34px; }
 
 /* map picker on short landscape phones: four across, compact */
 .map-panel { max-height: 94vh; overflow-y: auto; }
