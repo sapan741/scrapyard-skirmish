@@ -9,12 +9,12 @@ export const RANKS = [
 ];
 
 // Coins needed to unlock each primary weapon. 0 = available from the start.
-export const PRICES = { smg: 0, assault: 0, shotgun: 250, flamer: 400, sniper: 600, rail: 800, rocket: 1000 };
+export const PRICES = { smg: 0, assault: 0, akm: 300, shotgun: 250, flamer: 400, sniper: 600, rail: 800, rocket: 1000 };
 
 export const CATEGORIES = [
   { id: 'handguns', name: 'Handguns', keys: ['pistol'] },
   { id: 'smgs', name: 'SMGs', keys: ['smg'] },
-  { id: 'rifles', name: 'Rifles', keys: ['assault'] },
+  { id: 'rifles', name: 'Rifles', keys: ['assault', 'akm'] },
   { id: 'shotguns', name: 'Shotguns', keys: ['shotgun'] },
   { id: 'snipers', name: 'Snipers', keys: ['sniper'] },
   { id: 'special', name: 'Special', keys: ['rocket', 'flamer'] },

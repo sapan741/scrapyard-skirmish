@@ -16,7 +16,7 @@ const PARTS = ['head', 'head_hurt', 'head_focus', 'body_front', 'arm', 'hand', '
 const LIST = {
   flame: 'fx/flame.png',
 };
-for (const k of ['pistol', 'smg', 'assault', 'shotgun', 'sniper', 'rocket', 'flamer', 'rail']) LIST[`gun_${k}`] = `guns/${k}.png`;
+for (const k of ['pistol', 'smg', 'assault', 'akm', 'shotgun', 'sniper', 'rocket', 'flamer', 'rail']) LIST[`gun_${k}`] = `guns/${k}.png`;
 for (const k of ['frag', 'gas', 'prox']) LIST[`nade_${k}`] = `guns/nade_${k}.png`;
 export const SMOKE_FRAMES = 5;
 for (let i = 0; i < SMOKE_FRAMES; i++) LIST[`smoke${i}`] = `fx/smoke_${i}.png`;

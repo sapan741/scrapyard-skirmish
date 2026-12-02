@@ -8,6 +8,7 @@ import * as shotgun from './guns/shotgun.mjs';
 import * as sniper from './guns/sniper.mjs';
 import * as rocket from './guns/rocket.mjs';
 import * as flamer from './guns/flamer.mjs';
+import * as akm from './guns/akm.mjs';
 import { lighten } from './guns/tone.mjs';
 
 const O = '#16181d'; // outline
@@ -165,6 +166,7 @@ Object.assign(GUNS, {
   sniper: art(sniper, 'sn'),
   rocket: art(rocket, 'rk'),
   flamer: art(flamer, 'fl'),
+  akm: art(akm, 'ak'),
 });
 
 export function svgOf(key) {

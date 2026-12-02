@@ -8,6 +8,7 @@ export const GUN_ART = {
   pistol: { img: 'gun_pistol', grip: [0.279, 0.485] },
   smg: { img: 'gun_smg', grip: [0.497, 0.543] },
   assault: { img: 'gun_assault', grip: [0.342, 0.53] },
+  akm: { img: 'gun_akm', grip: [0.333, 0.515] },
   shotgun: { img: 'gun_shotgun', grip: [0.182, 0.509] },
   sniper: { img: 'gun_sniper', grip: [0.332, 0.591] },
   rocket: { img: 'gun_rocket', grip: [0.579, 0.603] },

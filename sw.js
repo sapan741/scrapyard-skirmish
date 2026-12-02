@@ -45,6 +45,7 @@ const ASSETS = [
   './assets/fonts/barlow-condensed-800.woff2',
   './js/sprites.js',
   './assets/sprites/guns/assault.png',
+  './assets/sprites/guns/akm.png',
   './assets/sprites/guns/flamer.png',
   './assets/sprites/guns/nade_frag.png',
   './assets/sprites/guns/nade_gas.png',

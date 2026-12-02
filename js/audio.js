@@ -34,6 +34,12 @@ const GUNS = {
     // pump: back then forward
     mech: [[0.36, 900, 0.18, 0.05], [0.37, 2600, 0.1, 0.03], [0.5, 1200, 0.2, 0.05], [0.51, 3000, 0.12, 0.03]],
   },
+  // AKM: a deeper, rougher bark than the rifle, with a heavier bolt
+  akm: {
+    crack: [4600, 0.55, 0.026], body: [1700, 0.6, 0.11, 480], thump: [130, 42, 0.55, 0.12],
+    ring: [2000, 0.04, 0.06], tail: [640, 0.16, 0.55], echo: [[0.22, 0.06]],
+    mech: [[0.04, 1800, 0.07, 0.018]],
+  },
   sniper: {
     crack: [7200, 0.75, 0.035], body: [1500, 0.9, 0.26, 250], thump: [90, 30, 0.9, 0.32],
     ring: [1900, 0.04, 0.12], tail: [420, 0.3, 1.3], echo: [[0.3, 0.12], [0.62, 0.07], [1.0, 0.04]],
@@ -286,6 +292,7 @@ export const Snd = {
         this.tone(o, 'square', 2400, 2000, 0.1 * v * n, 0.02, t);
         break;
       case 'assault': // solid thud with a sharp edge
+      case 'akm':
         this.noiseHit(o, 'lowpass', 800, 0.4 * v, 0.08, t, 1);
         this.tone(o, 'sine', 210, 90, 0.3 * v, 0.07, t);
         this.noiseHit(o, 'highpass', 3500, 0.08 * v * n, 0.02, t, 0.8);
@@ -363,6 +370,7 @@ export const Snd = {
         case 'pistol': this.gun(GUNS.pistol, v, pan, far); break;
         case 'smg': this.gun(GUNS.smg, v, pan, far); break;
         case 'rifle': this.gun(GUNS.rifle, v, pan, far); break;
+        case 'akm': this.gun(GUNS.akm, v, pan, far); break;
         case 'shotgun': this.gun(GUNS.shotgun, v, pan, far); break;
         case 'sniper': this.gun(GUNS.sniper, v, pan, far); break;
         case 'rocket': {
