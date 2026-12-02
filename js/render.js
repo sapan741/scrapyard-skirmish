@@ -990,7 +990,7 @@ function drawItems() {
 }
 
 // ---------- projectiles and effects ----------
-const TRACER_LEN = { pistol: 34, smg: 40, assault: 50, shotgun: 22, sniper: 130 };
+const TRACER_LEN = { pistol: 34, smg: 40, assault: 50, akm: 52, shotgun: 22, sniper: 130 };
 // Sprite drawn centred at its anchor along angle a; ax is the anchor across its length (0 = base, 0.5 = middle).
 function spriteAt(im, x, y, a, len, thick, ax = 0.5) {
   if (!im || im.stub || !im.width) return;

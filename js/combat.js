@@ -99,7 +99,7 @@ export function giveWeapon(s, slot, key, mag, res) {
 function starterFor(s) {
   if (s.primary) return s.primary;
   if (!s.bot) return 'assault';
-  return pick(['smg', 'assault', 'shotgun', 'smg', 'assault']);
+  return pick(['smg', 'assault', 'shotgun', 'smg', 'assault', 'akm']);
 }
 
 export function chooseSpawn(s) {
@@ -243,7 +243,7 @@ export function tryFire(s) {
         vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
         life: d.proj === 'flame' ? d.life * rand(0.85, 1.1) : 9,
         dist: 0, range: d.range * (n > 1 ? rand(0.85, 1) : 1),
-        owner: s, key: w.key, dmg: d.dmg, kind: d.proj || 'b',
+        owner: s, key: w.key, dmg: d.dmg * (s.bot && d.botMult ? d.botMult : 1), kind: d.proj || 'b',
         mx, my, // where the shot is drawn from; hits still trace from the shoulder
       });
     }
@@ -386,7 +386,8 @@ export function announceKill(a, head, streaks = false) {
 }
 
 export function explode(x, y, owner, key, direct = null) {
-  const N = key === 'rocket' ? { r: WEAPONS.rocket.splash, dmg: WEAPONS.rocket.dmg } : NADES[key];
+  const R = WEAPONS.rocket;
+  const N = key === 'rocket' ? { r: R.splash, dmg: R.dmg * (owner && owner.bot ? R.botMult : 1) } : NADES[key];
   for (const s of G.soldiers) {
     if (!s.alive) continue;
     const c = center(s);
@@ -394,7 +395,8 @@ export function explode(x, y, owner, key, direct = null) {
     const rr = N.r + 12;
     if (d > rr) continue;
     if (s !== direct && !los(x, y, c.x, c.y) && !los(x, y, c.x, s.y + 4)) continue;
-    const f = s === direct ? 1 : 1 - (d / rr) * 0.65;
+    // a player's rocket that lands square on someone is a kill, as in classic arena shooters
+    const f = s === direct ? (key === 'rocket' && owner && !owner.bot ? R.direct : 1) : 1 - (d / rr) * 0.65;
     const nx = (c.x - x) / (d || 1);
     const ny = (c.y - y) / (d || 1);
     hurt(s, N.dmg * f, owner, key, { kx: nx * 420 * f, ky: ny * 420 * f - 160 * f });

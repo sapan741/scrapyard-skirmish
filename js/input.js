@@ -11,6 +11,13 @@ export const STICK_R = 62;
 let buttons = [];
 let hudButtons = [];
 let lastAimMag = 0;
+// Single-shot guns on touch wait until the thumb settles, so the shot goes where the
+// stick ends up rather than where it was passing through when it crossed the fire ring.
+const SETTLE = 0.09; // seconds the aim must hold still
+const STILL = 0.9; // radians per second that still counts as holding still
+let aimPrev = null;
+let aimSteady = 0;
+let aimT = 0;
 
 export function setHudButtons(list) { hudButtons = list; }
 
@@ -269,10 +276,27 @@ export function readPlayerInput() {
   }
   if (aim) {
     const mag = Math.hypot(aim.dx, aim.dy);
-    if (mag > 8) p.aim = Math.atan2(aim.dy, aim.dx);
+    const now = performance.now() / 1000;
+    const dtA = Math.min(0.1, Math.max(0.001, now - aimT));
+    aimT = now;
+    if (mag > 8) {
+      const a = Math.atan2(aim.dy, aim.dx);
+      const turn = aimPrev == null ? Infinity : Math.abs(Math.atan2(Math.sin(a - aimPrev), Math.cos(a - aimPrev))) / dtA;
+      aimSteady = turn < STILL ? aimSteady + dtA : 0;
+      aimPrev = a;
+      p.aim = a;
+    }
     lastAimMag = Math.min(1, mag / aim.SR);
-    if (mag > aim.SR * 0.55) fireOn = true;
-  } else lastAimMag *= 0.95;
+    if (mag > aim.SR * 0.55) {
+      const w = curW(p);
+      const d = w && WEAPONS[w.key];
+      fireOn = !d || d.auto || aimSteady >= SETTLE;
+    }
+  } else {
+    lastAimMag *= 0.95;
+    aimPrev = null;
+    aimSteady = 0;
+  }
 
   if (!G.touch && mouse.inside) {
     const sh = shoulder(p);
