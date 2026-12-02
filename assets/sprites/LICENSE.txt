@@ -2,4 +2,5 @@ Sprites in this folder come from packs by Kenney (www.kenney.nl):
 New Platformer Pack, Platformer Art Requests, Platformer Characters 1.
 License: Creative Commons Zero (CC0 1.0).
 Also from Kenney: Particle Pack, Smoke Particles, UI Pack (CC0 1.0).
-Guns and grenades: "Pixel Guns" demo pack by datDev (datdev.itch.io), free for commercial use, not for redistribution as an asset pack; flamer, railgun and mine recoloured.
+Grenades: "Pixel Guns" demo pack by datDev (datdev.itch.io), free for commercial use, not for redistribution as an asset pack; mine recoloured.
+Guns: original art made for this game (assets/guns-src, tools/gun-art.mjs).

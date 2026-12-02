@@ -1,18 +1,18 @@
-// Weapon sprites ("Pixel Guns" by datDev). Drawn with the hand grip at the origin and the
-// muzzle toward +x, in gun units (one unit is one world pixel at scale 1).
+// Weapon sprites: our own vector art (tools/gun-art.mjs, rendered by tools/render-guns.mjs).
+// Drawn with the hand grip at the origin and the muzzle toward +x, in gun units.
 import { WEAPONS } from './config.js';
 import { IMG } from './sprites.js';
 
 // grip: where the hand holds the gun, as a fraction of the image width and height
 export const GUN_ART = {
-  pistol: { img: 'gun_pistol', grip: [0.25, 0.55] },
-  smg: { img: 'gun_smg', grip: [0.25, 0.55] },
-  assault: { img: 'gun_assault', grip: [0.25, 0.6] },
-  shotgun: { img: 'gun_shotgun', grip: [0.1, 0.62] },
-  sniper: { img: 'gun_sniper', grip: [0.18, 0.72] },
-  rocket: { img: 'gun_rocket', grip: [0.3, 0.62] },
-  flamer: { img: 'gun_flamer', grip: [0.22, 0.62] },
-  rail: { img: 'gun_rail', grip: [0.25, 0.62] },
+  pistol: { img: 'gun_pistol', grip: [0.288, 0.475] },
+  smg: { img: 'gun_smg', grip: [0.368, 0.5] },
+  assault: { img: 'gun_assault', grip: [0.4, 0.446] },
+  shotgun: { img: 'gun_shotgun', grip: [0.352, 0.533] },
+  sniper: { img: 'gun_sniper', grip: [0.348, 0.571] },
+  rocket: { img: 'gun_rocket', grip: [0.422, 0.56] },
+  flamer: { img: 'gun_flamer', grip: [0.256, 0.44] },
+  rail: { img: 'gun_rail', grip: [0.324, 0.58] },
 };
 
 // Gun drawn so the grip-to-muzzle distance matches the weapon's length.
