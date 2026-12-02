@@ -144,6 +144,8 @@ function refreshLobby() {
   document.querySelectorAll('#coin-count, .coin-count').forEach((el) => { el.textContent = P.coins.toLocaleString('en-US'); });
   $('loadout-name').textContent = WEAPONS[P.loadout].name;
   $('best').textContent = P.survBest ? `Best ${P.survBest}` : 'Endless waves';
+  // modes hidden on the home screen fall back to Quick Play
+  if (document.querySelector(`.mode[data-mode="${settings.mode}"][hidden]`)) settings.mode = 'ffa';
   document.querySelectorAll('.mode').forEach((b) => b.classList.toggle('on', b.dataset.mode === settings.mode));
   const pi = passInfo();
   $('tile-pass-tier').textContent = pi.reached;

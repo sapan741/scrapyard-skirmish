@@ -121,3 +121,6 @@ h1, h3, .set-head, .rank-row b, .pc-rank { color: #ffd000; text-shadow: var(--ui
 .colors button, .colors button.on { border-image: none; text-shadow: none; }
 .colors button.on { border-color: #fff; box-shadow: 0 0 0 3px #ffd000; }
 .tier button:disabled { color: #4a5568; opacity: 1; }
+
+.mode[hidden] { display: none; }
+.modes { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
