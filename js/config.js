@@ -1,4 +1,4 @@
-export const VERSION = '3.34.0';
+export const VERSION = '3.35.0';
 
 export const PHYS = {
   GRAV: 1375,
@@ -48,7 +48,7 @@ export const WEAPONS = {
   shotgun: { name: 'Shotgun', dmg: 11, pellets: 7, rate: 0.8, mag: 6, reserve: 24, spread: 0.2, speed: 1300, life: 0.28, auto: false, reload: 1.9, len: 30, kick: 140, rank: 3, pref: 120, range: 340, snd: 'shotgun', color: '#7a5a3a', shake: 3, zoom: 1.25 },
   // botMult: bots hit softer with the heavy guns, so the player is not one-shot by a bot
   sniper: { name: 'Sniper', dmg: 150, botMult: 0.65, headMult: 2, rate: 1.25, mag: 5, reserve: 15, spread: 0.004, speed: 3200, life: 0.8, auto: false, reload: 2.2, len: 38, kick: 90, rank: 4, pref: 700, range: 2600, snd: 'sniper', color: '#3f4a3c', shake: 3, scope: true, zoom: 3 },
-  rocket: { name: 'Rocket', dmg: 150, botMult: 0.6, direct: 2, splash: 115, rate: 1.1, mag: 1, reserve: 5, spread: 0.01, speed: 1050, life: 2.2, auto: false, reload: 1.7, len: 32, kick: 120, rank: 5, pref: 450, range: 1300, snd: 'rocket', color: '#55613f', shake: 2, proj: 'rocket', zoom: 2.2 },
+  rocket: { name: 'Rocket', dmg: 150, botMult: 0.6, direct: 2, splash: 115, rate: 1.1, mag: 1, reserve: 5, spread: 0.01, speed: 1050, life: 2.2, auto: false, reload: 2.0, autoReload: true, len: 32, kick: 120, rank: 5, pref: 450, range: 1300, snd: 'rocket', color: '#55613f', shake: 2, proj: 'rocket', zoom: 2.2 },
   flamer: { name: 'Flamer', dmg: 5, rate: 0.035, mag: 120, reserve: 120, spread: 0.16, speed: 520, life: 0.42, auto: true, reload: 2.0, len: 34, kick: 4, rank: 2, pref: 130, range: 240, snd: 'flame', color: '#a0532d', shake: 0.3, proj: 'flame', zoom: 1.1 },
   rail: { name: 'Railgun', dmg: 70, headMult: 1.6, rate: 0.95, mag: 4, reserve: 12, spread: 0, auto: false, reload: 2.0, len: 34, kick: 100, rank: 4, pref: 600, range: 1700, snd: 'rail', color: '#2f6f86', shake: 2.5, hitscan: true, zoom: 1.5 },
 };
