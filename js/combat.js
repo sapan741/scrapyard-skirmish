@@ -365,22 +365,22 @@ export function kill(v, a, key, head) {
   if (G.hooks.onKill) G.hooks.onKill(v, a);
 }
 
-const MULTI = [null, null, 'DOUBLE KILL', 'TRIPLE KILL', 'QUAD KILL', 'UNSTOPPABLE'];
+const MULTI = [null, null, 'DOUBLE DEFEAT', 'TRIPLE DEFEAT', 'QUAD DEFEAT', 'UNSTOPPABLE'];
 
-// Kill confirm for the local player: sound, buzz, on-screen callout and a spoken line.
+// Defeat confirm for the local player: sound, buzz and on-screen callout.
 export function announceKill(a, head, streaks = false) {
   a.multi = G.time - (a.lastKillT ?? -9) < 4 ? (a.multi || 0) + 1 : 1;
   a.lastKillT = G.time;
   Snd.play('kill', 1);
   if (G.hooks.buzz) G.hooks.buzz('medium', 0);
-  let text = 'NICE SHOT';
+  let text = 'NICE STRIKE';
   let color = '#7dff9a';
   if (a.multi >= 2) { text = MULTI[Math.min(a.multi, 5)]; color = '#ffd25a'; }
-  else if (head) { text = 'HEADSHOT'; color = '#ff6b5a'; }
+  else if (head) { text = 'CRITICAL STRIKE'; color = '#ff8a5a'; }
   message(text, color, 1.3, a.multi >= 2 ? 30 : 26);
   Snd.say(text.toLowerCase());
-  if (streaks && a.streak === 5) message('5 KILL STREAK', '#7fd3ff', 1.8, 26);
-  if (streaks && a.streak === 10) message('10 KILL STREAK', '#7fd3ff', 1.8, 26);
+  if (streaks && a.streak === 5) message('5 STREAK', '#7fd3ff', 1.8, 26);
+  if (streaks && a.streak === 10) message('10 STREAK', '#7fd3ff', 1.8, 26);
 }
 
 export function explode(x, y, owner, key, direct = null) {

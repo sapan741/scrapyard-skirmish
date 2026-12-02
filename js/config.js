@@ -87,7 +87,7 @@ export const SKILL = [
   { err: 0.13, turn: 7, react: 0.45, nade: 0.25, spread: 1.3, burst: 0.9, pause: 0.5 },
 ];
 
-export const BOT_NAMES = ['Rook', 'Vexa', 'Gizmo', 'Tank', 'Moth', 'Blitz', 'Kilo', 'Zinc', 'Rust', 'Pike', 'Dozer', 'Echo', 'Flint', 'Sable', 'Crank', 'Bolt'];
+export const BOT_NAMES = ['Kumbhak', 'Dhumra', 'Vajra', 'Akampa', 'Prahasta', 'Mahodar', 'Trishira', 'Devantak', 'Narantak', 'Mahaparshva', 'Atikaya', 'Vidyut', 'Kalanemi', 'Makaraksha', 'Jambumali', 'Suparshva'];
 export const FFA_COLORS = ['#e8564a', '#3d8bf0', '#5cc46a', '#b36ae0', '#e0d24a', '#4ad3d3', '#f07ab0', '#9aa3ad', '#f2a93b'];
 export const PLAYER_COLORS = ['#f2a93b', '#5cc46a', '#b36ae0', '#4ad3d3', '#f07ab0', '#e0d24a'];
 export const TEAM_COLORS = { A: '#e8564a', B: '#3d8bf0' };

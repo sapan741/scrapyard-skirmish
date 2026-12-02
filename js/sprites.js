@@ -12,8 +12,8 @@ export const CHAR_NAMES = {
   neela: 'Neela (\u0928\u0940\u0932)',
   jambavan: 'Jambavan (\u091c\u093e\u092e\u094d\u092c\u0935\u093e\u0928)',
 };
-// Bots are friendly white robots in four eye-light colours.
-export const BOT_SKINS = ['robo_cyan', 'robo_lime', 'robo_pink', 'robo_amber'];
+// Bots are rakshasa warriors in four looks.
+export const BOT_SKINS = ['rakshasa_soldier', 'rakshasa_archer', 'rakshasa_brute', 'rakshasa_mayavi'];
 export const SKINS = [...CHARS, ...BOT_SKINS];
 // All skins are our vector art at 4x; their images report their rig size.
 const HD_SKINS = SKINS;
