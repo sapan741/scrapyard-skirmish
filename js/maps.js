@@ -90,6 +90,7 @@ for (let x = W - 1380; x >= 1380; x -= 30) tunnel.push([x, 1655 - Math.abs(x - m
 
 const jungle = build({
   name: 'Jungle Ridge',
+  style: 'jungle',
   w: W,
   h: H,
   yScale: 0.5,
@@ -146,11 +147,14 @@ const cutPair = (x0, x1, y0, y1, seed) => [cut(x0, x1, y0, y1, seed), { pts: mir
 
 const canyon = build({
   name: 'Scrap Canyon',
+  style: 'mine',
   w: CW,
   h: CH,
   skyTop: 60,
-  sky: ['#bfd0d6', '#d3dfe0', '#e0e8ea'],
-  theme: { jungle: true, far: '#a9b8bd', mid: '#97b380', detail: '#7f9c6c', windows: false, vignette: 0.08 },
+  sky: ['#8fbcd9', '#e2cfae', '#f0e0c6'],
+  theme: { desert: true, far: '#d2ae8a', mid: '#bf9673', detail: '#a87e5e', windows: false, vignette: 0.08 },
+  // mine carts on the tunnel rails and crates [x, kind, probeY]
+  props: [[300, 'cart', 600], [CW - 300, 'cart', 600], [470, 'crates', 410], [CW - 470, 'crates', 410], [230, 'crates', 210], [CW - 230, 'crates', 210]],
   shapes: [
     { pts: groundPoly(0, CW, CH + 10, crust) },
     // three tunnel levels
@@ -322,6 +326,7 @@ export const MAPS = [jungle, canyon, rooftops, factory];
 export const TRAIN = { w: 2400, h: 1000, ground: 860, tower: [700, 860, 730], wall: [1560, 1600, 770], gun: 1390 };
 export const TRAINING = build({
   name: 'Training Ground',
+  style: 'jungle',
   w: TRAIN.w,
   h: TRAIN.h,
   skyTop: 300,

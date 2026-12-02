@@ -600,6 +600,98 @@ export function backdrop(map) {
       g.fillRect(0, 0, W, H);
       layers.push({ canvas: c, f: 0.48, baseRow: 80, hz: 0.74, fill: T.mid, H });
     }
+  } else if (T.desert) {
+    // Desert canyon: far flat-topped mesas with strata, then nearer cliffs and rock
+    // spires with cacti, a wooden water tower and a windmill pump.
+    const mesas = (g, base, col, minH, maxH, minW, maxW, lines) => {
+      let x = -60;
+      while (x < W) {
+        const w = minW + r() * (maxW - minW);
+        const h = minH + r() * (maxH - minH);
+        const tw = w * (0.55 + r() * 0.25);
+        const off = (w - tw) * (0.3 + r() * 0.4);
+        g.fillStyle = col;
+        g.beginPath();
+        g.moveTo(x, base + 10);
+        g.lineTo(x + off * 0.6, base - h * 0.55);
+        g.lineTo(x + off, base - h);
+        g.lineTo(x + off + tw, base - h);
+        g.lineTo(x + off + tw + (w - tw - off) * 0.4, base - h * 0.6);
+        g.lineTo(x + w, base + 10);
+        g.closePath();
+        g.fill();
+        g.save();
+        g.clip();
+        g.fillStyle = hexA(skyLow, 0.12);
+        for (let y = base - h + 12; y < base; y += lines) g.fillRect(x, y, w, 3);
+        g.fillStyle = 'rgba(0,0,0,0.08)';
+        g.fillRect(x + off + tw * 0.65, base - h, w, h + 20);
+        g.restore();
+        g.fillStyle = hexA(skyLow, 0.35);
+        g.fillRect(x + off, base - h, tw, 2);
+        x += w * (0.7 + r() * 0.5);
+      }
+    };
+    {
+      const { c, g } = makeCanvas(W * RES, H * RES);
+      g.scale(RES, RES);
+      const base = H - 120;
+      g.fillStyle = T.far;
+      g.fillRect(0, base, W, 300);
+      mesas(g, base, T.far, 120, 260, 260, 520, 22);
+      const fog = g.createLinearGradient(0, base - 300, 0, H);
+      fog.addColorStop(0, hexA(skyLow, 0.2));
+      fog.addColorStop(1, hexA(skyLow, 0.5));
+      g.fillStyle = fog;
+      g.fillRect(0, 0, W, H);
+      layers.push({ canvas: c, f: 0.22, baseRow: 120, hz: 0.56, fill: T.far, H });
+    }
+    {
+      const { c, g } = makeCanvas(W * RES, H * RES);
+      g.scale(RES, RES);
+      const base = H - 80;
+      const col = T.mid;
+      g.fillStyle = col;
+      g.fillRect(0, base, W, 300);
+      mesas(g, base, col, 60, 170, 160, 340, 16);
+      // cacti, a water tower and a windmill pump along the ground line
+      g.fillStyle = col;
+      for (let x = 40; x < W; x += 160 + r() * 260) {
+        const k = r();
+        if (k < 0.6) {
+          const h = 40 + r() * 40;
+          g.fillRect(x, base - h, 10, h);
+          g.fillRect(x - 12, base - h * 0.6, 12, 6);
+          g.fillRect(x - 12, base - h * 0.85, 6, h * 0.3);
+          g.fillRect(x + 10, base - h * 0.45, 12, 6);
+          g.fillRect(x + 16, base - h * 0.75, 6, h * 0.35);
+        } else if (k < 0.8) {
+          g.fillRect(x, base - 90, 4, 90);
+          g.fillRect(x + 36, base - 90, 4, 90);
+          g.fillRect(x - 4, base - 120, 48, 34);
+          g.beginPath();
+          g.moveTo(x - 6, base - 120);
+          g.lineTo(x + 20, base - 138);
+          g.lineTo(x + 46, base - 120);
+          g.fill();
+        } else {
+          g.fillRect(x, base - 110, 5, 110);
+          for (let a = 0; a < 8; a++) {
+            g.save();
+            g.translate(x + 2, base - 112);
+            g.rotate((a / 8) * Math.PI * 2);
+            g.fillRect(0, -2, 26, 4);
+            g.restore();
+          }
+        }
+      }
+      const haze = g.createLinearGradient(0, base - 200, 0, H);
+      haze.addColorStop(0, hexA(skyLow, 0.12));
+      haze.addColorStop(1, hexA(skyLow, 0.3));
+      g.fillStyle = haze;
+      g.fillRect(0, 0, W, H);
+      layers.push({ canvas: c, f: 0.48, baseRow: 80, hz: 0.74, fill: col, H });
+    }
   } else if (T.industrial) {
     // Chemical plant: far refinery (tanks, cooling towers, chimneys with smoke), then
     // nearer warehouses with sawtooth roofs, pipe racks and a fence.
@@ -761,7 +853,7 @@ export function backdrop(map) {
   }
 
   // Mid: scrap heaps with cars, tires, barrels and girders, rim-lit from the sky.
-  if (!T.jungle && !T.city && !T.industrial) {
+  if (!T.jungle && !T.city && !T.industrial && !T.desert) {
     const { c, g } = makeCanvas(W * RES, H * RES);
     g.scale(RES, RES);
     const base = H - 80;
