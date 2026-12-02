@@ -29,6 +29,7 @@ const ASSETS = [
   './js/terrain.js',
   './js/training.js',
   './js/city.js',
+  './js/factory.js',
   './js/guns.js',
   './js/cloud.js',
   './js/firebase-config.js',

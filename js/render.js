@@ -5,6 +5,7 @@ import { rayWall, boxPhys } from './physics.js';
 import { curW, shoulder, weaponLabel, jetNozzles, isEnemy, nadeLaunch, nadeToThrow } from './combat.js';
 import { standings } from './game.js';
 import { trainingView } from './training.js';
+import { catwalk } from './factory.js';
 import { layoutButtons, sticks, STICK_R, isBtnDown, setHudButtons, mouseState, controlLayout, controls, hudBoxes } from './input.js';
 import { drawTerrain } from './terrain.js';
 import { drawGunSprite, drawGunFit, GUN_ART } from './guns.js';
@@ -178,9 +179,11 @@ function drawGirder(r) {
 
 function drawPlanks() {
   const city = G.map && G.map.style === 'city';
+  const factory = G.map && G.map.style === 'factory';
   for (const r of G.solids) {
     if (!inView(r.x, r.y, r.w, r.h)) continue;
     if (city) { drawGirder(r); continue; }
+    if (factory) { catwalk(ctx, r); continue; }
     // rope ends
     ctx.strokeStyle = '#4a3a26';
     ctx.lineWidth = 2;
@@ -210,8 +213,26 @@ function drawPlanks() {
   }
 }
 
+// Smoke drifting from the factory's smokestacks.
+function drawSmoke(m) {
+  for (const [sx, sy] of m.smokers || []) {
+    if (!inView(sx - 120, sy - 260, 300, 280)) continue;
+    for (let i = 0; i < 7; i++) {
+      const k = (G.time * 0.18 + i / 7) % 1;
+      const x = sx + k * 90 + Math.sin(G.time * 0.9 + i * 2) * 6;
+      const y = sy - 6 - k * 230;
+      const rad = 10 + k * 34;
+      ctx.fillStyle = `rgba(120,114,108,${(0.42 * (1 - k) * Math.min(1, k * 6)).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(x, y, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
 // toxic sludge pools and jump pads (both the old arenas and terrain maps)
 function drawHazards(m) {
+  drawSmoke(m);
   // toxic sludge
   for (const hz of m.hazards || []) {
     if (!inView(hz.x, hz.y, hz.w, hz.h)) continue;

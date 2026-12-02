@@ -2,6 +2,7 @@
 import { rng } from './art.js';
 import { clamp } from './util.js';
 import * as City from './city.js';
+import * as Factory from './factory.js';
 
 export const CELL = 6;
 
@@ -287,7 +288,21 @@ export function prepareTerrain(map) {
       }
     }
   }
-  map.render = { shapes, decor, chunks: new Map(), caveCrust, city, streetY };
+  let groundY = map.h;
+  const pits = [];
+  const smokers = [];
+  if (map.style === 'factory') {
+    decor.length = 0;
+    const top = (x) => { let y = 200; while (y < map.h && !solidAt(map.terrain, x, y)) y += 2; return y; };
+    for (const s of shapes) {
+      if (s.role === 'yard') groundY = s.bb[1] + 4;
+      if (s.role === 'stack') smokers.push([(s.bb[0] + s.bb[2]) / 2, s.bb[1]]);
+    }
+    for (const hz of map.hazards || []) pits.push({ x0: hz.x - 6, x1: hz.x + hz.w + 6, top: groundY - 4, depth: 70 });
+    for (const [x, kind] of map.props || []) decor.push({ fac: true, kind, x, y: top(x) + 1 });
+  }
+  map.smokers = smokers;
+  map.render = { shapes, decor, chunks: new Map(), caveCrust, city, streetY, style: map.style, groundY, pits };
 }
 
 // Background scrapyard props: purely visual, drawn behind soldiers.
@@ -510,17 +525,18 @@ function renderChunk(map, cx, cy, makeCanvas) {
       g.clip();
       pathOf(g, s.pts);
       g.globalCompositeOperation = 'source-atop';
-      if (R.city) City.interior(g, s, r0, r1);
+      if (R.style === 'city') City.interior(g, s, r0, r1);
+      else if (R.style === 'factory') Factory.hallInside(g, s, r0, r1);
       const cg = g.createLinearGradient(0, s.bb[1], 0, s.bb[3]);
       cg.addColorStop(0, '#3b4245');
       cg.addColorStop(0.6, CAVE);
       cg.addColorStop(1, '#4b5357');
       g.fillStyle = cg;
-      if (!R.city) g.fill();
+      if (!R.style) g.fill();
       g.save();
       g.clip();
       // a few big, faint stones in the back wall
-      if (!R.city) for (let k = 0; k < (w * h) / 26000; k++) stone(g, s.bb[0] + r() * w, s.bb[1] + r() * h, 9 + r() * 12, r, '#4f575b', 'rgba(30,34,36,0.7)', '#596266');
+      if (!R.style) for (let k = 0; k < (w * h) / 26000; k++) stone(g, s.bb[0] + r() * w, s.bb[1] + r() * h, 9 + r() * 12, r, '#4f575b', 'rgba(30,34,36,0.7)', '#596266');
       // soft shadow inside every edge: the cave reads as recessed, deepest under the ceiling
       pathOf(g, s.pts);
       g.strokeStyle = 'rgba(12,16,18,0.32)';
@@ -574,7 +590,8 @@ function renderChunk(map, cx, cy, makeCanvas) {
               const t0 = run / steps;
               const t1 = k / steps;
               const args = [ax + (bx - ax) * t0, ay + (by - ay) * t0, ax + (bx - ax) * t1, ay + (by - ay) * t1, nx, ny, r];
-              if (R.city) City.woodFloor(g, args[0], args[1], args[2], args[3]);
+              if (R.style === 'city') City.woodFloor(g, args[0], args[1], args[2], args[3]);
+              else if (R.style === 'factory') Factory.grate(g, args[0], args[1], args[2], args[3]);
               else if ((s.crust || R.caveCrust) === 'metal') crustMetal(g, ...args);
               else crustGrass(g, ...args);
             }
@@ -584,7 +601,8 @@ function renderChunk(map, cx, cy, makeCanvas) {
       }
       continue;
     }
-    if (R.city) { cityShape(g, s, T, R, r, x0, y0); continue; }
+    if (R.style === 'city') { cityShape(g, s, T, R, r, x0, y0); continue; }
+    if (R.style === 'factory') { factoryShape(g, s, T, R, r); continue; }
     // layer 1: solid dark earth
     g.fillStyle = ROCK;
     g.fill();
@@ -701,8 +719,9 @@ function renderChunk(map, cx, cy, makeCanvas) {
 
   // rooftop clutter on the city map
   for (const d of R.decor) {
-    if (!d.city || d.x < x0 - 60 || d.x > x0 + CHUNK + 60 || d.y < y0 - 90 || d.y > y0 + CHUNK + 40) continue;
-    City.roofProp(g, d);
+    if (!(d.city || d.fac) || d.x < x0 - 60 || d.x > x0 + CHUNK + 60 || d.y < y0 - 90 || d.y > y0 + CHUNK + 40) continue;
+    if (d.fac && ['drums', 'cylinders', 'crate'].includes(d.kind)) Factory.yardProp(g, d);
+    else City.roofProp(g, d);
   }
   // scrapyard props stand on the tops, in front of the trim
   for (const d of R.decor) {
@@ -765,6 +784,51 @@ function cityShape(g, s, T, R, r, x0, y0) {
     const b = s.pts[(i + 1) % s.pts.length];
     if (buried(T, a, b, s.normals[i])) continue;
     City.sidewalk(g, Math.min(a[0], b[0]), a[0] < b[0] ? a[1] : b[1], Math.max(a[0], b[0]), a[0] < b[0] ? b[1] : a[1]);
+  }
+}
+
+// One solid shape on the factory map: the yard, the hall, the press, a smokestack or a
+// container stack. Roles are set in the map definition.
+function factoryShape(g, s, T, R, r) {
+  const INK = '#2e2f2e';
+  const solid = (x, y) => solidAt(T, x, y);
+  g.save();
+  pathOf(g, s.pts);
+  g.clip();
+  if (s.role === 'yard') {
+    Factory.yard(g, s);
+    // warning stripes down the walls of each sludge pit
+    for (const p of R.pits) {
+      Factory.stripes(g, p.x0 - 9, p.top + 4, 9, p.depth, 7);
+      Factory.stripes(g, p.x1, p.top + 4, 9, p.depth, 7);
+    }
+  } else if (s.role === 'hall') Factory.hallWall(g, s, solid, R.groundY);
+  else if (s.role === 'machine') Factory.press(g, s);
+  else if (s.role === 'stack') Factory.stack(g, s);
+  else Factory.containers(g, s, R.groundY);
+  g.restore();
+  g.beginPath();
+  for (let i = 0; i < s.pts.length; i++) {
+    const a = s.pts[i];
+    const b = s.pts[(i + 1) % s.pts.length];
+    if (!s.over && buried(T, a, b, s.normals[i])) continue;
+    g.moveTo(a[0], a[1]);
+    g.lineTo(b[0], b[1]);
+  }
+  g.strokeStyle = INK;
+  g.lineWidth = 6;
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  g.stroke();
+  if (s.role === 'hall') Factory.roofCap(g, s.bb[0], s.bb[2], s.bb[1]);
+  if (s.role === 'tower') Factory.roofCap(g, s.bb[0], s.bb[2], s.bb[1]);
+  if (s.role !== 'yard') return;
+  for (let i = 0; i < s.pts.length; i++) {
+    if (s.normals[i][1] > -0.45) continue;
+    const a = s.pts[i];
+    const b = s.pts[(i + 1) % s.pts.length];
+    if (buried(T, a, b, s.normals[i])) continue;
+    Factory.curb(g, Math.min(a[0], b[0]), a[0] < b[0] ? a[1] : b[1], Math.max(a[0], b[0]), a[0] < b[0] ? b[1] : a[1], r);
   }
 }
 
