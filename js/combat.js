@@ -20,6 +20,7 @@ export function jetNozzles(s) {
   const f = s.facing;
   const cx = s.x + s.w / 2;
   const feet = s.y + s.h;
+  if (!s.bot) return bootNozzles(s, f, cx, feet);
   const hipY = s.crouch ? -11 : -18;
   const torsoTop = hipY - (s.crouch ? 14 : 16);
   const ly = torsoTop + 19;
@@ -28,6 +29,32 @@ export function jetNozzles(s) {
   const sn = Math.sin(th);
   const dy = ly - hipY;
   return [-10.5, -6.5].map((lx) => ({ x: cx + f * (lx * c - dy * sn), y: feet + lx * sn + dy * c + hipY }));
+}
+
+// Players fly on jet boots: one nozzle under each sole, following the leg pose the renderer
+// uses (rig pixels at half scale, hip pivot, body lean).
+function bootNozzles(s, f, cx, feet) {
+  const RIG = 0.5;
+  const hipY = -21 + (s.crouch ? 22 : 0) * 0.45;
+  let legs;
+  if (s.crouch) legs = [1.1, 0.7];
+  else if (!s.onGround) legs = [0.45, -0.25];
+  else if (Math.abs(s.vx) > 20) {
+    const k = Math.min(1, Math.abs(s.vx) / 200);
+    legs = [Math.sin(s.walk) * 0.7 * k, Math.sin(s.walk + Math.PI) * 0.7 * k];
+  } else legs = [0.06, -0.06];
+  const th = s.lean * f;
+  const c = Math.cos(th);
+  const sn = Math.sin(th);
+  return [[1, -7], [0, 7]].map(([i, hx]) => {
+    const sl = Math.sin(legs[i]);
+    const cl = Math.cos(legs[i]);
+    const qx = hx - 6 * cl + 21 * sl;
+    const qy = 6 * sl + 21 * cl;
+    const px = qx * c - qy * sn;
+    const py = hipY + qx * sn + qy * c;
+    return { x: cx + f * RIG * px, y: feet + RIG * py };
+  });
 }
 
 export function volAt(x, y) {
@@ -193,6 +220,12 @@ export function tryFire(s) {
   const sh = shoulder(s);
   if (s.offhand) sh.y += 5;
   const ang = s.aim;
+  // muzzle of the drawn gun: grip offset, gun length, and the barrel sitting above the grip
+  const reach = 9 + (d.len + 4) * GUN_VIEW.scale;
+  const up = Math.cos(ang) >= 0 ? 1 : -1;
+  const lift = GUN_VIEW.lift[w.key] ?? 3;
+  const mx = sh.x + Math.cos(ang) * reach + Math.sin(ang) * lift * up;
+  const my = sh.y + GUN_VIEW.drop + 2 + Math.sin(ang) * reach - Math.cos(ang) * lift * up;
   let spreadMul = (s.crouch ? 0.55 : s.onGround ? 1 : 1.25) * (s.dual ? 1.2 : 1);
   if (s.bot) spreadMul *= SKILL[Math.max(0, Math.min(2, s.skill))].spread;
   else spreadMul *= MATCH.playerSpread;
@@ -211,18 +244,14 @@ export function tryFire(s) {
         life: d.proj === 'flame' ? d.life * rand(0.85, 1.1) : 9,
         dist: 0, range: d.range * (n > 1 ? rand(0.85, 1) : 1),
         owner: s, key: w.key, dmg: d.dmg, kind: d.proj || 'b',
+        mx, my, // where the shot is drawn from; hits still trace from the shoulder
       });
     }
   }
-  // muzzle of the drawn gun: grip offset, gun length, and the barrel sitting a little above the grip
-  const reach = 9 + (d.len + 4) * GUN_VIEW.scale;
-  const up = Math.cos(ang) >= 0 ? 1 : -1;
-  const mx = sh.x + Math.cos(ang) * reach + Math.sin(ang) * 3 * up;
-  const my = sh.y + GUN_VIEW.drop + 2 + Math.sin(ang) * reach - Math.cos(ang) * 3 * up;
   if (d.proj === 'flame') fire(mx, my, 1, 6);
   else {
     flash(mx, my, ang, d.proj === 'rocket' ? 18 : 12);
-    if (d.proj !== 'rocket' && !d.hitscan) shell(sh.x, sh.y, s.facing);
+    if (d.proj !== 'rocket' && !d.hitscan) shell(sh.x + Math.cos(ang) * reach * 0.45, sh.y + GUN_VIEW.drop + Math.sin(ang) * reach * 0.45 - 2, s.facing);
     if (d.proj === 'rocket') smoke(mx, my, 3, 10);
   }
   const kick = d.kick * (s.dual ? 0.6 : 1);
@@ -516,7 +545,8 @@ export function updateBullets(dt) {
       const py = P.y + P.h / 2;
       if (Math.abs(b.x - px) < 70 && Math.abs(b.y - py) < 60) { b.whiz = true; Snd.play('whiz', 0.7, b.x); }
     }
-    if (b.kind === 'rocket' && Math.random() < 0.7) smoke(b.x, b.y, 1, 6, 'rgba(200,200,200,');
+    const pastMuzzle = b.mx == null || (b.x - b.mx) * b.vx + (b.y - b.my) * b.vy > 0;
+    if (b.kind === 'rocket' && pastMuzzle && Math.random() < 0.7) smoke(b.x, b.y, 1, 6, 'rgba(200,200,200,');
   }
 }
 
