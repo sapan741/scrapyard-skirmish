@@ -63,35 +63,43 @@ export function flash(x, y, a, size = 12) {
 // kind: 'frag' | 'rocket' | 'prox' — the mine burns red, the others orange.
 // Drawn in the game's inked style: a cluster of outlined puffs that cool from white-hot
 // through yellow and orange into grey smoke, a shockwave ring, shrapnel and dust.
+// Realistic blast: a short white-hot flash and fireball, then a churning column of
+// brown dirt and grey smoke that rises and spreads, clods of earth thrown out in arcs,
+// and dust skirting along the ground.
+const DIRT = ['112,86,60', '128,100,72', '98,76,56', '140,118,92', '86,70,56'];
 export function explosionFx(x, y, r, kind = 'frag') {
   const mine = kind === 'prox';
-  particle({ type: 'boom', x, y, vx: 0, vy: 0, life: 0.18, size: r * 1.4, color: mine ? '255,120,90' : '255,215,140', g: 0 });
-  particle({ type: 'ring', x, y, vx: 0, vy: 0, life: 0.3, size: r * 1.3, color: mine ? '#ff8a70' : '#ffe6b8', g: 0 });
-  // puffs: a big centre one, then a ring of smaller ones pushed outward and up
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2 + rand(-0.25, 0.25);
-    const d = r * rand(0.18, 0.38);
-    const s = rand(60, 150);
-    particle({ type: 'puff', x: x + Math.cos(a) * d, y: y + Math.sin(a) * d * 0.8, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7 - 40, life: rand(0.55, 0.85), size: r * rand(0.2, 0.3), hue: mine ? 1 : 0, g: -40 });
-  }
-  // the big centre puff goes on top of the ring
-  particle({ type: 'puff', x, y, vx: 0, vy: -30, life: 0.75, size: r * 0.42, hue: mine ? 1 : 0, g: 0 });
-  // shrapnel streaks and a few chunks of rock
-  for (let i = 0; i < 12; i++) {
+  particle({ type: 'boom', x, y, vx: 0, vy: 0, life: 0.12, size: r * 1.05, color: mine ? '255,150,110' : '255,210,150', g: 0 });
+  // fireball: a few quick hot blobs that die out fast
+  for (let i = 0; i < 5; i++) {
     const a = rand(0, Math.PI * 2);
-    const sp = rand(600, 1100);
-    particle({ type: 'spark', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.08, 0.16), size: 2.4, color: mine ? '#ffb0a0' : '#fff0c0', g: 200 });
+    const sp = rand(40, 140);
+    particle({ type: 'fireball', x: x + Math.cos(a) * r * 0.12, y: y + Math.sin(a) * r * 0.1, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, life: rand(0.16, 0.3), size: r * rand(0.16, 0.24), g: -80 });
   }
-  sparks(x, y, 14, '#ffd27a', 560);
-  for (let i = 0; i < 6; i++) {
-    const a = rand(-Math.PI, 0);
-    const sp = rand(200, 520);
-    particle({ type: 'debris', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.7, 1.3), size: rand(3, 6), color: '#5a5e63', g: 1300, rot: rand(0, 6), vr: rand(-15, 15) });
+  // dirt and smoke column: big soft clouds, darker and browner at the bottom
+  const n = Math.round(10 + r / 10);
+  for (let i = 0; i < n; i++) {
+    const a = rand(-Math.PI, 0) + rand(-0.4, 0.4);
+    const sp = rand(30, 170) * (r / 100);
+    const up = rand(40, 150) * (r / 100);
+    particle({
+      type: 'dirt', x: x + rand(-r, r) * 0.18, y: y + rand(-r, r) * 0.1,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.6 - up,
+      life: rand(1.3, 2.2), size: r * rand(0.2, 0.34), rgb: DIRT[(Math.random() * DIRT.length) | 0],
+      seed: Math.random(), g: -20, drag: 1.6,
+    });
   }
-  // light dust kicked sideways along the ground
-  for (let i = 0; i < 6; i++) {
+  // clods of earth and stones thrown out in arcs
+  for (let i = 0; i < Math.round(8 + r / 12); i++) {
+    const a = rand(-Math.PI * 0.95, -Math.PI * 0.05);
+    const sp = rand(220, 560) * Math.sqrt(r / 100);
+    particle({ type: 'debris', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.6, 1.2), size: rand(2.5, 6), color: ['#4e3c2c', '#5f4a36', '#6d6258', '#3e3630'][i % 4], g: 1300, rot: rand(0, 6), vr: rand(-15, 15) });
+  }
+  sparks(x, y, 6, '#ffd27a', 420);
+  // dust rolling out along the ground
+  for (let i = 0; i < 8; i++) {
     const side = i % 2 ? 1 : -1;
-    particle({ type: 'smoke', x: x + side * rand(4, 16), y: y + rand(0, 8), vx: side * rand(140, 300), vy: -rand(10, 60), life: rand(0.5, 0.9), size: rand(8, 13), color: 'rgba(196,190,176,', g: 0 });
+    particle({ type: 'dirt', x: x + side * rand(4, 14), y: y + rand(2, 10), vx: side * rand(120, 280) * (r / 100), vy: -rand(5, 30), life: rand(0.8, 1.3), size: r * rand(0.12, 0.18), rgb: '150,132,110', seed: Math.random(), g: 0, drag: 2.2 });
   }
   for (let dy = 0; dy <= 50; dy += 4) {
     if (overlapSolid(x - 2, y + dy, 4, 4)) { decal(x, y + dy, 'scorch', r * 0.5); break; }
@@ -131,6 +139,11 @@ export function updateParticles(dt) {
     p.life -= dt;
     if (p.life <= 0) { P.splice(i, 1); continue; }
     p.vy += p.g * dt;
+    if (p.drag) {
+      const f = Math.max(0, 1 - p.drag * dt);
+      p.vx *= f;
+      p.vy *= f;
+    }
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     if (p.vr) p.rot += p.vr * dt;

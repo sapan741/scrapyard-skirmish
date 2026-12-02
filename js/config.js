@@ -54,8 +54,8 @@ export const WEAPONS = {
 };
 
 export const NADES = {
-  frag: { name: 'Frag', max: 3, dmg: 330, r: 120, fuse: 2.0 },
-  prox: { name: 'Mine', max: 2, dmg: 360, r: 110, arm: 1.0, trigger: 75, life: 30 },
+  frag: { name: 'Frag', max: 3, dmg: 330, r: 60, fuse: 2.0 },
+  prox: { name: 'Mine', max: 2, dmg: 360, r: 55, arm: 1.0, trigger: 75, life: 30 },
   gas: { name: 'Gas', max: 2, fuse: 1.6, r: 100, dps: 48, dur: 6 },
 };
 export const NADE_TYPES = ['frag', 'prox', 'gas'];
