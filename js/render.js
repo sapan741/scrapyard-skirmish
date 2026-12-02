@@ -2,7 +2,7 @@ import { G, cam, view } from './state.js';
 import { WEAPONS, NADES, NADE_TYPES, TEAM_COLORS, MATCH, BODY, MELEE, GUN_VIEW, zoomOf } from './config.js';
 import { formatTime, clamp } from './util.js';
 import { rayWall, boxPhys } from './physics.js';
-import { curW, shoulder, weaponLabel, jetNozzles, isEnemy, nadeLaunch, nadeToThrow } from './combat.js';
+import { curW, shoulder, weaponLabel, jetNozzles, isEnemy, nadeLaunch, nadeToThrow, muzzleOf } from './combat.js';
 import { standings } from './game.js';
 import { trainingView } from './training.js';
 import { catwalk } from './factory.js';
@@ -1017,16 +1017,112 @@ function seen(b) {
   const k = Math.max(0, 1 - out / EASE) * side;
   return { x: b.x - uy * k, y: b.y + ux * k, ux, uy, out };
 }
+// Flamethrower: a stream of cartoon flame tongues that grow, redden and turn to smoke as
+// they age, plus a bright jet at the nozzle while the trigger is held. Drawn normally (not
+// additive), so the fire reads on light skies as well as in dark tunnels.
+const FLAME_STOPS = [
+  [0, [255, 236, 150]],
+  [0.2, [255, 196, 60]],
+  [0.45, [255, 128, 30]],
+  [0.7, [226, 66, 28]],
+  [1, [150, 40, 24]],
+];
+function flameCol(t, a = 1) {
+  let i = 0;
+  while (i < FLAME_STOPS.length - 2 && t > FLAME_STOPS[i + 1][0]) i++;
+  const [t0, c0] = FLAME_STOPS[i];
+  const [t1, c1] = FLAME_STOPS[i + 1];
+  const k = clamp((t - t0) / (t1 - t0), 0, 1);
+  const c = c0.map((v, j) => Math.round(v + (c1[j] - v) * k));
+  return `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+}
+// one upright flame tongue: a round base and a flickering tip
+function tongue(x, y, r, tip, fill) {
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.moveTo(x - r, y);
+  ctx.bezierCurveTo(x - r, y + r * 1.2, x + r, y + r * 1.2, x + r, y);
+  ctx.bezierCurveTo(x + r, y - r * 0.6, x + r * 0.3, y - tip * 0.6, x + r * 0.15, y - tip);
+  ctx.bezierCurveTo(x - r * 0.2, y - tip * 0.55, x - r, y - r * 0.5, x - r, y);
+  ctx.closePath();
+  ctx.fill();
+}
+function drawFlames() {
+  const life = WEAPONS.flamer.life;
+  const list = [];
+  for (const b of G.bullets) {
+    if (b.kind !== 'flame') continue;
+    const v = seen(b);
+    if (v) list.push([b, v]);
+  }
+  // oldest first, so smoke sits behind and the hot new flame on top
+  list.sort((a, b) => a[0].life - b[0].life);
+  for (const [b, v] of list) {
+    const age = 1 - clamp(b.life / life, 0, 1);
+    const sd = b.sd ?? ((Math.abs(b.vx * 13 + b.vy * 7) % 100) / 100);
+    const flick = 0.82 + 0.18 * Math.sin(G.time * 34 + sd * 40);
+    const r = (5 + age * 17) * flick;
+    if (age > 0.8) {
+      // burnt out: a fading puff of dark smoke drifting up
+      const a = (1 - age) / 0.2;
+      ctx.fillStyle = `rgba(74,66,62,${(0.35 * a).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(v.x, v.y - (age - 0.8) * 60, r * 1.25, 0, Math.PI * 2);
+      ctx.fill();
+      continue;
+    }
+    const tip = r * (1.7 + 0.6 * Math.sin(G.time * 22 + sd * 17));
+    // a second tongue just behind fills the gap to the previous one, so the stream is solid
+    tongue(v.x - v.ux * r * 0.9, v.y - v.uy * r * 0.9, r * 0.8, tip * 0.8, flameCol(Math.min(1, age + 0.2), 0.9));
+    tongue(v.x, v.y, r, tip, flameCol(Math.min(1, age + 0.25), 0.92));
+    tongue(v.x + r * 0.08, v.y + r * 0.15, r * 0.62, tip * 0.62, flameCol(Math.max(0, age - 0.25), 0.95));
+    if (age < 0.35) tongue(v.x + r * 0.1, v.y + r * 0.25, r * 0.3, tip * 0.35, 'rgba(255,252,230,0.95)');
+  }
+  // heat glow around the young flame
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [b, v] of list) {
+    const age = 1 - clamp(b.life / life, 0, 1);
+    if (age < 0.45) glow('255,150,50', v.x, v.y, 10 + age * 40, 0.28);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  // the jet leaving the nozzle while the trigger is held
+  for (const s of G.soldiers) {
+    if (!s.alive || G.time - s.lastShot > 0.07) continue;
+    const w = curW(s);
+    if (!w || WEAPONS[w.key].proj !== 'flame') continue;
+    const m = muzzleOf(s);
+    if (!inView(m.x - 40, m.y - 40, 80, 80)) continue;
+    const ux = Math.cos(s.aim);
+    const uy = Math.sin(s.aim);
+    const len = 30 + 8 * Math.sin(G.time * 40);
+    const ex = m.x + ux * len;
+    const ey = m.y + uy * len;
+    const g = ctx.createLinearGradient(m.x, m.y, ex, ey);
+    g.addColorStop(0, 'rgba(255,255,235,1)');
+    g.addColorStop(0.35, 'rgba(255,210,80,0.95)');
+    g.addColorStop(1, 'rgba(255,120,30,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(m.x - uy * 2.5, m.y + ux * 2.5);
+    ctx.lineTo(ex - uy * 9, ey + ux * 9);
+    ctx.lineTo(ex + uy * 9, ey - ux * 9);
+    ctx.lineTo(m.x + uy * 2.5, m.y - ux * 2.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
+    glow('255,190,90', m.x + ux * 6, m.y + uy * 6, 16, 0.7);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+}
+
 function drawProjectiles() {
   ctx.globalCompositeOperation = 'lighter';
   for (const b0 of G.bullets) {
     const v = seen(b0);
     if (!v) continue;
     const b = { ...b0, x: v.x, y: v.y };
-    if (b.kind === 'flame') {
-      const k = b.life / WEAPONS.flamer.life;
-      glow(k > 0.5 ? '255,200,90' : '255,110,40', b.x, b.y, 14 + (1 - k) * 34, 0.6 + 0.3 * k);
-    } else if (b.kind === 'rocket') {
+    if (b.kind === 'flame') continue; // drawn by drawFlames
+    if (b.kind === 'rocket') {
       glow('255,170,70', b.x, b.y, 40, 0.8);
     } else {
       const len = Math.min(TRACER_LEN[b.key] || 40, v.out);
@@ -1487,6 +1583,7 @@ export function renderWorld() {
   drawCorpses();
   for (const s of G.soldiers) if (s.alive && s !== G.player && inView(s.x, s.y, s.w, s.h)) drawSoldier(s);
   if (G.player && G.player.alive) drawSoldier(G.player);
+  drawFlames();
   drawProjectiles();
   drawParticles();
   drawAimGuide();
