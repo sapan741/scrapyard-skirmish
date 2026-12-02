@@ -1,6 +1,8 @@
 // Our own gun art: vector sources for every weapon, side view, muzzle to the right.
 // Each gun lists its viewBox size and the hand grip point; tools/render-guns.mjs turns
 // these into the PNG sprites the game draws.
+import * as assault from './guns/assault.mjs';
+
 const O = '#16181d'; // outline
 const M = { base: '#4b5462', hi: '#7c8798', lo: '#323843' };
 const P = { base: '#2c3038', hi: '#4a505b' };
@@ -47,28 +49,7 @@ export const GUNS = {
       rect(196, 24, 6, 14, '#1f2228', 1.5, thin),
     ].join(''),
   },
-  assault: {
-    w: 262, h: 104, grip: [104, 46],
-    svg: () => [
-      path('M6 30 Q4 26 10 26 H72 V44 L20 60 Q8 62 6 56 Z', W.base),
-      path('M12 34 H66 V38 L18 52 Z', W.hi, 'stroke="none"'),
-      path('M120 42 H144 Q154 66 166 92 L142 100 Q132 74 120 42 Z', '#2a2d33'),
-      path('M126 48 h10 Q144 68 152 88 l-6 2 Q138 70 126 48 Z', '#454a54', 'stroke="none"'),
-      path('M94 42 h18 l-2 36 q-1 5 -6 5 h-8 q-5 0 -5 -5 z', W.lo),
-      hi(97, 48, 3, 26, W.base),
-      guard(110, 42),
-      rect(158, 15, 70, 7, M.lo, 2),
-      rect(214, 27, 42, 8, M.lo, 2),
-      rect(236, 12, 5, 16, M.lo, 1, thin),
-      rect(248, 24, 12, 14, '#1f2228', 2),
-      rect(70, 20, 102, 24, M.base, 3),
-      hi(74, 23, 94, 5, M.hi),
-      path('M74 20 Q104 13 150 15 L168 20 Z', M.lo, thin),
-      rect(170, 22, 46, 20, W.base, 4),
-      hi(174, 25, 38, 5, W.hi),
-      ...[182, 192, 202].map((x) => hi(x, 33, 6, 2, W.lo)),
-    ].join(''),
-  },
+  assault: { w: assault.W, h: assault.H, grip: assault.GRIP, svg: () => assault.carbine('as') },
   shotgun: {
     w: 282, h: 82, grip: [98, 44],
     svg: () => [

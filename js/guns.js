@@ -7,7 +7,7 @@ import { IMG } from './sprites.js';
 export const GUN_ART = {
   pistol: { img: 'gun_pistol', grip: [0.288, 0.475] },
   smg: { img: 'gun_smg', grip: [0.368, 0.5] },
-  assault: { img: 'gun_assault', grip: [0.4, 0.446] },
+  assault: { img: 'gun_assault', grip: [0.342, 0.53] },
   shotgun: { img: 'gun_shotgun', grip: [0.352, 0.533] },
   sniper: { img: 'gun_sniper', grip: [0.348, 0.571] },
   rocket: { img: 'gun_rocket', grip: [0.422, 0.56] },
