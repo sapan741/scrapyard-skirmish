@@ -198,6 +198,22 @@ export function withOffhand(s, fn) {
   }
 }
 
+// Muzzle of the drawn gun: grip offset, gun length, and the barrel sitting above the grip.
+export function muzzleOf(s) {
+  const w = curW(s);
+  const d = WEAPONS[w ? w.key : 'pistol'];
+  const sh = shoulder(s);
+  if (s.offhand) sh.y += 5;
+  const ang = s.aim;
+  const reach = 9 + (d.len + 4) * GUN_VIEW.scale;
+  const up = Math.cos(ang) >= 0 ? 1 : -1;
+  const lift = GUN_VIEW.lift[w ? w.key : 'pistol'] ?? 3;
+  return {
+    x: sh.x + Math.cos(ang) * reach + Math.sin(ang) * lift * up,
+    y: sh.y + GUN_VIEW.drop + 2 + Math.sin(ang) * reach - Math.cos(ang) * lift * up,
+  };
+}
+
 export function tryFire(s) {
   const w = curW(s);
   if (!w) return;
@@ -220,12 +236,8 @@ export function tryFire(s) {
   const sh = shoulder(s);
   if (s.offhand) sh.y += 5;
   const ang = s.aim;
-  // muzzle of the drawn gun: grip offset, gun length, and the barrel sitting above the grip
   const reach = 9 + (d.len + 4) * GUN_VIEW.scale;
-  const up = Math.cos(ang) >= 0 ? 1 : -1;
-  const lift = GUN_VIEW.lift[w.key] ?? 3;
-  const mx = sh.x + Math.cos(ang) * reach + Math.sin(ang) * lift * up;
-  const my = sh.y + GUN_VIEW.drop + 2 + Math.sin(ang) * reach - Math.cos(ang) * lift * up;
+  const { x: mx, y: my } = muzzleOf(s);
   let spreadMul = (s.crouch ? 0.55 : s.onGround ? 1 : 1.25) * (s.dual ? 1.2 : 1);
   if (s.bot) spreadMul *= SKILL[Math.max(0, Math.min(2, s.skill))].spread;
   else spreadMul *= MATCH.playerSpread;
@@ -245,6 +257,7 @@ export function tryFire(s) {
         dist: 0, range: d.range * (n > 1 ? rand(0.85, 1) : 1),
         owner: s, key: w.key, dmg: d.dmg * (s.bot && d.botMult ? d.botMult : 1), kind: d.proj || 'b',
         mx, my, // where the shot is drawn from; hits still trace from the shoulder
+        sd: Math.random(), // per-shot seed for flicker
       });
     }
   }
