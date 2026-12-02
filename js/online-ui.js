@@ -30,7 +30,7 @@ export function initOnlineUI({ settings, loadout }) {
   $('ol-share').addEventListener('click', () => {
     const code = net.room && net.room.code;
     if (!code) return;
-    const text = `Join my Scrapyard Skirmish room: ${code}\n${location.origin}${location.pathname}`;
+    const text = `Join my Thrust Squad room: ${code}\n${location.origin}${location.pathname}`;
     if (navigator.share) navigator.share({ text }).catch(() => {});
     else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast('Copied invite')).catch(() => toast(`Room code ${code}`));
     else toast(`Room code ${code}`);

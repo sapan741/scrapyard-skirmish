@@ -1,4 +1,4 @@
-# Scrapyard Skirmish
+# Thrust Squad
 
 A 2D jetpack arena shooter that runs in any modern browser. Touch-first on iPhone and Android (landscape), full keyboard and mouse support on desktop. No build step, no dependencies, no external assets: all art is drawn in code and all sound is synthesized at runtime.
 
