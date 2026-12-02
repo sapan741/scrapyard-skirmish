@@ -158,16 +158,24 @@ document.addEventListener('visibilitychange', () => {
 let last = performance.now();
 const STEP = 1 / 120;
 
+// Keep the picture sharp and give up effects first. If frames stay slow:
+// stage 1 thins particles, stage 2 renders at 2x, stage 3 (very slow phones only) at 1.5x.
 let slowFrames = 0;
+let qualityStage = 0;
 function frame(now) {
   const raw = (now - last) / 1000;
   const dt = Math.min(0.05, raw);
-  if (G.state === 'play' && !G.paused) {
-    slowFrames = raw > 1 / 40 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
-    if (slowFrames > 90 && !G.lowFx) {
-      G.lowFx = true;
-      dprCap = 1.5;
-      resize();
+  if (G.state === 'play' && !G.paused && qualityStage < 3) {
+    const limit = qualityStage === 0 ? 1 / 40 : qualityStage === 1 ? 1 / 34 : 1 / 26;
+    slowFrames = raw > limit ? slowFrames + 1 : Math.max(0, slowFrames - 2);
+    if (slowFrames > 150) {
+      slowFrames = 0;
+      qualityStage++;
+      if (qualityStage === 1) G.lowFx = true;
+      else {
+        dprCap = qualityStage === 2 ? 2 : 1.5;
+        resize();
+      }
     }
   }
   last = now;
@@ -180,6 +188,8 @@ function frame(now) {
   } else G.heartT = 0;
 
   ctx.setTransform(view.DPR, 0, 0, view.DPR, 0, 0);
+  // big 4x art is drawn small: high-quality scaling keeps it crisp instead of shimmering
+  ctx.imageSmoothingQuality = 'high';
 
   if (G.state === 'play' || G.state === 'end') {
     let look = { x: 0, y: 0 };

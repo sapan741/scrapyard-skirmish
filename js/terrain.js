@@ -99,7 +99,7 @@ export function mirrorPts(pts, W) {
 
 // ---------- rendering ----------
 const CHUNK = 512;
-const CHUNK_RES = 1.5; // canvas pixels per world unit, so terrain stays sharp on dense screens
+const CHUNK_RES = 2; // canvas pixels per world unit, so terrain stays sharp on dense phone screens
 
 function edgeNormals(T, pts) {
   // outward normal per edge, found by probing the mask on either side
