@@ -109,7 +109,7 @@ function updateSoldier(s, dt) {
   const vyBefore = s.vy;
   const wasGround = s.onGround;
   moveBody(s, dt);
-  if (!G.headless && !wasGround && s.onGround && vyBefore > 480) landingFx(s.x + s.w / 2, s.y + s.h, Math.min(1.5, vyBefore / 600));
+  if (!G.headless && !wasGround && s.onGround && vyBefore > 220) landingFx(s.x + s.w / 2, s.y + s.h, clamp(vyBefore / 500, 0.5, 1.5));
   if (!wasGround && s.onGround && vyBefore > 260) Snd.play('land', s === G.player ? Math.min(1, vyBefore / 700) : volAt(s.x, s.y) * 0.4, s.x);
   updateThrusters(s, dt);
   // open sky: soft limit at the top of the world instead of a ceiling

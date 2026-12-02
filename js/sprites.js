@@ -3,8 +3,15 @@
 const BASE = 'assets/sprites/';
 
 // Characters players can choose (our own vector art, rendered at 4x) and the skins bots wear.
-export const CHARS = ['trooper', 'nova', 'brute', 'ghost', 'cyber', 'ranger'];
-export const CHAR_NAMES = { trooper: 'Trooper', nova: 'Nova', brute: 'Brute', ghost: 'Ghost', cyber: 'Cyber', ranger: 'Ranger' };
+export const CHARS = ['bali', 'sugriva', 'angad', 'nala', 'neela', 'jambavan'];
+export const CHAR_NAMES = {
+  bali: 'Bali (\u092c\u093e\u0932\u0940)',
+  sugriva: 'Sugriva (\u0938\u0941\u0917\u094d\u0930\u0940\u0935)',
+  angad: 'Angad (\u0905\u0902\u0917\u0926)',
+  nala: 'Nala (\u0928\u0932)',
+  neela: 'Neela (\u0928\u0940\u0932)',
+  jambavan: 'Jambavan (\u091c\u093e\u092e\u094d\u092c\u0935\u093e\u0928)',
+};
 // Bots are friendly white robots in four eye-light colours.
 export const BOT_SKINS = ['robo_cyan', 'robo_lime', 'robo_pink', 'robo_amber'];
 export const SKINS = [...CHARS, ...BOT_SKINS];
@@ -21,6 +28,7 @@ for (const k of ['frag', 'gas', 'prox']) LIST[`nade_${k}`] = `guns/nade_${k}.png
 export const SMOKE_FRAMES = 5;
 for (let i = 0; i < SMOKE_FRAMES; i++) LIST[`smoke${i}`] = `fx/smoke_${i}.png`;
 for (const s of SKINS) for (const p of PARTS) LIST[`${s}.${p}`] = `chars/${s}/${p}.png`;
+for (const s of CHARS) LIST[`${s}.tail`] = `chars/${s}/tail.png`;
 
 export const IMG = {};
 const browser = typeof Image !== 'undefined';
