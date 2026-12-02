@@ -1,5 +1,5 @@
 import { G, cam, view, resetWorld, message } from './state.js';
-import { SPEEDS, ONLINE_SPEED, PHYS, BODY, MATCH, WEAPONS, BOT_NAMES, FFA_COLORS, TEAM_COLORS, SURV_COLOR, SURV_POOL, NADES, NADE_TYPES, BOT_PACE, BOT_JET } from './config.js';
+import { SPEEDS, ONLINE_SPEED, PHYS, BODY, MATCH, WEAPONS, BOT_NAMES, FFA_COLORS, TEAM_COLORS, SURV_COLOR, SURV_POOL, NADES, NADE_TYPES, BOT_PACE, BOT_JET, RETIRED } from './config.js';
 import { MAPS } from './maps.js';
 import { clamp, approach, shuffle, pick, store, lerp } from './util.js';
 import { moveBody, overlapSolid } from './physics.js';
@@ -208,7 +208,7 @@ export function startMatch(settings) {
     team: 'A',
     bot: false,
     lives: G.mode === 'surv' ? MATCH.survLives : Infinity,
-    primary: settings.loadout && WEAPONS[settings.loadout] ? settings.loadout : 'assault',
+    primary: settings.loadout && WEAPONS[settings.loadout] && !RETIRED.includes(settings.loadout) ? settings.loadout : 'assault',
   });
   G.player = player;
   G.soldiers.push(player);
@@ -297,7 +297,7 @@ export function startNetMatch(cfg) {
     used.add(color);
     const s = makeSoldier({
       name: String(h.name || 'Player').slice(0, 12), color: G.mode === 'tdm' ? TEAM_COLORS[team] : color, team, bot: false,
-      primary: h.loadout && WEAPONS[h.loadout] ? h.loadout : 'assault',
+      primary: h.loadout && WEAPONS[h.loadout] && !RETIRED.includes(h.loadout) ? h.loadout : 'assault',
     });
     s.pid = h.pid;
     G.soldiers.push(s);
