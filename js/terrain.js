@@ -3,6 +3,8 @@ import { rng } from './art.js';
 import { clamp } from './util.js';
 import * as City from './city.js';
 import * as Factory from './factory.js';
+import * as Mine from './mine.js';
+import * as Jungle from './jungle.js';
 
 export const CELL = 6;
 
@@ -259,7 +261,9 @@ export function prepareTerrain(map) {
       const roll = r();
       if (s.crust === 'metal' && roll < 0.11) continue;
       if (roll < 0.035) decor.push({ kind: 'palm', x: ax, y: ay + 6, h: 110 + r() * 70 });
-      else if (roll < 0.11) decor.push({ kind: 'bush', x: ax, y: ay + 8, s: 0.7 + r() * 0.6 });
+      else if (roll < 0.11 && map.style !== 'mine') decor.push({ kind: 'bush', x: ax, y: ay + 8, s: 0.7 + r() * 0.6 });
+      else if (map.style === 'jungle' && roll < 0.3) decor.push({ kind: 'fern', x: ax + (bx - ax) * 0.5, y: ay + 3, s: 0.8 + r() * 0.5 });
+      else if (map.style === 'jungle' && roll < 0.38) decor.push({ kind: 'flowers', x: ax + (bx - ax) * 0.5, y: ay + 2, s: 0.9 + r() * 0.4 });
       else if (roll < 0.2) decor.push({ kind: ['tires', 'barrel', 'beam'][(r() * 3) | 0], x: ax + (bx - ax) * 0.5, y: ay + 4, s: 0.8 + r() * 0.4, a: (r() - 0.5) * 0.5 });
     }
   }
@@ -291,9 +295,11 @@ export function prepareTerrain(map) {
   let groundY = map.h;
   const pits = [];
   const smokers = [];
+  // placed props [x, kind, probeY]: stand on the first surface below probeY
+  const top = (x, probe = 200) => { let y = probe; while (y < map.h && !solidAt(map.terrain, x, y)) y += 2; return y; };
+  if (map.style === 'mine') for (const [x, kind, probe] of map.props || []) decor.push({ fac: true, kind, x, y: top(x, probe) + 1 });
   if (map.style === 'factory') {
     decor.length = 0;
-    const top = (x) => { let y = 200; while (y < map.h && !solidAt(map.terrain, x, y)) y += 2; return y; };
     for (const s of shapes) {
       if (s.role === 'yard') groundY = s.bb[1] + 4;
       if (s.role === 'stack') smokers.push([(s.bb[0] + s.bb[2]) / 2, s.bb[1]]);
@@ -423,6 +429,8 @@ function crustMetal(g, ax, ay, bx, by, nx, ny, r) {
 }
 
 // Top trim: sod with inked spiky blades.
+// grass colours: green by default, dry olive on the canyon
+let GRASS = ['#4f8f45', '#62a456'];
 function crustGrass(g, ax, ay, bx, by, nx, ny, r) {
   const len = Math.hypot(bx - ax, by - ay);
   if (len < 1) return;
@@ -435,7 +443,7 @@ function crustGrass(g, ax, ay, bx, by, nx, ny, r) {
   g.moveTo(ax - nx * 4, ay - ny * 4);
   g.lineTo(bx - nx * 4, by - ny * 4);
   g.stroke();
-  g.strokeStyle = '#4f8f45';
+  g.strokeStyle = GRASS[0];
   g.lineWidth = 10;
   g.stroke();
   const blades = Math.max(2, Math.round(len / 9));
@@ -455,7 +463,7 @@ function crustGrass(g, ax, ay, bx, by, nx, ny, r) {
   g.lineWidth = 4;
   g.lineJoin = 'round';
   g.stroke();
-  g.fillStyle = '#62a456';
+  g.fillStyle = GRASS[1];
   g.fill();
   g.strokeStyle = 'rgba(220,255,200,0.3)';
   g.lineWidth = 1;
@@ -481,6 +489,7 @@ function hangingTufts(g, x, y, side, r) {
 }
 
 function renderChunk(map, cx, cy, makeCanvas) {
+  GRASS = map.style === 'mine' ? ['#8a8a3c', '#a9a64c'] : ['#4f8f45', '#62a456'];
   const T = map.terrain;
   const R = map.render;
   const c = makeCanvas(CHUNK * CHUNK_RES, CHUNK * CHUNK_RES);
@@ -527,16 +536,17 @@ function renderChunk(map, cx, cy, makeCanvas) {
       g.globalCompositeOperation = 'source-atop';
       if (R.style === 'city') City.interior(g, s, r0, r1);
       else if (R.style === 'factory') Factory.hallInside(g, s, r0, r1);
+      else if (R.style === 'mine') Mine.tunnel(g, s, r0, r1);
       const cg = g.createLinearGradient(0, s.bb[1], 0, s.bb[3]);
       cg.addColorStop(0, '#3b4245');
       cg.addColorStop(0.6, CAVE);
       cg.addColorStop(1, '#4b5357');
       g.fillStyle = cg;
-      if (!R.style) g.fill();
+      if (!R.style || R.style === 'jungle') g.fill();
       g.save();
       g.clip();
       // a few big, faint stones in the back wall
-      if (!R.style) for (let k = 0; k < (w * h) / 26000; k++) stone(g, s.bb[0] + r() * w, s.bb[1] + r() * h, 9 + r() * 12, r, '#4f575b', 'rgba(30,34,36,0.7)', '#596266');
+      if (!R.style || R.style === 'jungle') for (let k = 0; k < (w * h) / 26000; k++) stone(g, s.bb[0] + r() * w, s.bb[1] + r() * h, 9 + r() * 12, r, '#4f575b', 'rgba(30,34,36,0.7)', '#596266');
       // soft shadow inside every edge: the cave reads as recessed, deepest under the ceiling
       pathOf(g, s.pts);
       g.strokeStyle = 'rgba(12,16,18,0.32)';
@@ -565,6 +575,23 @@ function renderChunk(map, cx, cy, makeCanvas) {
       g.lineWidth = 11;
       g.stroke();
       g.restore();
+      // jungle caves: vines hanging from the ceiling
+      if (R.style === 'jungle') {
+        for (let i = 0; i < s.pts.length; i++) {
+          const [ax, ay] = s.pts[i];
+          const [bx, by] = s.pts[(i + 1) % s.pts.length];
+          if (Math.abs(by - ay) > Math.abs(bx - ax)) continue;
+          const len = Math.hypot(bx - ax, by - ay);
+          for (let k = 0; k < len / 50; k++) {
+            if (r() > 0.45) continue;
+            const t = r();
+            const px = ax + (bx - ax) * t;
+            const py = ay + (by - ay) * t;
+            if (!solidAt(T, px, py - 8) || solidAt(T, px, py + 8)) continue;
+            Jungle.vine(g, px, py, 20 + r() * 40, r);
+          }
+        }
+      }
       // tunnel floors get the same trim as the tops outside
       for (let i = 0; i < s.pts.length; i++) {
         // the probed normal can point the wrong way where a machine stands on the floor, so take the upward side
@@ -590,8 +617,10 @@ function renderChunk(map, cx, cy, makeCanvas) {
               const t0 = run / steps;
               const t1 = k / steps;
               const args = [ax + (bx - ax) * t0, ay + (by - ay) * t0, ax + (bx - ax) * t1, ay + (by - ay) * t1, nx, ny, r];
+              if (R.style === 'jungle' && r() < 0.35) Jungle.mushrooms(g, (args[0] + args[2]) / 2, Math.min(args[1], args[3]) - 2, r);
               if (R.style === 'city') City.woodFloor(g, args[0], args[1], args[2], args[3]);
               else if (R.style === 'factory') Factory.grate(g, args[0], args[1], args[2], args[3]);
+              else if (R.style === 'mine') Mine.floor(g, args[0], args[1], args[2], args[3]);
               else if ((s.crust || R.caveCrust) === 'metal') crustMetal(g, ...args);
               else crustGrass(g, ...args);
             }
@@ -608,6 +637,8 @@ function renderChunk(map, cx, cy, makeCanvas) {
     g.fill();
     g.save();
     g.clip();
+    const mine = R.style === 'mine';
+    if (mine) Mine.strata(g, Math.max(s.bb[0], x0 - 10), Math.max(s.bb[1], y0 - 10), Math.min(s.bb[2], x0 + CHUNK + 10), Math.min(s.bb[3], y0 + CHUNK + 10));
     // layer 2: stones on a world-space grid; thick near open edges, sparse deep inside
     const step = 54;
     const gx0 = Math.max(s.bb[0], x0 - 60);
@@ -622,8 +653,8 @@ function renderChunk(map, cx, cy, makeCanvas) {
         if (!solidAt(T, px, py)) continue;
         const near = [[56, 0], [-56, 0], [0, 56], [0, -56]].some(([dx, dy]) => !solidAt(T, px + dx, py + dy));
         const roll = cr();
-        if (roll < (near ? 0.5 : 0.1)) stone(g, px, py, (near ? 7 : 6) + cr() * 7, cr, STONE, INK, STONE_LIT);
-        else if (roll < (near ? 0.75 : 0.32)) stone(g, px, py, 3 + cr() * 3, cr, PEBBLE, 'rgba(46,47,46,0.55)', '#8d8679');
+        if (roll < (mine ? (near ? 0.22 : 0.03) : near ? 0.5 : 0.1)) stone(g, px, py, (near ? 7 : 6) + cr() * 7, cr, mine ? '#d9c3a0' : STONE, INK, mine ? '#efe0c4' : STONE_LIT);
+        else if (!mine && roll < (near ? 0.75 : 0.32)) stone(g, px, py, 3 + cr() * 3, cr, PEBBLE, 'rgba(46,47,46,0.55)', '#8d8679');
       }
     }
     // inner shading: light from the sky above, depth toward the bottom
@@ -637,6 +668,18 @@ function renderChunk(map, cx, cy, makeCanvas) {
     g.lineWidth = 12;
     pathOf(g, s.pts);
     g.stroke();
+    if (R.style === 'jungle' && s.crust !== 'metal') {
+      const jr = rng(s.seed + x0 * 7 + y0);
+      Jungle.mossPatches(g, Math.max(s.bb[0], x0), Math.max(s.bb[1], y0), Math.min(s.bb[2], x0 + CHUNK), Math.min(s.bb[3], y0 + CHUNK), (px, py) => solidAt(T, px, py), jr);
+      const mr = rng(s.seed * 3 + 1);
+      for (let i = 0; i < s.pts.length; i++) {
+        if (s.normals[i][1] > -0.45) continue;
+        const a = s.pts[i];
+        const b = s.pts[(i + 1) % s.pts.length];
+        if (buried(T, a, b, s.normals[i])) continue;
+        Jungle.mossBand(g, a[0], a[1], b[0], b[1], mr);
+      }
+    }
     g.restore();
     g.beginPath();
     for (let i = 0; i < s.pts.length; i++) {
@@ -665,6 +708,20 @@ function renderChunk(map, cx, cy, makeCanvas) {
       }
     }
 
+    // vines down the cliff faces
+    if (R.style === 'jungle' && s.crust !== 'metal') {
+      const vr = rng(s.seed * 11 + 5);
+      for (let i = 0; i < s.pts.length; i++) {
+        const [nx, ny] = s.normals[i];
+        if (Math.abs(ny) > 0.5) continue;
+        const a = s.pts[i];
+        const b = s.pts[(i + 1) % s.pts.length];
+        if (buried(T, a, b, s.normals[i]) || vr() > 0.4) continue;
+        const up = a[1] < b[1] ? a : b;
+        const len = Math.abs(b[1] - a[1]);
+        Jungle.vine(g, up[0] + nx * 3, up[1], Math.min(110, 30 + len * 0.8 + vr() * 30), vr);
+      }
+    }
     // roots and vines hanging from undersides
     for (let i = 0; i < s.pts.length; i++) {
       const [, ny] = s.normals[i];
@@ -721,6 +778,7 @@ function renderChunk(map, cx, cy, makeCanvas) {
   for (const d of R.decor) {
     if (!(d.city || d.fac) || d.x < x0 - 60 || d.x > x0 + CHUNK + 60 || d.y < y0 - 90 || d.y > y0 + CHUNK + 40) continue;
     if (d.fac && ['drums', 'cylinders', 'crate'].includes(d.kind)) Factory.yardProp(g, d);
+    else if (d.fac && ['cart', 'crates'].includes(d.kind)) Mine.mineProp(g, d);
     else City.roofProp(g, d);
   }
   // scrapyard props stand on the tops, in front of the trim
@@ -733,6 +791,10 @@ function renderChunk(map, cx, cy, makeCanvas) {
   for (const d of R.decor) {
     if (d.kind !== 'bush' || d.x < x0 - 60 || d.x > x0 + CHUNK + 60 || d.y < y0 - 40 || d.y > y0 + CHUNK + 40) continue;
     bush(g, d.x, d.y, d.s, rng(Math.round(d.x * 3 + d.y)), '#6f9a5c', '#86ad6f');
+  }
+  for (const d of R.decor) {
+    if ((d.kind !== 'fern' && d.kind !== 'flowers') || d.x < x0 - 60 || d.x > x0 + CHUNK + 60 || d.y < y0 - 40 || d.y > y0 + CHUNK + 40) continue;
+    Jungle.plant(g, d);
   }
   return c;
 }
