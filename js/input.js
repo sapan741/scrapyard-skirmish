@@ -283,7 +283,8 @@ export function readPlayerInput() {
     look.y = clamp((mouse.y - view.H / 2) / cam.scale * 0.3, -160, 160);
   } else if (G.touch) {
     const w = curW(p);
-    const far = w && cam.zoom ? 170 + (zoomOf(w.key) - 1) * 300 : 170;
+    // a short lead without zoom keeps the player near the middle, clear of the thumbs
+    const far = w && cam.zoom ? 170 + (zoomOf(w.key) - 1) * 300 : 110;
     look.x = Math.cos(p.aim) * far * Math.max(0.35, lastAimMag);
     look.y = Math.sin(p.aim) * far * 0.6 * Math.max(0.35, lastAimMag);
   }

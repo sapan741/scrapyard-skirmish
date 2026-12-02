@@ -99,6 +99,12 @@ export function mirrorPts(pts, W) {
 
 // ---------- rendering ----------
 const CHUNK = 512;
+// Ground palette: warm grey rock, pale outlined stones, cool dark caves.
+export const ROCK = '#9a9283';
+export const CAVE = '#454c50';
+const STONE = '#cdc7ba';
+const STONE_LIT = '#e4e0d6';
+const PEBBLE = '#7e776a';
 const CHUNK_RES = 2; // canvas pixels per world unit, so terrain stays sharp on dense phone screens
 
 function edgeNormals(T, pts) {
@@ -232,7 +238,7 @@ export function prepareTerrain(map) {
     const out = { ...s, normals: edgeNormals(T, s.pts), seed: 101 + i * 37 };
     const bb = bboxOf(s.pts);
     // floating landmasses alternate between rusted plating and grass on top
-    out.crust = bb[3] < map.h - 60 && i % 2 === 0 ? 'metal' : 'grass';
+    out.crust = s.carve ? s.crust : s.crust || (bb[3] < map.h - 60 && i % 2 === 0 ? 'metal' : 'grass');
     return out;
   });
   // decor on upward-facing grassy edges
@@ -249,12 +255,15 @@ export function prepareTerrain(map) {
       if (solidAt(T, ax + (bx - ax) * 0.5, ay - 10)) continue;
       if (!solidAt(T, ax + (bx - ax) * 0.5, ay + 8)) continue; // edge over a cut-away gap
       const roll = r();
+      if (s.crust === 'metal' && roll < 0.11) continue;
       if (roll < 0.035) decor.push({ kind: 'palm', x: ax, y: ay + 6, h: 110 + r() * 70 });
       else if (roll < 0.11) decor.push({ kind: 'bush', x: ax, y: ay + 8, s: 0.7 + r() * 0.6 });
       else if (roll < 0.2) decor.push({ kind: ['tires', 'barrel', 'beam'][(r() * 3) | 0], x: ax + (bx - ax) * 0.5, y: ay + 4, s: 0.8 + r() * 0.4, a: (r() - 0.5) * 0.5 });
     }
   }
-  map.render = { shapes, decor, chunks: new Map() };
+  // tunnel floors follow the map's style: metal on built maps, grass on rocky ones
+  const caveCrust = map.theme && map.theme.windows ? 'metal' : 'grass';
+  map.render = { shapes, decor, chunks: new Map(), caveCrust };
 }
 
 // Background scrapyard props: purely visual, drawn behind soldiers.
@@ -318,29 +327,6 @@ function prop(g, d) {
   g.restore();
 }
 
-// Angular shard of rock embedded in the earth: one lit and one shaded facet.
-function shard(g, x, y, size, ang, r, lit, dark) {
-  const n = 3 + ((r() * 2) | 0);
-  const pts = [];
-  for (let i = 0; i < n; i++) {
-    const a = ang + (i / n) * Math.PI * 2 + (r() - 0.5) * 0.6;
-    const rr = size * (0.6 + r() * 0.5);
-    pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.75]);
-  }
-  g.beginPath();
-  pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
-  g.closePath();
-  g.fillStyle = dark;
-  g.fill();
-  g.beginPath();
-  g.moveTo(pts[0][0], pts[0][1]);
-  g.lineTo(pts[1][0], pts[1][1]);
-  g.lineTo(x, y);
-  g.closePath();
-  g.fillStyle = lit;
-  g.fill();
-}
-
 // Top trim: a band of rusted, riveted steel plates along one edge.
 function crustMetal(g, ax, ay, bx, by, nx, ny, r) {
   const len = Math.hypot(bx - ax, by - ay);
@@ -359,7 +345,7 @@ function crustMetal(g, ax, ay, bx, by, nx, ny, r) {
   g.fillStyle = mg;
   g.fill();
   g.strokeStyle = '#2e2f2e';
-  g.lineWidth = 2.5;
+  g.lineWidth = 4;
   g.stroke();
   // plate seams, rivets and rust streaks running down into the earth
   for (let k = 0; k < len; k += 34 + r() * 18) {
@@ -405,7 +391,7 @@ function crustGrass(g, ax, ay, bx, by, nx, ny, r) {
   const ty = (by - ay) / len;
   g.lineCap = 'round';
   g.strokeStyle = '#2e2f2e';
-  g.lineWidth = 15;
+  g.lineWidth = 17;
   g.beginPath();
   g.moveTo(ax - nx * 4, ay - ny * 4);
   g.lineTo(bx - nx * 4, by - ny * 4);
@@ -419,7 +405,7 @@ function crustGrass(g, ax, ay, bx, by, nx, ny, r) {
     const t = k / blades;
     const px = ax + (bx - ax) * t;
     const py = ay + (by - ay) * t;
-    const hgt = k % 2 ? 5 + r() * 4 : 11 + r() * 8;
+    const hgt = k % 2 ? 6 + r() * 4 : 13 + r() * 9;
     const lean = (r() - 0.3) * 4;
     pts.push([px - nx, py - ny]);
     if (k < blades) pts.push([px + tx * (4.5 + lean) + nx * hgt, py + ty * (4.5 + lean) + ny * hgt]);
@@ -427,7 +413,7 @@ function crustGrass(g, ax, ay, bx, by, nx, ny, r) {
   g.beginPath();
   pts.forEach(([px, py], j) => (j ? g.lineTo(px, py) : g.moveTo(px, py)));
   g.strokeStyle = '#2e2f2e';
-  g.lineWidth = 3;
+  g.lineWidth = 4;
   g.lineJoin = 'round';
   g.stroke();
   g.fillStyle = '#62a456';
@@ -501,29 +487,84 @@ function renderChunk(map, cx, cy, makeCanvas) {
       pathOf(g, s.pts);
       g.globalCompositeOperation = 'source-atop';
       const cg = g.createLinearGradient(0, s.bb[1], 0, s.bb[3]);
-      cg.addColorStop(0, '#4c4e4c');
-      cg.addColorStop(0.5, '#5a5c5a');
-      cg.addColorStop(1, '#4c4e4c');
+      cg.addColorStop(0, '#3b4245');
+      cg.addColorStop(0.6, CAVE);
+      cg.addColorStop(1, '#4b5357');
       g.fillStyle = cg;
       g.fill();
       g.save();
       g.clip();
-      for (let k = 0; k < w / 30; k++) shard(g, s.bb[0] + r() * w, s.bb[1] + r() * h, 10 + r() * 14, r() * 6, r, '#6a6c69', '#444644');
+      // a few big, faint stones in the back wall
+      for (let k = 0; k < (w * h) / 26000; k++) stone(g, s.bb[0] + r() * w, s.bb[1] + r() * h, 9 + r() * 12, r, '#4f575b', 'rgba(30,34,36,0.7)', '#596266');
+      // soft shadow inside every edge: the cave reads as recessed, deepest under the ceiling
+      pathOf(g, s.pts);
+      g.strokeStyle = 'rgba(12,16,18,0.32)';
+      g.lineWidth = 34;
+      g.stroke();
+      const ao = g.createLinearGradient(0, s.bb[1], 0, s.bb[1] + 60);
+      ao.addColorStop(0, 'rgba(10,14,16,0.45)');
+      ao.addColorStop(1, 'rgba(10,14,16,0)');
+      g.fillStyle = ao;
+      g.fillRect(s.bb[0], s.bb[1], w, 60);
       g.restore();
       pathOf(g, s.pts);
       g.strokeStyle = INK;
-      g.lineWidth = 3;
+      g.lineWidth = 11;
       g.stroke();
       g.restore();
+      // outline the open-air part of the cut too (only over rock, so it stays on the edge)
+      g.save();
+      g.beginPath();
+      g.rect(s.bb[0] - 4, s.bb[1] - 4, r0 - s.bb[0] + 4, s.bb[3] - s.bb[1] + 8);
+      g.rect(r1, s.bb[1] - 4, s.bb[2] - r1 + 4, s.bb[3] - s.bb[1] + 8);
+      g.clip();
+      pathOf(g, s.pts);
+      g.globalCompositeOperation = 'source-atop';
+      g.strokeStyle = INK;
+      g.lineWidth = 11;
+      g.stroke();
+      g.restore();
+      // tunnel floors get the same trim as the tops outside
+      for (let i = 0; i < s.pts.length; i++) {
+        // the probed normal can point the wrong way where a machine stands on the floor, so take the upward side
+        let [nx, ny] = s.normals[i];
+        if (Math.abs(ny) < 0.45) continue;
+        if (ny > 0) { nx = -nx; ny = -ny; }
+        const [ax, ay] = s.pts[i];
+        const [bx, by] = s.pts[(i + 1) % s.pts.length];
+        // only where there really is floor: rock below, open space above
+        const len = Math.hypot(bx - ax, by - ay);
+        const ok = (t) => {
+          const px = ax + (bx - ax) * t;
+          const py = ay + (by - ay) * t;
+          return !solidAt(T, px + nx * 8, py + ny * 8) && solidAt(T, px - nx * 8, py - ny * 8);
+        };
+        const steps = Math.max(1, Math.round(len / 8));
+        let run = -1;
+        for (let k = 0; k <= steps; k++) {
+          const good = k < steps && ok((k + 0.5) / steps);
+          if (good && run < 0) run = k;
+          if (!good && run >= 0) {
+            if ((k - run) * 8 >= 16) {
+              const t0 = run / steps;
+              const t1 = k / steps;
+              const args = [ax + (bx - ax) * t0, ay + (by - ay) * t0, ax + (bx - ax) * t1, ay + (by - ay) * t1, nx, ny, r];
+              if ((s.crust || R.caveCrust) === 'metal') crustMetal(g, ...args);
+              else crustGrass(g, ...args);
+            }
+            run = -1;
+          }
+        }
+      }
       continue;
     }
     // layer 1: solid dark earth
-    g.fillStyle = '#9d9e99';
+    g.fillStyle = ROCK;
     g.fill();
     g.save();
     g.clip();
-    // layer 2: angular rock facets on a world-space grid, so slopes never stretch them
-    const step = 46;
+    // layer 2: stones on a world-space grid; thick near open edges, sparse deep inside
+    const step = 54;
     const gx0 = Math.max(s.bb[0], x0 - 60);
     const gx1 = Math.min(s.bb[2], x0 + CHUNK + 60);
     const gy0 = Math.max(s.bb[1], y0 - 60);
@@ -531,13 +572,13 @@ function renderChunk(map, cx, cy, makeCanvas) {
     for (let gy = Math.floor(gy0 / step) * step; gy < gy1; gy += step) {
       for (let gx = Math.floor(gx0 / step) * step; gx < gx1; gx += step) {
         const cr = rng((gx * 73856093) ^ (gy * 19349663) ^ s.seed);
-        if (cr() < 0.35) continue;
         const px = gx + cr() * step;
         const py = gy + cr() * step;
-        const depth = clamp((py - s.bb[1]) / Math.max(1, h), 0, 1);
-        const lit = depth < 0.3 ? '#b9bab5' : '#a2a39e';
-        const dark = depth < 0.3 ? '#7d7f7b' : '#5f615f';
-        shard(g, px, py, 9 + cr() * 13, cr() * 6, cr, lit, dark);
+        if (!solidAt(T, px, py)) continue;
+        const near = [[56, 0], [-56, 0], [0, 56], [0, -56]].some(([dx, dy]) => !solidAt(T, px + dx, py + dy));
+        const roll = cr();
+        if (roll < (near ? 0.5 : 0.1)) stone(g, px, py, (near ? 7 : 6) + cr() * 7, cr, STONE, INK, STONE_LIT);
+        else if (roll < (near ? 0.75 : 0.32)) stone(g, px, py, 3 + cr() * 3, cr, PEBBLE, 'rgba(46,47,46,0.55)', '#8d8679');
       }
     }
     // inner shading: light from the sky above, depth toward the bottom
@@ -561,7 +602,7 @@ function renderChunk(map, cx, cy, makeCanvas) {
       g.lineTo(b[0], b[1]);
     }
     g.strokeStyle = INK;
-    g.lineWidth = 4;
+    g.lineWidth = 6;
     g.lineJoin = 'round';
     g.lineCap = 'round';
     g.stroke();
@@ -575,7 +616,7 @@ function renderChunk(map, cx, cy, makeCanvas) {
       const len = Math.hypot(bx - ax, by - ay);
       for (let k = 10; k < len - 6; k += 20 + r() * 16) {
         const t = k / len;
-        stone(g, ax + (bx - ax) * t, ay + (by - ay) * t, 5 + r() * 4, r, '#e2e2de', INK, '#f6f6f3');
+        stone(g, ax + (bx - ax) * t, ay + (by - ay) * t, 6 + r() * 5, r, STONE, INK, STONE_LIT);
       }
     }
 
