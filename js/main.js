@@ -89,7 +89,7 @@ function play() {
   show('pause', false);
   G.touch = matchMedia('(pointer: coarse)').matches;
   settings.loadout = profile().loadout;
-  startMatch({ ...settings, map: '0' });
+  startMatch({ ...settings, map: settings.map || '0' });
 }
 
 function toMenu() {

@@ -15,6 +15,21 @@ export const GUN_ART = {
   rail: { img: 'gun_rail', grip: [0.324, 0.58] },
 };
 
+// Whole gun fitted into a box and centred, at full image quality (for prompts and buttons).
+export function drawGunFit(ctx, key, cx, cy, maxW, maxH) {
+  const art = GUN_ART[key] || GUN_ART.pistol;
+  const im = IMG[art.img];
+  if (!im || im.stub || !im.width) return;
+  const k = Math.min(maxW / im.width, maxH / im.height);
+  const w = im.width * k;
+  const h = im.height * k;
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(im, cx - w / 2, cy - h / 2, w, h);
+  ctx.restore();
+}
+
 // Gun drawn so the grip-to-muzzle distance matches the weapon's length.
 export function drawGunSprite(ctx, key, s = 1) {
   const art = GUN_ART[key] || GUN_ART.pistol;

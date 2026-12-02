@@ -6,7 +6,7 @@ import { curW, shoulder, weaponLabel, jetNozzles, isEnemy } from './combat.js';
 import { standings } from './game.js';
 import { layoutButtons, sticks, STICK_R, isBtnDown, setHudButtons, mouseState, controlLayout, controls, hudBoxes } from './input.js';
 import { drawTerrain } from './terrain.js';
-import { drawGunSprite, GUN_ART } from './guns.js';
+import { drawGunSprite, drawGunFit, GUN_ART } from './guns.js';
 import { IMG, SKINS, tilePattern, EXPLOSION_FRAMES, SMOKE_FRAMES } from './sprites.js';
 import { glowSprite, softSprite, scorchSprite, metalPattern, cratePattern, sandbagPattern, hazardPattern, trussPattern, backdrop, solidDeco, hexA, RES } from './art.js';
 
@@ -116,7 +116,7 @@ function drawBackdropLayers() {
     ctx.translate(W / 2, hy);
     ctx.scale(cam.scale, cam.scale);
     ctx.translate(-cam.x * L.f, 0);
-    const cw = L.canvas.width / RES;
+    const cw = L.canvas.width / (L.res || RES);
     const top = -(L.H - L.baseRow);
     ctx.drawImage(L.canvas, bd.x0, top, cw, L.H);
     ctx.fillStyle = L.fill;
@@ -1638,13 +1638,10 @@ function drawMessages() {
   }
   ctx.globalAlpha = 1;
   if (G.pickPrompt && G.player.alive && !G.touch) {
-    const py = H - view.safe.b - 92;
-    hudPanel(W / 2 - 52, py - 16, 104, 32, 9);
-    text('E', W / 2 - 38, py, 14, '#bfe9ff', 'center', 900, true);
-    ctx.save();
-    ctx.translate(W / 2 - 22, py + 2);
-    drawGun(G.pickPrompt.key, 50 / (WEAPONS[G.pickPrompt.key].len + 14));
-    ctx.restore();
+    // just the gun on offer, twice the old size
+    const py = H - view.safe.b - 108;
+    hudPanel(W / 2 - 104, py - 32, 208, 64, 14);
+    drawGunFit(ctx, G.pickPrompt.key, W / 2, py, 184, 52);
   }
 }
 
@@ -1864,13 +1861,7 @@ function drawControlButton(b, alpha, opts = {}) {
   ctx.stroke();
   const col = opts.disabled ? 'rgba(255,255,255,0.35)' : '#ffffff';
   if (b.id === 'pick' && opts.gun) {
-    const d = WEAPONS[opts.gun];
-    const sc = (b.r * 1.5) / (d.len + 14);
-    ctx.save();
-    ctx.translate(b.x - (d.len * sc) / 2 + 2 * sc, b.y + 2 * sc);
-    drawGun(opts.gun, sc);
-    ctx.restore();
-    icon('pick', b.x + b.r * 0.55, b.y + b.r * 0.55, b.r * 0.5, col);
+    drawGunFit(ctx, opts.gun, b.x, b.y, b.r * 1.7, b.r * 1.1);
   } else {
     icon(b.id, b.x, b.y - (opts.badge != null ? b.r * 0.08 : 0), b.r * 1.05, col);
     if (opts.badge != null) text(String(opts.badge), b.x + b.r * 0.55, b.y + b.r * 0.5, Math.max(9, b.r * 0.42), '#ffd25a', 'center', 900, true);

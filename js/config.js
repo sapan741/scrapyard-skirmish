@@ -1,4 +1,4 @@
-export const VERSION = '3.28.0';
+export const VERSION = '3.29.0';
 
 export const PHYS = {
   GRAV: 1375,
@@ -41,7 +41,7 @@ export const MATCH = {
 // range: fixed maximum travel distance in pixels (10 px = 1 m). Bullets stop there.
 export const WEAPONS = {
   pistol: { name: 'Pistol', dmg: 20, rate: 0.26, mag: 12, reserve: -1, spread: 0.03, speed: 1500, life: 0.6, auto: false, reload: 1.0, len: 14, kick: 20, rank: 0, pref: 320, range: 700, snd: 'pistol', color: '#c9d1d9', shake: 1 },
-  smg: { name: 'SMG', dmg: 10, rate: 0.065, mag: 32, reserve: 128, spread: 0.09, speed: 1450, life: 0.45, auto: true, reload: 1.3, len: 20, kick: 10, rank: 2, pref: 260, range: 560, snd: 'smg', color: '#8e9aa6', shake: 0.8 },
+  smg: { name: 'SMG', dmg: 10, rate: 0.065, mag: 55, reserve: 128, spread: 0.09, speed: 1450, life: 0.45, auto: true, reload: 1.3, len: 20, kick: 10, rank: 2, pref: 260, range: 560, snd: 'smg', color: '#8e9aa6', shake: 0.8 },
   assault: { name: 'Assault', dmg: 15, rate: 0.11, mag: 30, reserve: 120, spread: 0.045, speed: 1700, life: 0.7, auto: true, reload: 1.6, len: 28, kick: 14, rank: 4, pref: 360, range: 1000, snd: 'rifle', color: '#6f7d58', shake: 1.2 },
   shotgun: { name: 'Shotgun', dmg: 11, pellets: 7, rate: 0.8, mag: 6, reserve: 24, spread: 0.2, speed: 1300, life: 0.28, auto: false, reload: 1.9, len: 30, kick: 140, rank: 3, pref: 120, range: 340, snd: 'shotgun', color: '#7a5a3a', shake: 3 },
   sniper: { name: 'Sniper', dmg: 95, headMult: 2, rate: 1.25, mag: 5, reserve: 15, spread: 0.004, speed: 3200, life: 0.8, auto: false, reload: 2.2, len: 38, kick: 90, rank: 4, pref: 700, range: 2600, snd: 'sniper', color: '#3f4a3c', shake: 3, zoom: true },

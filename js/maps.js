@@ -1,6 +1,7 @@
 // Maps are built from natural terrain shapes rasterised into a collision mask.
 // Shapes: { pts, carve? }  planks: [x, y, w, h]  spawns/spots: [x, probeY, ...] placed on the first surface below probeY.
 import { makeMask, rasterPoly, solidAt, island, groundPoly, pillar, mirrorPts, prepareTerrain, bboxOf } from './terrain.js';
+import { rng } from './art.js';
 
 function surfaceAt(T, x, fromY) {
   let y = Math.max(0, fromY);
@@ -88,8 +89,8 @@ const jungle = build({
   h: H,
   yScale: 0.5,
   skyTop: 400,
-  sky: ['#c3e3ff', '#c3e3ff', '#c3e3ff'],
-  theme: { jungle: true, vignette: 0.06 },
+  sky: ['#bfd0d6', '#d3dfe0', '#e0e8ea'],
+  theme: { jungle: true, far: '#a9b8bd', mid: '#97b380', detail: '#7f9c6c', windows: false, vignette: 0.08 },
   shapes: [
     { pts: groundPoly(0, W, H + 10, groundY) },
     { pts: mountain },
@@ -113,8 +114,63 @@ const jungle = build({
     [560, 1100, 'weapon', 'shotgun'], [W - 560, 1100, 'weapon', 'smg'],
     [980, 800, 'weapon', 'assault'], [W - 980, 800, 'weapon', 'assault'],
     [1300, 500, 'weapon', 'shotgun'], [W - 1300, 500, 'weapon', 'flamer'],
-    ...[[180, 1200, 'health'], [820, 1400, 'ammo'], [1660, 1570, 'ammo']].flatMap(([x, y, k]) => [[x, y, k], [W - x, y, k]]),
+    ...[[180, 1200, 'health']].flatMap(([x, y, k]) => [[x, y, k], [W - x, y, k]]),
   ],
 });
 
-export const MAPS = [jungle];
+// ---------- Scrap Canyon: compact tunnel warren ----------
+// One rock mass under a thin strip of sky, cut through by three levels of tunnels joined
+// by shafts. Small and mirrored, so fights are close and there is always cover.
+const CW = 1200;
+const CH = 780;
+const cm = CW / 2;
+const crust = (x) => 150 + 12 * Math.sin(x / 85) + 8 * Math.sin(x / 37 + 1.3) - (x < 90 || x > CW - 90 ? 30 : 0);
+// soft-edged rectangle for carving tunnels and shafts
+function hole(x0, x1, y0, y1, seed) {
+  const r = rng(seed);
+  const j = () => (r() - 0.5) * 10;
+  const pts = [];
+  for (let x = x0; x < x1; x += 40) pts.push([x, y0 + j()]);
+  for (let y = y0; y < y1; y += 40) pts.push([x1 + j() * 0.6, y]);
+  for (let x = x1; x > x0; x -= 40) pts.push([x, y1 + j()]);
+  for (let y = y1; y > y0; y -= 40) pts.push([x0 + j() * 0.6, y]);
+  return pts;
+}
+const cut = (x0, x1, y0, y1, seed) => ({ pts: hole(x0, x1, y0, y1, seed), carve: true });
+const cutPair = (x0, x1, y0, y1, seed) => [cut(x0, x1, y0, y1, seed), { pts: mirrorPts(hole(x0, x1, y0, y1, seed), CW), carve: true }];
+
+const canyon = build({
+  name: 'Scrap Canyon',
+  w: CW,
+  h: CH,
+  skyTop: 60,
+  sky: ['#bfd0d6', '#d3dfe0', '#e0e8ea'],
+  theme: { jungle: true, far: '#a9b8bd', mid: '#97b380', detail: '#7f9c6c', windows: false, vignette: 0.08 },
+  shapes: [
+    { pts: groundPoly(0, CW, CH + 10, crust) },
+    // three tunnel levels
+    cut(120, CW - 120, 230, 316, 3),
+    cut(40, CW - 40, 426, 512, 5),
+    cut(120, CW - 120, 622, 708, 7),
+    // central chamber on the middle level, reached from the sky through a drop shaft
+    cut(460, 740, 392, 540, 9),
+    cut(560, 640, 40, 400, 11),
+    // shafts: open-topped at the sides, inner ones between the levels
+    ...cutPair(118, 200, 40, 708, 15),
+    ...cutPair(340, 410, 300, 440, 17),
+    ...cutPair(268, 338, 500, 636, 19),
+  ],
+  planks: [],
+  spawns: [
+    [cm - 250, 0], [cm + 250, 0], [cm, 450],
+    ...[[250, 250], [480, 250], [80, 450], [250, 450], [400, 450], [250, 650], [480, 650]].flatMap(([x, y]) => [[x, y], [CW - x, y]]),
+  ],
+  spots: [
+    [cm - 140, 0, 'weapon', 'sniper'], [cm, 650, 'weapon', 'rocket'],
+    [300, 250, 'weapon', 'shotgun'], [CW - 300, 250, 'weapon', 'smg'],
+    [420, 650, 'weapon', 'assault'], [CW - 420, 650, 'weapon', 'flamer'],
+    [70, 450, 'health'], [CW - 70, 450, 'health'],
+  ],
+});
+
+export const MAPS = [jungle, canyon];
