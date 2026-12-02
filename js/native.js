@@ -12,6 +12,10 @@ export const isNative = () => {
   return !!(c && typeof c.isNativePlatform === 'function' && c.isNativePlatform());
 };
 
+// Web game portals (itch.io, CrazyGames) get a build with <html data-portal="...">.
+// There the game runs inside the portal's frame: no Google sign-in, no offline cache.
+export const portal = () => document.documentElement.dataset.portal || '';
+
 let lastBuzz = 0;
 
 export function initNative() {
