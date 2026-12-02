@@ -1,4 +1,3 @@
-import { IMG } from './sprites.js';
 // Procedural art: textures, glow sprites and pre-rendered backdrops.
 // Everything is generated once and cached, so per-frame drawing stays cheap.
 
@@ -414,13 +413,6 @@ function palmSilhouette(g, x, base, h, col, r) {
 
 const backdropCache = new Map();
 
-// Colour of the bottom row of an image, used to extend a layer downward seamlessly.
-function bottomColor(im) {
-  const { g } = makeCanvas(1, 1);
-  g.drawImage(im, 4, im.height - 2, 1, 1, 0, 0, 1, 1);
-  const d = g.getImageData(0, 0, 1, 1).data;
-  return [d[0], d[1], d[2]];
-}
 
 export function backdrop(map) {
   if (backdropCache.has(map.name)) return backdropCache.get(map.name);
@@ -433,7 +425,7 @@ export function backdrop(map) {
   const [skyTop, skyMid, skyLow] = map.sky;
   const T = map.theme || {};
 
-  if (T.jungle && !T.kenney) {
+  if (T.jungle) {
     // Far: hazy hills crowned by the silhouettes of a scrapyard: cranes, sheds, gears.
     {
       const { c, g } = makeCanvas(W * HAZE_RES, H * HAZE_RES);
@@ -531,28 +523,6 @@ export function backdrop(map) {
       g.fillRect(0, 0, W, H);
       layers.push({ canvas: c, f: 0.48, baseRow: 80, hz: 0.7, fill: col, H, res: HAZE_RES });
     }
-  } else if (T.jungle) {
-    // Kenney backdrop: a cloud band, pale far hills and green near hills, each tiled
-    // across the map width and scrolled at its own parallax speed.
-    const SKY = '195,227,255';
-    const band = (key, f, hz, haze, th) => {
-      const im = IMG[key];
-      const tw = (im.width / im.height) * th || th;
-      const { c, g } = makeCanvas(W * RES, th * RES);
-      g.scale(RES, RES);
-      if (!im.stub) for (let x = 0; x < W; x += tw - 1) g.drawImage(im, x, 0, tw, th);
-      if (haze) {
-        g.globalCompositeOperation = 'source-atop';
-        g.fillStyle = `rgba(${SKY},${haze})`;
-        g.fillRect(0, 0, W, th);
-      }
-      const base = im.stub ? [195, 227, 255] : bottomColor(im);
-      const fill = `rgb(${base.map((v, i) => Math.round(v + ([195, 227, 255][i] - v) * haze)).join(',')})`;
-      layers.push({ canvas: c, f, baseRow: 0, hz, fill, H: th });
-    };
-    band('clouds', 0.08, 0.5, 0, 520);
-    band('far', 0.2, 0.7, 0.15, 460);
-    band('mid', 0.42, 0.9, 0.45, 380);
   } else
   // Far: industrial skyline with cranes and lit windows.
   {
@@ -685,7 +655,7 @@ export function backdrop(map) {
     cg.restore();
   }
 
-  const out = { layers, x0, clouds: cc, sky: [skyTop, skyMid, skyLow], flat: !!T.kenney };
+  const out = { layers, x0, clouds: cc, sky: [skyTop, skyMid, skyLow], flat: false };
   backdropCache.set(map.name, out);
   return out;
 }

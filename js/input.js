@@ -101,7 +101,7 @@ function pressAction(id) {
   if (!playing()) return;
   const I = G.player.in;
   switch (id) {
-    case 'nade': I.nade = true; break;
+    case 'nade': G.nadeHold = true; break;
     case 'melee': I.melee = true; break;
     case 'reload': I.reload = true; break;
     case 'swap': I.swap = true; break;
@@ -109,6 +109,13 @@ function pressAction(id) {
     case 'zoom': cam.zoom = !cam.zoom; break;
     default: break;
   }
+}
+
+// Letting go of the grenade control throws along the previewed arc.
+function releaseNade() {
+  if (!G.nadeHold) return;
+  G.nadeHold = false;
+  if (playing() && G.player.alive) G.player.in.nade = true;
 }
 
 function cycleNade() {
@@ -168,7 +175,11 @@ export function bindInput(canvas) {
   const release = (e) => {
     if (e.pointerType === 'mouse') { if (e.button === 0) mouse.down = false; return; }
     for (const k of ['L', 'R']) if (sticks[k] && sticks[k].id === e.pointerId) sticks[k] = null;
-    for (const [id, pid] of btnDown) if (pid === e.pointerId) btnDown.delete(id);
+    for (const [id, pid] of btnDown) {
+      if (pid !== e.pointerId) continue;
+      btnDown.delete(id);
+      if (id === 'nade') releaseNade();
+    }
   };
   canvas.addEventListener('pointerup', release);
   canvas.addEventListener('pointercancel', release);
@@ -190,7 +201,7 @@ export function bindInput(canvas) {
     switch (c) {
       case 'KeyQ': I.swap = true; break;
       case 'KeyR': I.reload = true; break;
-      case 'KeyG': I.nade = true; break;
+      case 'KeyG': G.nadeHold = true; break;
       case 'KeyV': I.melee = true; break;
       case 'KeyE': I.pick = true; break;
       case 'KeyX': cycleNade(); break;
@@ -203,8 +214,9 @@ export function bindInput(canvas) {
   window.addEventListener('keyup', (e) => {
     keys.delete(e.code);
     if (e.code === 'Tab') G.showBoard = false;
+    if (e.code === 'KeyG') releaseNade();
   });
-  window.addEventListener('blur', () => { keys.clear(); mouse.down = false; sticks.L = sticks.R = null; btnDown.clear(); });
+  window.addEventListener('blur', () => { keys.clear(); mouse.down = false; sticks.L = sticks.R = null; btnDown.clear(); G.nadeHold = false; });
 }
 
 function hitButtonHud(x, y) {
