@@ -134,7 +134,7 @@ G.hooks.onEnd = (res) => {
       <td><span class="sw" style="background:${r.color}"></span>${escapeHtml(r.name)}</td>
       <td>${r.kills}</td><td>${r.deaths}</td><td>${r.acc}%</td><td>${r.streak}</td>
     </tr>`).join('');
-  $('end-table').innerHTML = `<thead><tr><th>#</th><th>Player</th><th>K</th><th>D</th><th>Acc</th><th>Best streak</th></tr></thead><tbody>${rows}</tbody>`;
+  $('end-table').innerHTML = `<thead><tr><th>#</th><th>Warrior</th><th>D</th><th>F</th><th>Acc</th><th>Best streak</th></tr></thead><tbody>${rows}</tbody>`;
   show('end', true);
 };
 
@@ -219,7 +219,7 @@ function frame(now) {
 }
 
 function drawMenuBackdrop(t) {
-  if (spritesReady()) renderMenuScene(t, MAPS[0]);
+  if (spritesReady()) renderMenuScene(t, MAPS[1] || MAPS[0]);
   tickUI(t);
   if (currentScreen() === 'editor' && editorState().work) {
     ctx.setTransform(view.DPR, 0, 0, view.DPR, 0, 0);
@@ -288,8 +288,8 @@ runLoading([
   () => sandbagPattern(ctx),
   () => trussPattern(ctx),
   () => hazardPattern(ctx),
-  () => backdrop(MAPS[0]),
-  () => warmTerrain(MAPS[0], (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }),
+  () => backdrop(MAPS[1] || MAPS[0]),
+  () => warmTerrain(MAPS[1] || MAPS[0], (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }),
   () => { ['255,190,110', '255,150,60', '255,230,190', '120,240,255', '255,200,140'].forEach(glowSprite); },
   () => scorchSprite(),
 ], () => { showScreen('menu'); Music.play('lobby'); });

@@ -41,33 +41,33 @@ const midX = (p) => p.x + p.w / 2;
 export const STEPS = [
   {
     title: 'Move',
-    touch: 'Use the left stick to walk to the flag.',
-    keys: 'Walk to the flag with A and D.',
+    touch: 'Use the left stick to walk to the marker.',
+    keys: 'Walk to the marker with A and D.',
     ctrl: 'stickL',
     mark: () => ({ x: 560, y: groundAt(560) }),
     done: (p) => midX(p) > 540,
   },
   {
-    title: 'Fly',
-    touch: 'Push the left stick up to fly. Land on top of the tower.',
-    keys: 'Hold W or Space to fly. Land on top of the tower.',
+    title: 'Vanara Leap',
+    touch: 'Push the left stick up for the vanara leap. Land on the pillar.',
+    keys: 'Hold W or Space for the vanara leap. Land on the pillar.',
     ctrl: 'stickL',
     mark: () => ({ x: (TRAIN.tower[0] + TRAIN.tower[1]) / 2, y: TRAIN.tower[2] }),
     done: (p) => p.onGround && p.y + p.h < TRAIN.tower[2] + 8 && midX(p) > TRAIN.tower[0] && midX(p) < TRAIN.tower[1],
   },
   {
-    title: 'Aim and shoot',
+    title: 'Aim and loose',
     touch: 'Drag the right stick toward a target. Push it to the edge to fire.',
-    keys: 'Aim with the mouse and hold the left button to fire.',
+    keys: 'Aim with the mouse and hold the left button to loose arrows.',
     ctrl: 'stickR',
     enter: () => { S.targets = [dummy(970), dummy(1080), dummy(1190)]; },
     mark: () => markOf(S.targets),
     done: () => !alive(S.targets).length,
   },
   {
-    title: 'Reload',
-    touch: 'Tap the round arrows next to your ammo to reload.',
-    keys: 'Press R to reload.',
+    title: 'Refill quiver',
+    touch: 'Tap the round arrows next to your quiver to refill.',
+    keys: 'Press R to refill.',
     ctrl: 'reload',
     enter: (p) => {
       const w = curW(p);
@@ -76,25 +76,25 @@ export const STEPS = [
     done: (p) => p.reloadT > 0,
   },
   {
-    title: 'Pick up a gun',
-    touch: 'Walk to the shotgun, then tap the gun that appears at the bottom.',
-    keys: 'Walk to the shotgun and press E to take it.',
+    title: 'Pick up a weapon',
+    touch: 'Walk to Shila Varsha, then tap the weapon that appears at the bottom.',
+    keys: 'Walk to Shila Varsha and press E to take it.',
     ctrl: 'pick',
     mark: () => ({ x: TRAIN.gun, y: groundAt(TRAIN.gun) - 18 }),
     done: (p) => p.weapons.some((w) => w && w.key === 'shotgun'),
   },
   {
-    title: 'Switch guns',
-    touch: 'Tap your gun box at the top to switch guns.',
-    keys: 'Press Q to switch guns.',
+    title: 'Switch weapons',
+    touch: 'Tap your weapon box at the top to switch weapons.',
+    keys: 'Press Q to switch weapons.',
     ctrl: 'swap',
     enter: (p) => { S.from = curW(p) && curW(p).key; },
     done: (p) => !!curW(p) && curW(p).key !== S.from,
   },
   {
-    title: 'Throw a grenade',
-    touch: 'Hold the grenade button, aim the arc with the right stick, then let go to throw it over the wall.',
-    keys: 'Hold G, aim the arc with the mouse, then let go to throw it over the wall.',
+    title: 'Hurl a Shila',
+    touch: 'Hold the throwable button, aim the arc with the right stick, then let go to hurl it over the wall.',
+    keys: 'Hold G, aim the arc with the mouse, then let go to hurl the boulder over the wall.',
     ctrl: 'nade',
     enter: (p) => {
       p.nadeType = 'frag';
@@ -106,15 +106,15 @@ export const STEPS = [
     done: () => !alive(S.targets).length,
   },
   {
-    title: 'Punch',
-    touch: 'Get right next to the target and tap the fist. One punch is enough.',
-    keys: 'Get right next to the target and press V. One punch is enough.',
+    title: 'Gada strike',
+    touch: 'Get close to the target and tap the gada button. One heavy strike is enough.',
+    keys: 'Get close to the target and press V. One heavy gada strike is enough.',
     ctrl: 'melee',
     enter: () => { S.punched = false; S.targets = [dummy(1880)]; },
     tick: (p) => {
       if (p.meleeAnim > 0) S.punched = true;
       if (!alive(S.targets).length && !S.punched) {
-        message('Use the fist this time', '#ffd25a', 1.4, 22);
+        message('Use the gada this time', '#ffd25a', 1.4, 22);
         S.targets = [dummy(1880)];
       }
     },
@@ -123,8 +123,8 @@ export const STEPS = [
   },
   {
     title: 'Zoom',
-    touch: 'Tap the zoom button to see further. Each gun zooms a different amount.',
-    keys: 'Press Z or the right mouse button to zoom out.',
+    touch: 'Tap the zoom button to see further. Each weapon zooms a different amount.',
+    keys: 'Press Z or right-click to zoom out.',
     ctrl: 'zoom',
     enter: () => { S.held = 0; },
     tick: (p, dt) => { S.held = cam.zoom ? S.held + dt : 0; },
@@ -132,11 +132,11 @@ export const STEPS = [
   },
   {
     title: 'Final test',
-    touch: 'A practice bot is coming. Beat it to finish training.',
-    keys: 'A practice bot is coming. Beat it to finish training.',
+    touch: 'A rakshasa scout is coming. Defeat him to finish training.',
+    keys: 'A rakshasa scout is coming. Defeat him to finish training.',
     ctrl: null,
     enter: () => {
-      const b = makeSoldier({ name: 'Rookie', color: '#3d8bf0', team: 'X', bot: true, skill: 0, maxHp: 110, primary: 'smg' });
+      const b = makeSoldier({ name: 'Dhumra', color: '#e8564a', team: 'X', bot: true, skill: 0, maxHp: 110, primary: 'smg' });
       G.soldiers.push(b);
       spawnSoldier(b);
       b.x = 2250;

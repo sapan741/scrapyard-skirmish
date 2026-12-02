@@ -527,6 +527,13 @@ export const Snd = {
         case 'ignite': { const o = this.out(pan, 0.2); this.noiseHit(o, 'bandpass', 700, 0.3 * v, 0.2, t, 0.8, 1400); this.tone(o, 'sawtooth', 100, 60, 0.08 * v, 0.12, t); break; }
         case 'pad': { const o = this.out(pan, 0.3); this.tone(o, 'triangle', 220, 880, 0.2 * v, 0.22, t); this.noiseHit(o, 'highpass', 2000, 0.12 * v, 0.15, t, 0.7); break; }
         case 'wave': { const o = this.out(0, 0.4); this.tone(o, 'triangle', 440, 440, 0.18 * v, 0.15, t); this.tone(o, 'triangle', 660, 660, 0.18 * v, 0.28, t + 0.15); break; }
+        case 'shankh': {
+          const o = this.out(0, 0.55);
+          this.tone(o, 'triangle', 220, 262, 0.24 * v, 0.9, t);
+          this.tone(o, 'sine', 440, 524, 0.12 * v, 0.85, t + 0.04);
+          this.noiseHit(o, 'bandpass', 620, 0.08 * v, 0.7, t, 2.5);
+          break;
+        }
         case 'ui': { const o = this.out(0, 0); this.tone(o, 'triangle', 700, 950, 0.08 * v, 0.05, t); break; }
         default: break;
       }
