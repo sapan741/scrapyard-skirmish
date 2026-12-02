@@ -6,15 +6,12 @@ import { startMatch, update, frameTimers, updateCamera } from './game.js';
 import { bindInput, readPlayerInput, clearInput } from './input.js';
 import { setContext, renderWorld, renderHUD, renderMenuScene, drawControlsEditor } from './render.js';
 import { initUI, showScreen, hideScreens, tickUI, runLoading, renderRewards, currentScreen, editorState, ensureControls } from './ui.js';
-import { profile, applyMatch } from './meta.js';
+import { profile, applyMatch, touchProfile } from './meta.js';
 import { metalPattern, cratePattern, sandbagPattern, trussPattern, hazardPattern, backdrop, glowSprite, scorchSprite } from './art.js';
 import { warmTerrain } from './terrain.js';
 import { loadSprites, spritesReady } from './sprites.js';
-import * as Cloud from './cloud.js';
 import { Music } from './music.js';
-import { net, netFrame, setNetHooks, leaveMatch } from './net.js';
-import { initOnlineUI, showOnlineScreen } from './online-ui.js';
-import { setSaveHook, loadProfile, touchProfile } from './meta.js';
+import { net, netFrame, leaveMatch } from './net.js';
 import { MAPS } from './maps.js';
 import { initNative, isNative, buzz } from './native.js';
 
@@ -25,6 +22,7 @@ setContext(ctx);
 
 const DEFAULTS = { name: 'Player', mode: 'ffa', map: '0', speed: 'normal', bots: '3', skill: '1', color: PLAYER_COLORS[0], skin: 'trooper' };
 const settings = Object.assign({}, DEFAULTS, store.get('settings', {}));
+let online = false; // online play is disabled in this version
 
 // ---------- sizing ----------
 function measureSafe() {
@@ -145,7 +143,6 @@ $('quit').addEventListener('click', toMenu);
 
 $('again').addEventListener('click', () => {
   show('end', false);
-  if (online) { G.state = 'menu'; showOnlineScreen(); return; }
   play();
 });
 $('tomenu').addEventListener('click', toMenu);
@@ -232,41 +229,9 @@ function drawMenuBackdrop(t) {
 initNative();
 settings.loadout = profile().loadout;
 ensureControls(settings);
-initUI({ settings, save: saveSettings, onPlay: play, onTrain: () => play('train'), onMute: syncMute, cloud: Cloud });
+initUI({ settings, save: saveSettings, onPlay: play, onTrain: () => play('train'), onMute: syncMute, cloud: null });
 
-// ---------- online ----------
-let online = false; // the last match was an online one
-initOnlineUI({ settings, loadout: () => profile().loadout });
-setNetHooks({
-  onStart: () => {
-    online = true;
-    Music.play('battle');
-    Snd.init();
-    tryFullscreen();
-    clearInput();
-    hideScreens();
-    show('end', false);
-    show('pause', false);
-    G.touch = matchMedia('(pointer: coarse)').matches;
-  },
-  onEnd: (res) => {
-    G.hooks.onEnd(res);
-    $('again').textContent = 'Back to room';
-  },
-});
-
-// Cloud save: push after every progress or settings change; adopt a newer cloud copy.
-setSaveHook(() => Cloud.push());
-Cloud.initCloud({
-  get: () => ({ profile: profile(), name: settings.name, color: settings.color, savedAt: profile().savedAt }),
-  apply: (d) => {
-    loadProfile(d.profile);
-    if (d.name) settings.name = d.name;
-    if (d.color) settings.color = d.color;
-    store.set('settings', settings);
-  },
-  resetLocalTime: () => { profile().savedAt = 0; },
-});
+// Online play and cloud save are turned off in this version.
 // make sure the canvas has the game fonts before the HUD draws any text
 if (document.fonts && document.fonts.load) {
   document.fonts.load('20px Lilita').catch(() => {});
@@ -289,13 +254,7 @@ function noteCrash(msg, stack) {
   flushCrashes();
 }
 function flushCrashes() {
-  if (!crashQueue.length) return;
-  const wait = 61000 - (Date.now() - crashSentAt);
-  if (wait > 0) { setTimeout(flushCrashes, wait); return; }
-  const text = crashQueue.join('\n---\n');
   crashQueue = [];
-  crashSentAt = Date.now();
-  Cloud.report('crash', text, VERSION);
 }
 window.addEventListener('error', (e) => noteCrash(e.message, e.error && e.error.stack));
 window.addEventListener('unhandledrejection', (e) => {
