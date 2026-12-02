@@ -428,7 +428,7 @@ export function updateCamera(dt, look) {
   if (!p) return;
   let focus = p;
   if (!p.alive && G.killer && G.killer.alive) focus = G.killer;
-  const targetScale = computeScale();
+  const targetScale = computeScale() * (G.shotZoom || 1); // shotZoom: close-ups for store art
   cam.scale = cam.scale ? lerp(cam.scale, targetScale, 1 - Math.exp(-10 * dt)) : targetScale;
   cam.vw = view.W / cam.scale;
   cam.vh = view.H / cam.scale;

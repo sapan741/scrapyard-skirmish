@@ -30,12 +30,17 @@ const server = http.createServer((req, res) => {
 // their web view. Websites anywhere else are turned away. Extra origins can be allowed
 // with ALLOWED_ORIGINS (comma separated) for testing.
 // Until launch the test website may also connect; remove it here to go app-only.
+// The web portals below stay allowed after launch.
 const EXTRA_ORIGINS = new Set(['https://sapan741.github.io', ...String(process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean)]);
+// Web game portals serve the game from their own subdomains: itch.io from
+// html-classic.itch.zone, CrazyGames from <game>.game-files.crazygames.com.
+const PORTAL_SUFFIXES = ['.itch.zone', '.crazygames.com'];
 function originOk(origin) {
   if (!origin) return false;
   if (EXTRA_ORIGINS.has(origin)) return true;
   try {
     const u = new URL(origin);
+    if (u.protocol === 'https:' && !u.port && PORTAL_SUFFIXES.some((s) => u.hostname.endsWith(s))) return true;
     return ['https:', 'http:', 'capacitor:', 'ionic:'].includes(u.protocol) && (u.hostname === 'localhost' || u.hostname === '127.0.0.1');
   } catch (e) {
     return false;

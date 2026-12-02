@@ -896,7 +896,7 @@ function drawSoldier(s) {
     }
   }
 
-  if (s !== G.player && !s.preview) {
+  if (s !== G.player && !s.preview && !G.noHud) {
     const friendly = G.mode === 'tdm' && G.player && s.team === G.player.team;
     const top = s.y - (crouch ? 14 : 10);
     ctx.font = `600 11px ${BODY_FONT}`;
@@ -1575,6 +1575,7 @@ function drawAimGuide() {
 }
 
 function drawDamageNumbers() {
+  if (G.noHud) return;
   for (const d of G.dmgNums) {
     ctx.globalAlpha = Math.min(1, d.t * 2);
     const pop = 1 + Math.max(0, d.t - 0.75) * 3;
@@ -2307,7 +2308,7 @@ function drawEnemyArrows() {
 }
 
 export function renderHUD() {
-  if (!G.player) return;
+  if (!G.player || G.noHud) return; // noHud: clean frames for store screenshots
   const hud = [];
   drawHurt();
   if (G.mode !== 'train') drawEnemyArrows();

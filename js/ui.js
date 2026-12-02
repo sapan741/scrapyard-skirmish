@@ -310,12 +310,13 @@ function renderAccount(st) {
   if (!st.enabled) return;
   const u = st.user;
   // Google sign-in uses a popup, which app WebViews block; native sign-in comes separately.
-  const native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  const native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())
+    || !!document.documentElement.dataset.portal;
   let msg;
   if (st.error && !u) msg = 'Cloud save is offline. Progress is kept on this device.';
   else if (!u) msg = 'Connecting...';
   else if (u.guest && st.lost) msg = 'You were signed out on this device. Sign in with Google again to load your saved progress.';
-  else if (u.guest && native) msg = 'Playing as <b>guest</b>. Progress is backed up to the cloud for this install.';
+  else if (u.guest && native) msg = `Playing as <b>guest</b>. Progress is backed up to the cloud for this ${document.documentElement.dataset.portal ? 'browser' : 'install'}.`;
   else if (u.guest) msg = 'Playing as <b>guest</b>. Progress is backed up, but sign in to keep it if you change or reset your phone.';
   else msg = `Signed in as <b>${escapeHtml(u.email || u.name || 'player')}</b>. Progress syncs across your devices.`;
   if (st.syncing) msg += ' Syncing...';

@@ -7,3 +7,5 @@ www/
 *.jks
 upload-key*
 secrets.txt
+dist/
+store/portals/*.mp4

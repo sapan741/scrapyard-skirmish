@@ -16,7 +16,7 @@ import { net, netFrame, setNetHooks, leaveMatch } from './net.js';
 import { initOnlineUI, showOnlineScreen } from './online-ui.js';
 import { setSaveHook, loadProfile, touchProfile } from './meta.js';
 import { MAPS } from './maps.js';
-import { initNative, isNative, buzz } from './native.js';
+import { initNative, isNative, buzz, portal } from './native.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -335,7 +335,7 @@ runLoading([
 ], () => { showScreen('menu'); Music.play('lobby'); });
 
 // ---------- PWA ----------
-if (!isNative() && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+if (!isNative() && !portal() && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   });
