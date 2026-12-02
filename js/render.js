@@ -1,5 +1,5 @@
 import { G, cam, view } from './state.js';
-import { WEAPONS, NADES, NADE_TYPES, TEAM_COLORS, MATCH, BODY, MELEE, GUN_VIEW, zoomOf } from './config.js';
+import { WEAPONS, NADES, NADE_TYPES, TEAM_COLORS, MATCH, BODY, MELEE, GUN_VIEW, BALI_BOON, zoomOf } from './config.js';
 import { formatTime, clamp } from './util.js';
 import { rayWall, boxPhys } from './physics.js';
 import { curW, shoulder, weaponLabel, jetNozzles, isEnemy, nadeLaunch, nadeToThrow } from './combat.js';
@@ -832,6 +832,18 @@ function drawSoldier(s) {
 
   drawThrusters(s);
 
+  // Bali's golden Bal aura when active
+  if (s.balT > 0) {
+    ctx.globalCompositeOperation = 'lighter';
+    glow('255,210,70', cx, s.y + s.h / 2, 58, 0.42 + 0.14 * Math.sin(t * 10));
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = `rgba(255,222,95,${0.55 + 0.25 * Math.sin(t * 10)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(cx, s.y + s.h / 2, 18, 26, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
   // hit flash
   if (G.time - s.lastHurt < 0.08) {
     ctx.globalCompositeOperation = 'lighter';
@@ -1603,6 +1615,16 @@ function drawTopLeft(hud) {
   bar(bx, T + 9, bw, 12, hf, HP_RED, `${Math.ceil(Math.max(0, p.hp))}`);
   pranaIcon(x + 12, T + 33, 6.5, PRANA_GOLD);
   bar(bx, T + 28, bw, 10, p.fuel / 100, PRANA_GOLD, 'Prana');
+  // Gold Bal meter under the health panel, beside the throwable selector
+  if (!p.bot && p.skin === 'bali') {
+    const mx = x + 80;
+    const my = T + h + 5;
+    const mw = Math.max(64, pw - 80);
+    hudPanel(mx, my, mw, 24, 7);
+    const active = p.balT > 0;
+    const frac = active ? p.balT / BALI_BOON.duration : p.balCharge || 0;
+    bar(mx + 6, my + 6, mw - 12, 12, frac, active ? '#ffe25a' : '#d89a28', active ? 'BAL +50%' : 'BAL');
+  }
   const pcx = x + pw - 19;
   const pcy = T + h / 2;
   ctx.fillStyle = 'rgba(0,0,0,0.28)';
@@ -1848,9 +1870,9 @@ function drawBlessing() {
   ctx.save();
   ctx.globalAlpha = a;
   ctx.globalCompositeOperation = 'lighter';
-  glow('255,212,96', W / 2, H * 0.22, 160, 0.22 * a);
+  glow('255,212,96', W / 2, H * 0.34, 150, 0.22 * a);
   ctx.globalCompositeOperation = 'source-over';
-  text('JAI HANUMAN', W / 2, H * 0.22, 20, '#ffe37e', 'center', 900);
+  text('JAI HANUMAN', W / 2, H * 0.34, 19, '#ffe37e', 'center', 900);
   ctx.restore();
 }
 

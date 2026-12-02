@@ -312,6 +312,9 @@
 
 /* ---------- short landscape phones ---------- */
 @media (max-height: 480px) {
+  .profile-hero { gap: 4px; }
+  #profile-hero { width: min(100%, 30vh); }
+  #char-perk { font-size: 12px; text-align: center; }
   .screen { padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
   .icon-btn { width: 42px; height: 42px; }
   #avatar-mini { width: 38px; height: 38px; }

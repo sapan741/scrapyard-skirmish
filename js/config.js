@@ -79,6 +79,17 @@ export const GUN_VIEW = {
 // lunge: forward speed the punch throws the body to; dash: how long that speed is held
 export const MELEE = { anim: 0.14, cooldown: 0.4, reach: 60, height: 40, lunge: 420, dash: 0.08 };
 
+export const BALI_BOON = { range: 260, chargeTime: 2, duration: 8, dmgMult: 1.5 };
+
+export const CHAR_PERKS = {
+  bali: { starter: 'assault', desc: 'Bal: +50% damage for 8s after 2s close combat' },
+  sugriva: { starter: 'assault', projSpeed: 1.1, desc: 'Swift Bow: projectiles fly 10% faster' },
+  angad: { starter: 'smg', pranaRegen: 1.15, desc: 'Agile Leap: Prana refills 15% faster' },
+  nala: { starter: 'assault', reloadMult: 0.88, desc: 'Builder Craft: reloads 12% faster' },
+  neela: { starter: 'trishul', moveMult: 1.06, desc: 'Swift Stride: moves 6% faster, starts with Trishul' },
+  jambavan: { starter: 'chakra', moveMult: 0.92, dmgTaken: 0.9, desc: 'Bear King: takes 10% less damage, starts with Chakra' },
+};
+
 export const SKILL = [
   // err: aim wobble (radians), turn: aim speed, react: delay before first shot, spread: extra bullet spread,
   // burst/pause: seconds of firing then holding fire
