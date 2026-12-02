@@ -898,7 +898,7 @@ export function backdrop(map) {
   }
 
   // Mid: scrap heaps with cars, tires, barrels and girders, rim-lit from the sky.
-  if (!T.jungle && !T.city && !T.industrial && !T.desert) {
+  if (!T.jungle && !T.temple && !T.city && !T.industrial && !T.desert) {
     const { c, g } = makeCanvas(W * RES, H * RES);
     g.scale(RES, RES);
     const base = H - 80;

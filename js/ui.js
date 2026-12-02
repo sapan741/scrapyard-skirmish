@@ -2,7 +2,7 @@
 import { G, view } from './state.js';
 import { MAPS } from './maps.js';
 import { ROCK, CAVE } from './terrain.js';
-import { WEAPONS, PLAYER_COLORS, VERSION } from './config.js';
+import { WEAPONS, PLAYER_COLORS, VERSION, CHAR_PERKS } from './config.js';
 import { escapeHtml } from './util.js';
 import { Snd } from './audio.js';
 import { drawHero, drawGunIcon, setMenuSkin } from './render.js';
@@ -425,6 +425,11 @@ export function initUI(opts) {
     if (!b) return;
     settings.skin = b.dataset.v;
     setMenuSkin(settings.skin);
+    const st = CHAR_PERKS[settings.skin] && CHAR_PERKS[settings.skin].starter;
+    if (st && isUnlocked(st)) {
+      equip(st);
+      settings.loadout = profile().loadout;
+    }
     saveSettings();
     Snd.play('ui', 0.7);
     renderChars();
@@ -672,9 +677,10 @@ function renderChars() {
   if (!box.children.length) {
     box.innerHTML = CHARS.map((k) => `<button type="button" data-v="${k}" aria-label="${CHAR_NAMES[k]}"><canvas width="96" height="96"></canvas><span>${CHAR_NAMES[k]}</span></button>`).join('');
   }
+  const active = settings.skin || CHARS[0];
   for (const b of box.children) {
     const k = b.dataset.v;
-    b.classList.toggle('on', k === (settings.skin || CHARS[0]));
+    b.classList.toggle('on', k === active);
     const cv = b.querySelector('canvas');
     const im = IMG[`${k}.head`];
     const g = cv.getContext('2d');
@@ -684,4 +690,6 @@ function renderChars() {
       g.drawImage(im, 6, 4, 84, 84 * (im.naturalHeight / im.naturalWidth));
     }
   }
+  const perk = $('char-perk');
+  if (perk) perk.textContent = (CHAR_PERKS[active] && CHAR_PERKS[active].desc) || '';
 }

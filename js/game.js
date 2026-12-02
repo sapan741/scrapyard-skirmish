@@ -1,5 +1,5 @@
 import { G, cam, view, resetWorld, message } from './state.js';
-import { SPEEDS, ONLINE_SPEED, PHYS, BODY, MATCH, WEAPONS, BOT_NAMES, FFA_COLORS, TEAM_COLORS, SURV_COLOR, SURV_POOL, NADES, NADE_TYPES, BOT_PACE, BOT_JET, RETIRED, zoomOf } from './config.js';
+import { SPEEDS, ONLINE_SPEED, PHYS, BODY, MATCH, WEAPONS, BOT_NAMES, FFA_COLORS, TEAM_COLORS, SURV_COLOR, SURV_POOL, NADES, NADE_TYPES, BOT_PACE, BOT_JET, RETIRED, CHAR_PERKS, BALI_BOON, zoomOf } from './config.js';
 import { MAPS, TRAINING } from './maps.js';
 import { startTraining, updateTraining } from './training.js';
 import { clamp, approach, shuffle, pick, store, lerp } from './util.js';
@@ -8,7 +8,7 @@ import { Snd } from './audio.js';
 import { fire, updateParticles, landingFx, padFx } from './fx.js';
 import {
   makeSoldier, spawnSoldier, tryFire, startReload, finishReload, swapWeapon, withOffhand, throwNade, melee, hurt, kill,
-  updateBullets, updateNades, updateItems, handlePickups, curW, volAt,
+  updateBullets, updateNades, updateItems, handlePickups, curW, volAt, isEnemy,
 } from './combat.js';
 import { botThink } from './ai.js';
 
@@ -76,7 +76,8 @@ function updateSoldier(s, dt) {
   }
   setCrouch(s, I.crouch && s.onGround && !jetIn);
 
-  const pace = s.bot ? BOT_PACE : 1;
+  const perk = !s.bot && CHAR_PERKS[s.skin];
+  const pace = (s.bot ? BOT_PACE : 1) * (perk && perk.moveMult ? perk.moveMult : 1);
   const max = (s.crouch ? PHYS.CROUCH_MOVE : PHYS.MOVE) * pace;
   const target = mxIn * max;
   const acc = Math.abs(s.vx) > max * 1.05 ? PHYS.KNOCK_DECAY : (s.onGround ? PHYS.GROUND_ACC : PHYS.AIR_ACC) * pace;
@@ -103,7 +104,29 @@ function updateSoldier(s, dt) {
   if (s.jetting) s.fuelWait = PHYS.FUEL_DELAY;
   else {
     s.fuelWait -= dt;
-    if (s.fuelWait <= 0) s.fuel = Math.min(100, s.fuel + (s.onGround ? PHYS.FUEL_REGEN_GROUND : PHYS.FUEL_REGEN_AIR) * (s.bot ? BOT_JET : 1) * dt);
+    const regenMul = perk && perk.pranaRegen ? perk.pranaRegen : 1;
+    if (s.fuelWait <= 0) s.fuel = Math.min(100, s.fuel + (s.onGround ? PHYS.FUEL_REGEN_GROUND : PHYS.FUEL_REGEN_AIR) * (s.bot ? BOT_JET : 1) * regenMul * dt);
+  }
+  // Bali's boon: facing an enemy at close range for 2s grants +50% damage for 8s.
+  if (!s.bot && s.skin === 'bali') {
+    if (s.balT > 0) {
+      s.balT = Math.max(0, s.balT - dt);
+      if (s.balT === 0) s.balCharge = 0;
+    } else {
+      const sx = s.x + s.w / 2;
+      const sy = s.y + s.h / 2;
+      const near = G.soldiers.some((e) => e.alive && isEnemy(s, e) && Math.hypot(e.x + e.w / 2 - sx, e.y + e.h / 2 - sy) <= BALI_BOON.range);
+      if (near) {
+        s.balCharge = Math.min(1, s.balCharge + dt / BALI_BOON.chargeTime);
+        if (s.balCharge >= 1) {
+          s.balT = BALI_BOON.duration;
+          message('BAL AWAKENED', '#ffd25a', 1.6, 24);
+          if (!G.headless) Snd.play('pickup', 0.9);
+        }
+      } else {
+        s.balCharge = Math.max(0, s.balCharge - dt * 0.25);
+      }
+    }
   }
 
   const vyBefore = s.vy;

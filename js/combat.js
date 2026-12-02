@@ -1,5 +1,5 @@
 import { G, cam, message } from './state.js';
-import { BODY, MATCH, WEAPONS, NADES, NADE_TYPES, SKILL, MELEE, GUN_VIEW } from './config.js';
+import { BODY, MATCH, WEAPONS, NADES, NADE_TYPES, SKILL, MELEE, GUN_VIEW, CHAR_PERKS, BALI_BOON } from './config.js';
 import { rand, pick } from './util.js';
 import { segRect, rayWall, los, overlapSolid, boxPhys } from './physics.js';
 import { Snd } from './audio.js';
@@ -83,6 +83,7 @@ export function makeSoldier(o) {
     lastHurt: -9, burnT: 0, burnBy: null, stunT: 0,
     kills: 0, deaths: 0, streak: 0, bestStreak: 0, shots: 0, hits: 0,
     lastShot: -9, lastKillT: -9, multi: 0,
+    balCharge: 0, balT: 0,
     walk: 0, jetting: false, wasJetting: false, thrust: 0, thrustAng: 0, lean: 0,
     lives: o.lives ?? Infinity,
     primary: o.primary || null,
@@ -131,6 +132,7 @@ export function spawnSoldier(s) {
   s.alive = true; s.spawnProt = MATCH.spawnProt;
   s.thrust = 0; s.thrustAng = 0; s.lean = 0; s.jetting = false; s.wasJetting = false;
   s.reloadT = 0; s.fireCD = 0; s.burnT = 0; s.lastHurt = -9; s.latch = false;
+  s.balCharge = 0; s.balT = 0;
   s.reloadT2 = 0; s.fireCD2 = 0; s.latch2 = false; s.reloadDur2 = 1;
   s.dual = false; // two guns carried, one in hand at a time
   s.weapons = [null, null];
@@ -149,8 +151,10 @@ export function startReload(s) {
   if (!w || s.reloadT > 0) return;
   const d = WEAPONS[w.key];
   if (w.mag >= d.mag || w.res === 0) return;
-  s.reloadT = d.reload;
-  s.reloadDur = d.reload;
+  const perk = !s.bot && CHAR_PERKS[s.skin];
+  const dur = d.reload * (perk && perk.reloadMult ? perk.reloadMult : 1);
+  s.reloadT = dur;
+  s.reloadDur = dur;
   Snd.play('reload', s === G.player ? 0.9 : volAt(s.x, s.y) * 0.4, s.x);
 }
 
@@ -235,9 +239,11 @@ export function tryFire(s) {
   } else {
     const n = d.pellets || 1;
     s.shots += n;
+    const perk = !s.bot && CHAR_PERKS[s.skin];
+    const pMult = perk && perk.projSpeed ? perk.projSpeed : 1;
     for (let i = 0; i < n; i++) {
       const a = ang + (Math.random() - 0.5) * 2 * d.spread * spreadMul;
-      const sp = d.speed * (n > 1 ? rand(0.85, 1.1) : 1);
+      const sp = d.speed * pMult * (n > 1 ? rand(0.85, 1.1) : 1);
       G.bullets.push({
         x: sh.x + Math.cos(a) * 6, y: sh.y + Math.sin(a) * 6,
         vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
@@ -290,6 +296,9 @@ export function hurt(v, dmg, a, key, o = {}) {
   if (v.spawnProt > 0 && a !== v) return;
   if (a && a !== v && !isEnemy(a, v)) return;
   if (a === v) dmg *= 0.5;
+  if (a && a !== v && !a.bot && a.skin === 'bali' && a.balT > 0 && key !== 'melee') dmg *= BALI_BOON.dmgMult;
+  const vPerk = !v.bot && CHAR_PERKS[v.skin];
+  if (vPerk && vPerk.dmgTaken) dmg *= vPerk.dmgTaken;
   const shown = Math.min(dmg, Math.max(1, v.hp)); // a one-punch kill shows the health it took
   v.hp -= dmg;
   v.lastHurt = G.time;
