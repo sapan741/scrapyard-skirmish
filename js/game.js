@@ -4,11 +4,10 @@ import { MAPS } from './maps.js';
 import { clamp, approach, shuffle, pick, store, lerp } from './util.js';
 import { moveBody, overlapSolid } from './physics.js';
 import { Snd } from './audio.js';
-import { fire, updateParticles, exhaust, jetWash, ignitionFx, landingFx, padFx } from './fx.js';
-import { rayWall } from './physics.js';
+import { fire, updateParticles, landingFx, padFx } from './fx.js';
 import {
   makeSoldier, spawnSoldier, tryFire, startReload, finishReload, swapWeapon, withOffhand, throwNade, melee, hurt, kill,
-  updateBullets, updateNades, updateItems, handlePickups, curW, jetNozzles, volAt,
+  updateBullets, updateNades, updateItems, handlePickups, curW, volAt,
 } from './combat.js';
 import { botThink } from './ai.js';
 
@@ -41,27 +40,12 @@ function updateThrusters(s, dt) {
   thrusterFx(s);
 }
 
-// Cosmetic exhaust for a soldier's current throttle. The server skips it; clients run it
-// for every soldier they draw, local or remote.
+// Jet-boot ignition sound. Everyone flies on clean jet boots: the flames are drawn by the
+// renderer, with no smoke puff, trail or ground dust. The server skips it.
 export function thrusterFx(s) {
   if (G.headless) { s.wasJetting = s.jetting; return; }
-  if (s.jetting && !s.wasJetting) {
-    const n = jetNozzles(s);
-    if (s.bot) ignitionFx((n[0].x + n[1].x) / 2, (n[0].y + n[1].y) / 2);
-    Snd.play('ignite', s === G.player ? 0.8 : volAt(s.x, s.y) * 0.4, s.x);
-  }
+  if (s.jetting && !s.wasJetting) Snd.play('ignite', s === G.player ? 0.8 : volAt(s.x, s.y) * 0.4, s.x);
   s.wasJetting = s.jetting;
-  if (s.thrust > 0.25 && s.bot) {
-    const ex = Math.sin(s.thrustAng);
-    const ey = Math.cos(s.thrustAng);
-    const nz = jetNozzles(s);
-    for (const n of nz) if (Math.random() < 0.75 * s.thrust) exhaust(n.x + ex * 9, n.y + ey * 9, ex, ey, s.vx, s.vy, s.thrust);
-    const mx = (nz[0].x + nz[1].x) / 2;
-    const my = (nz[0].y + nz[1].y) / 2;
-    const reach = 120;
-    const t = rayWall(mx, my, ex * reach, ey * reach);
-    if (t < 1 && Math.random() < 0.8 * s.thrust) jetWash(mx + ex * reach * t, my + ey * reach * t, ex, s.thrust * (1 - t * 0.6));
-  }
 }
 
 function updateSoldier(s, dt) {

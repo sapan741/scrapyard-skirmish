@@ -1,13 +1,13 @@
 import { G, cam, view } from './state.js';
 import { WEAPONS, NADES, NADE_TYPES, TEAM_COLORS, MATCH, BODY, MELEE, GUN_VIEW, zoomOf } from './config.js';
 import { formatTime, clamp } from './util.js';
-import { rayWall } from './physics.js';
-import { curW, shoulder, weaponLabel, jetNozzles, isEnemy } from './combat.js';
+import { rayWall, boxPhys } from './physics.js';
+import { curW, shoulder, weaponLabel, jetNozzles, isEnemy, nadeLaunch, nadeToThrow } from './combat.js';
 import { standings } from './game.js';
 import { layoutButtons, sticks, STICK_R, isBtnDown, setHudButtons, mouseState, controlLayout, controls, hudBoxes } from './input.js';
 import { drawTerrain } from './terrain.js';
 import { drawGunSprite, drawGunFit, GUN_ART } from './guns.js';
-import { IMG, CHARS, BOT_SKINS, tilePattern, EXPLOSION_FRAMES, SMOKE_FRAMES } from './sprites.js';
+import { IMG, CHARS, BOT_SKINS, tilePattern, SMOKE_FRAMES } from './sprites.js';
 import { glowSprite, softSprite, scorchSprite, metalPattern, cratePattern, sandbagPattern, hazardPattern, trussPattern, backdrop, solidDeco, hexA, RES } from './art.js';
 
 let ctx = null;
@@ -184,7 +184,7 @@ function drawTerrainArena() {
   const sc = scorchSprite();
   for (const d of G.decals) {
     if (!inView(d.x - 40, d.y - 40, 80, 80)) continue;
-    if (d.kind === 'scorch') ctx.drawImage(sc, d.x - d.size, d.y - d.size * 0.7, d.size * 2, d.size * 1.4);
+    if (d.kind === 'scorch') ctx.drawImage(sc, d.x - d.size, d.y - d.size * 0.22, d.size * 2, d.size * 0.5);
     else {
       ctx.fillStyle = 'rgba(30,24,18,0.75)';
       ctx.beginPath();
@@ -418,7 +418,7 @@ function drawArena() {
   const sc = scorchSprite();
   for (const d of G.decals) {
     if (!inView(d.x - 40, d.y - 40, 80, 80)) continue;
-    if (d.kind === 'scorch') ctx.drawImage(sc, d.x - d.size, d.y - d.size * 0.7, d.size * 2, d.size * 1.4);
+    if (d.kind === 'scorch') ctx.drawImage(sc, d.x - d.size, d.y - d.size * 0.22, d.size * 2, d.size * 0.5);
     else {
       ctx.fillStyle = 'rgba(10,10,12,0.75)';
       ctx.beginPath();
@@ -522,7 +522,7 @@ function spriteArm(skin, x0, y0, x1, y1, fist = 1) {
 // Twin-tank jetpack on the back, in rig pixels.
 function drawJetpack(s, lift) {
   const top = -44 + lift;
-  if (!s.bot) return; // the player's jets are in the boots (see jetNozzles)
+  return; // everyone flies on jet boots now (see jetNozzles); the back pack is no longer drawn
   for (const x of [-30, -21]) {
     const jg = ctx.createLinearGradient(x, 0, x + 9, 0);
     jg.addColorStop(0, '#5d6874');
@@ -563,7 +563,7 @@ function drawThrusters(s) {
       ctx.globalCompositeOperation = 'source-over';
     }
   }
-  if (!s.bot) {
+  {
     bootFlames(s, nz, a, k);
     return;
   }
@@ -1035,16 +1035,30 @@ function drawProjectiles() {
   }
 
   for (const n of G.nades) {
+    const sp = Math.hypot(n.vx, n.vy);
+    if (!n.stuck && sp > 120) {
+      // faint motion trail behind a flying grenade
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 1; i <= 4; i++) glow('255,240,210', n.x - n.vx * 0.012 * i, n.y - n.vy * 0.012 * i, 9 - i * 1.5, 0.18);
+      ctx.globalCompositeOperation = 'source-over';
+    }
     ctx.save();
     ctx.translate(n.x, n.y);
-    ctx.rotate(n.spin);
+    ctx.rotate(n.type === 'prox' && n.stuck ? 0 : n.spin);
     const im = IMG[`nade_${n.type}`];
     if (im && !im.stub && im.width) {
-      const nh = 15;
+      const nh = n.type === 'prox' ? 14 : 19;
       const nw = (im.width / im.height) * nh;
       ctx.drawImage(im, -nw / 2, -nh / 2, nw, nh);
     }
     ctx.restore();
+    if (n.type !== 'prox' && n.fuse > 0) {
+      // fizzing fuse, then a red warning blink that speeds up near the end
+      ctx.globalCompositeOperation = 'lighter';
+      glow('255,210,120', n.x, n.y - 9, 5 + Math.random() * 3, 0.8);
+      if (n.type === 'frag' && n.fuse < 1.2 && Math.floor(G.time * (n.fuse < 0.5 ? 16 : 7)) % 2 === 0) glow('255,60,40', n.x, n.y, 22, 0.9);
+      ctx.globalCompositeOperation = 'source-over';
+    }
     if (n.type === 'prox' && n.stuck) {
       const armed = n.arm <= 0;
       const on = n.tripped ? Math.floor(G.time * 20) % 2 : armed ? Math.floor(G.time * 2) % 2 : 0;
@@ -1084,6 +1098,57 @@ function nadePic(type, cx, cy, maxW, maxH, alpha = 1) {
   ctx.restore();
 }
 
+// While the grenade control is held: the arc the grenade will fly (with bounces), and where
+// it ends up, ringed with its blast or cloud radius.
+const NADE_COL = { frag: '255,200,90', prox: '255,90,70', gas: '170,230,80' };
+function drawNadeArc() {
+  const p = G.player;
+  if (!G.nadeHold || !p || !p.alive) return;
+  const type = nadeToThrow(p);
+  if (!type) return;
+  const v = nadeLaunch(p, type);
+  const n = { x: v.x, y: v.y, vx: v.vx, vy: v.vy, onGround: false };
+  const dt = 1 / 60;
+  const tEnd = type === 'prox' ? 1.6 : NADES[type].fuse;
+  const col = NADE_COL[type];
+  let still = 0;
+  for (let i = 0, t = 0; t < tEnd; i++, t += dt) {
+    const hit = boxPhys(n, 8, 8, dt, 0.45, 0.4, 0.75, 0.85);
+    if (n.onGround) n.vx *= 1 - 3 * dt;
+    if (type === 'prox' && hit) break;
+    if (Math.hypot(n.vx, n.vy) < 5) still++;
+    if (still > 20) break;
+    if (i % 4 === 0) {
+      const k = 1 - t / tEnd;
+      ctx.globalAlpha = 0.35 + 0.6 * k;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, 2.6 + k * 1.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(${col},0.9)`;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+  // landing marker: blast or cloud radius, dashed, with a solid centre dot
+  const R = NADES[type].r;
+  ctx.save();
+  ctx.setLineDash([8, 6]);
+  ctx.lineDashOffset = -G.time * 30;
+  ctx.strokeStyle = `rgba(${col},0.85)`;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(n.x, n.y, R * 0.75, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = `rgba(${col},0.16)`;
+  ctx.beginPath();
+  ctx.arc(n.x, n.y, R * 0.75, 0, Math.PI * 2);
+  ctx.fill();
+  nadePic(type, n.x, n.y - 2, 14, 14);
+}
+
 function drawParticles() {
   const P = G.particles;
   // normal-blend pass: smoke, debris, shells
@@ -1097,10 +1162,29 @@ function drawParticles() {
       const im = dark && IMG[`smoke${(p.seed * SMOKE_FRAMES) | 0}`];
       if (im && !im.stub && im.width) spriteAt(im, p.x, p.y, (p.seed || 0) * 6.28, s, s);
       else ctx.drawImage(softSprite(rgb, rgb), p.x - s / 2, p.y - s / 2, s, s);
-    } else if (p.type === 'explosion') {
-      const f = Math.min(EXPLOSION_FRAMES - 1, ((1 - k) * EXPLOSION_FRAMES) | 0);
-      ctx.globalAlpha = Math.min(1, k * 3);
-      spriteAt(IMG[`explosion${f}`], p.x, p.y, p.rot || 0, p.size, p.size);
+    } else if (p.type === 'puff') {
+      // inked blast puff: grows, cools from white-hot to smoke, then fades
+      const age = 1 - k;
+      const rad = p.size * (0.55 + age * 0.9);
+      const hot = p.hue ? ['#fff0e8', '#ff9a7a', '#e0452e', '#7a7477'] : ['#fff8d8', '#ffd24a', '#ff8a2a', '#7c7f84'];
+      const fire = age < 0.55;
+      const col = age < 0.15 ? hot[0] : age < 0.35 ? hot[1] : fire ? hot[2] : hot[3];
+      ctx.globalAlpha = fire ? 1 : Math.max(0, (1 - age) / 0.45) * 0.6;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+      ctx.fill();
+      if (fire) {
+        // ink outline only while it is still fire; the smoke stage stays soft
+        ctx.strokeStyle = 'rgba(31,26,20,0.9)';
+        ctx.lineWidth = Math.max(1.5, rad * 0.09);
+        ctx.stroke();
+      }
+      // a lighter cap on the upper-left so each puff reads as round
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      ctx.beginPath();
+      ctx.arc(p.x - rad * 0.3, p.y - rad * 0.32, rad * 0.42, 0, Math.PI * 2);
+      ctx.fill();
       ctx.globalAlpha = 1;
     } else if (p.type === 'shell') {
       // brass casing: lit cylinder with a dark rim, glinting as it spins
@@ -1344,6 +1428,7 @@ export function renderWorld() {
   drawProjectiles();
   drawParticles();
   drawAimGuide();
+  drawNadeArc();
   drawDamageNumbers();
   ctx.restore();
   drawVignette();
@@ -1895,8 +1980,36 @@ function drawControlButton(b, alpha, opts = {}) {
   if (b.id === 'pick' && opts.gun) {
     drawGunFit(ctx, opts.gun, b.x, b.y, b.r * 1.7, b.r * 1.1);
   } else if (b.id === 'nade' && opts.nade) {
-    nadePic(opts.nade, b.x, b.y - b.r * 0.06, b.r * 1.15, b.r * 1.15, opts.disabled ? 0.4 : 1);
-    if (opts.badge != null) text(String(opts.badge), b.x + b.r * 0.55, b.y + b.r * 0.5, Math.max(9, b.r * 0.42), '#ffd25a', 'center', 900, true);
+    if (opts.aiming) {
+      ctx.strokeStyle = '#ffd25a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r + 2, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    nadePic(opts.nade, b.x, b.y - b.r * 0.04, b.r * 1.3, b.r * 1.3, opts.disabled ? 0.4 : opts.cd > 0 ? 0.5 : 1);
+    if (opts.cd > 0) {
+      // recharge: a bright ring fills clockwise around the rim until the next throw is ready
+      ctx.strokeStyle = '#ffd25a';
+      ctx.lineWidth = 3.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r - 2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - opts.cd));
+      ctx.stroke();
+    }
+    if (opts.badge != null) {
+      const bx = b.x + b.r * 0.62;
+      const by = b.y + b.r * 0.6;
+      const br = Math.max(8, b.r * 0.32);
+      ctx.fillStyle = 'rgba(16,20,26,0.9)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      text(String(opts.badge), bx, by + 0.5, Math.max(9, br * 1.2), opts.badge ? '#ffd25a' : '#9a9a9a', 'center', 900, true);
+    }
   } else {
     icon(b.id, b.x, b.y - (opts.badge != null ? b.r * 0.08 : 0), b.r * 1.05, col);
     if (opts.badge != null) text(String(opts.badge), b.x + b.r * 0.55, b.y + b.r * 0.5, Math.max(9, b.r * 0.42), '#ffd25a', 'center', 900, true);
@@ -1922,6 +2035,8 @@ function drawTouch() {
       opts.disabled = !NADE_TYPES.some((t) => p.nades[t] > 0);
       opts.badge = p.nades[p.nadeType];
       opts.nade = p.nadeType;
+      opts.cd = Math.max(0, p.nadeCD / 0.8);
+      opts.aiming = G.nadeHold;
     }
     if (b.id === 'pick' && G.pickPrompt) opts.gun = G.pickPrompt.key;
     if (b.id === 'zoom' && curW(p)) opts.badge = `${zoomOf(curW(p).key)}x`;

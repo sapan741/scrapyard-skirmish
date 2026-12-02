@@ -35,6 +35,7 @@ export const G = {
   hurtFlash: 0,
   killer: null,
   pickPrompt: null,
+  nadeHold: false,
   touch: false,
   showBoard: false,
   nextId: 1,
@@ -66,6 +67,7 @@ export function resetWorld() {
   G.player = null;
   G.killer = null;
   G.pickPrompt = null;
+  G.nadeHold = false;
   G.time = 0;
   G.teamScore = { A: 0, B: 0 };
   G.wave = 0;

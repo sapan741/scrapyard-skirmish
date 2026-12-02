@@ -20,7 +20,7 @@ export function jetNozzles(s) {
   const f = s.facing;
   const cx = s.x + s.w / 2;
   const feet = s.y + s.h;
-  if (!s.bot) return bootNozzles(s, f, cx, feet);
+  return bootNozzles(s, f, cx, feet);
   const hipY = s.crouch ? -11 : -18;
   const torsoTop = hipY - (s.crouch ? 14 : 16);
   const ly = torsoTop + 19;
@@ -456,6 +456,21 @@ export function melee(s) {
   Snd.play('melee', s === G.player ? 0.9 : volAt(s.x, s.y) * 0.5, s.x);
 }
 
+// Where and how fast a grenade leaves the hand (also used to draw the aiming arc).
+export function nadeLaunch(s, type) {
+  const sh = shoulder(s);
+  let a = s.aim;
+  if (s.bot) a += Math.cos(a) >= 0 ? -0.25 : 0.25;
+  const sp = type === 'prox' ? 520 : 640;
+  return { x: sh.x, y: sh.y, vx: Math.cos(a) * sp + s.vx * 0.4, vy: Math.sin(a) * sp + s.vy * 0.4 };
+}
+
+// The grenade type a throw would use right now (falls back to any type still carried).
+export function nadeToThrow(s) {
+  if (s.nades[s.nadeType] > 0) return s.nadeType;
+  return NADE_TYPES.find((t) => s.nades[t] > 0) || null;
+}
+
 export function throwNade(s) {
   if (s.nadeCD > 0) return;
   let type = s.nadeType;
@@ -469,13 +484,10 @@ export function throwNade(s) {
   s.nades[type]--;
   s.nadeCD = 0.8;
   s.spawnProt = 0;
-  const sh = shoulder(s);
-  let a = s.aim;
-  if (s.bot) a += Math.cos(a) >= 0 ? -0.25 : 0.25;
-  const sp = type === 'prox' ? 520 : 640;
+  const v0 = nadeLaunch(s, type);
   G.nades.push({
-    x: sh.x, y: sh.y,
-    vx: Math.cos(a) * sp + s.vx * 0.4, vy: Math.sin(a) * sp + s.vy * 0.4,
+    x: v0.x, y: v0.y,
+    vx: v0.vx, vy: v0.vy,
     type, owner: s, fuse: NADES[type].fuse || 0, life: NADES.prox.life,
     stuck: false, arm: NADES.prox.arm, tripped: false, trig: 0, spin: 0,
   });
