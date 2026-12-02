@@ -272,6 +272,8 @@ export function tryFire(s) {
   if (!s.onGround) s.vy -= Math.sin(ang) * kick * 0.6;
   const isP = s === G.player;
   Snd.play(d.snd, isP ? 1 : volAt(mx, my) * 0.75, mx);
+  // single-shot launchers load the next round on their own
+  if (d.autoReload && w.mag <= 0 && w.res !== 0) startReload(s);
   if (isP && d.proj !== 'rocket' && d.proj !== 'flame' && !d.hitscan && Math.random() < 0.5) Snd.play('shell', 0.8, mx);
   if (isP) G.shake = Math.max(G.shake, d.shake);
 }
