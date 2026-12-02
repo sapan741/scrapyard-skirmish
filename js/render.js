@@ -1605,7 +1605,7 @@ function drawTopCenter(hud) {
 
 function feedLine(f) {
   // "Rook killed Vexa", with each name in its soldier's colour
-  if (f.a) return [[f.a, f.ac], [f.head ? ' headshot ' : ' killed ', f.head ? '#ff8a6a' : '#ffffff'], [f.v, f.vc]];
+  if (f.a) return [[f.a, f.ac], [f.head ? ' struck ' : ' defeated ', f.head ? '#ff9a6a' : '#ffffff'], [f.v, f.vc]];
   const how = f.w === 'Fell' ? ' fell off the map' : f.w === 'Sludge' ? ' sank in the sludge' : f.w === 'Flamer' ? ' burned up' : ' blew himself up';
   return [[f.v, f.vc], [how, '#ffffff']];
 }
@@ -1792,9 +1792,9 @@ function drawDeath() {
   const { W, H } = view;
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.fillRect(0, H * 0.42, W, 76);
-  const by = G.killer ? `Eliminated by ${G.killer.name}` : 'Eliminated';
-  text(by, W / 2, H * 0.42 + 24, 22, '#ff8a7a', 'center', 900);
-  const sub = Number.isFinite(p.respawnT) ? `Respawning in ${Math.max(1, Math.ceil(p.respawnT))}s` : G.mode === 'surv' ? 'No lives left' : '';
+  const by = G.killer ? `Defeated by ${G.killer.name}` : 'Defeated';
+  text(by, W / 2, H * 0.42 + 24, 22, '#ff9a7a', 'center', 900);
+  const sub = Number.isFinite(p.respawnT) ? `Back in the fight in ${Math.max(1, Math.ceil(p.respawnT))}s` : G.mode === 'surv' ? 'No lives left' : '';
   text(sub, W / 2, H * 0.42 + 54, 14, '#ddd', 'center', 700);
 }
 
