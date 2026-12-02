@@ -600,6 +600,123 @@ export function backdrop(map) {
       g.fillRect(0, 0, W, H);
       layers.push({ canvas: c, f: 0.48, baseRow: 80, hz: 0.74, fill: T.mid, H });
     }
+  } else if (T.industrial) {
+    // Chemical plant: far refinery (tanks, cooling towers, chimneys with smoke), then
+    // nearer warehouses with sawtooth roofs, pipe racks and a fence.
+    {
+      const { c, g } = makeCanvas(W * RES, H * RES);
+      g.scale(RES, RES);
+      const base = H - 120;
+      const col = T.far;
+      g.fillStyle = col;
+      g.fillRect(0, base - 40, W, 400);
+      const smoke = [];
+      for (let x = 30; x < W; x += 140 + r() * 180) {
+        const k = r();
+        if (k < 0.35) {
+          // storage tanks
+          const tw = 70 + r() * 60;
+          const th = 60 + r() * 50;
+          g.fillRect(x, base - th, tw, th);
+          g.beginPath();
+          g.ellipse(x + tw / 2, base - th, tw / 2, 12, 0, Math.PI, 0);
+          g.fill();
+          g.fillStyle = hexA(skyLow, 0.22);
+          g.fillRect(x, base - th, 3, th);
+          g.fillStyle = col;
+        } else if (k < 0.55) {
+          // cooling tower
+          const tw = 110 + r() * 50;
+          const th = 150 + r() * 80;
+          g.beginPath();
+          g.moveTo(x, base);
+          g.quadraticCurveTo(x + tw * 0.28, base - th * 0.55, x + tw * 0.16, base - th);
+          g.lineTo(x + tw * 0.84, base - th);
+          g.quadraticCurveTo(x + tw * 0.72, base - th * 0.55, x + tw, base);
+          g.closePath();
+          g.fill();
+          smoke.push([x + tw / 2, base - th, 1.6]);
+        } else if (k < 0.8) {
+          // chimney with bands
+          const ch = 200 + r() * 140;
+          g.fillRect(x, base - ch, 14, ch);
+          g.fillStyle = hexA(skyLow, 0.28);
+          g.fillRect(x, base - ch + 10, 14, 8);
+          g.fillRect(x, base - ch + 30, 14, 8);
+          g.fillStyle = col;
+          smoke.push([x + 7, base - ch, 0.8]);
+        } else {
+          // pipe rack
+          const rw = 120 + r() * 100;
+          for (let px = x; px <= x + rw; px += 40) g.fillRect(px, base - 70, 5, 70);
+          g.fillRect(x, base - 70, rw + 5, 6);
+          g.fillRect(x, base - 52, rw + 5, 4);
+        }
+      }
+      for (let i = 0; i < W / 1100; i++) drawCrane(g, r() * W, base, 240 + r() * 120, col, r);
+      // smoke plumes drifting right
+      for (const [sx, sy, sc] of smoke) {
+        for (let k = 0; k < 6; k++) {
+          g.fillStyle = hexA('#ffffff', 0.13 - k * 0.018);
+          g.beginPath();
+          g.arc(sx + k * 26 * sc, sy - 14 - k * 22 * sc, (12 + k * 9) * sc, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+      const fog = g.createLinearGradient(0, base - 360, 0, H);
+      fog.addColorStop(0, hexA(skyLow, 0.18));
+      fog.addColorStop(1, hexA(skyLow, 0.5));
+      g.fillStyle = fog;
+      g.fillRect(0, 0, W, H);
+      layers.push({ canvas: c, f: 0.22, baseRow: 120, hz: 0.56, fill: col, H });
+    }
+    {
+      const { c, g } = makeCanvas(W * RES, H * RES);
+      g.scale(RES, RES);
+      const base = H - 80;
+      const col = T.mid;
+      g.fillStyle = col;
+      g.fillRect(0, base - 20, W, 300);
+      let x = 0;
+      while (x < W) {
+        const w = 180 + r() * 220;
+        const h = 70 + r() * 70;
+        g.fillStyle = col;
+        g.fillRect(x, base - h, w, h);
+        // sawtooth roof
+        const teeth = Math.max(2, Math.round(w / 50));
+        const tw = w / teeth;
+        for (let t = 0; t < teeth; t++) {
+          g.beginPath();
+          g.moveTo(x + t * tw, base - h);
+          g.lineTo(x + t * tw, base - h - 22);
+          g.lineTo(x + (t + 1) * tw, base - h);
+          g.closePath();
+          g.fill();
+          g.fillStyle = hexA(skyLow, 0.18);
+          g.fillRect(x + t * tw, base - h - 22, 2, 22);
+          g.fillStyle = col;
+        }
+        // a row of dim windows
+        g.fillStyle = hexA(skyLow, 0.14);
+        for (let wx = x + 10; wx < x + w - 20; wx += 24) g.fillRect(wx, base - h + 14, 14, 10);
+        if (r() < 0.4) {
+          g.fillStyle = col;
+          g.fillRect(x + w * 0.7, base - h - 70, 10, 70);
+        }
+        x += w + 40 + r() * 120;
+      }
+      // fence along the front
+      g.fillStyle = col;
+      g.fillRect(0, base - 34, W, 3);
+      for (let fx = 0; fx < W; fx += 14) g.fillRect(fx, base - 34, 2, 34);
+      const haze = g.createLinearGradient(0, base - 220, 0, H);
+      haze.addColorStop(0, hexA(skyLow, 0.14));
+      haze.addColorStop(1, hexA(skyLow, 0.32));
+      g.fillStyle = haze;
+      g.fillRect(0, 0, W, H);
+      layers.push({ canvas: c, f: 0.48, baseRow: 80, hz: 0.74, fill: col, H });
+    }
   } else
   // Far: industrial skyline with cranes and lit windows.
   {
@@ -644,7 +761,7 @@ export function backdrop(map) {
   }
 
   // Mid: scrap heaps with cars, tires, barrels and girders, rim-lit from the sky.
-  if (!T.jungle && !T.city) {
+  if (!T.jungle && !T.city && !T.industrial) {
     const { c, g } = makeCanvas(W * RES, H * RES);
     g.scale(RES, RES);
     const base = H - 80;

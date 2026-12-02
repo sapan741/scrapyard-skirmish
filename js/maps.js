@@ -45,7 +45,7 @@ function build(raw) {
     respawn: kind === 'weapon' ? 20 : kind === 'health' ? 18 : 15,
   }));
   const map = {
-    name: def.name, w: def.w, h: def.h, sky: def.sky, theme: def.theme || {}, style: def.style || null,
+    name: def.name, w: def.w, h: def.h, sky: def.sky, theme: def.theme || {}, style: def.style || null, props: def.props || [],
     terrain: T, shapes, solids, spawns, spots,
     // toxic sludge pools [x, y, w, h, dps] and jump pads [x, y, w, power]
     hazards: (def.hazards || []).map(([x, y, w, h, dps]) => ({ x, y, w, h, dps })),
@@ -266,15 +266,19 @@ const fcut = (x0, x1, y0, y1, roof) => ({ pts: [[x0, y0], [x1, y0], [x1, y1], [x
 
 const factory = build({
   name: 'Chem Factory',
+  style: 'factory',
   w: FW,
   h: FH,
   skyTop: 260,
-  sky: ['#d3c4b3', '#dfd3c4', '#eae2d8'],
-  theme: { far: '#b2a596', mid: '#a19485', detail: '#91857a', windows: true, vignette: 0.1 },
+  sky: ['#c9b9a6', '#dccdb9', '#eae0d1'],
+  theme: { industrial: true, far: '#b9ab9b', mid: '#a59787', detail: '#91857a', windows: true, vignette: 0.1 },
+  // yard clutter [x, kind] (mirrored) and roof vents on the hall
+  props: [[250, 'drums'], [530, 'crate'], [FW - 250, 'drums'], [FW - 530, 'crate'], [40, 'cylinders'], [FW - 40, 'cylinders'],
+    [770, 'vent'], [1060, 'ac'], [1170, 'vent'], [FW - 770, 'vent'], [FW - 1060, 'ac'], [FW - 1170, 'vent']],
   shapes: [
-    { pts: groundPoly(0, FW, FH + 10, yardY), crust: 'metal' },
+    { pts: groundPoly(0, FW, FH + 10, yardY), crust: 'metal', role: 'yard' },
     // the hall: one block, hollowed out, with a doorway at each end and a skylight in the roof
-    fblock(700, 1900, 520),
+    { ...fblock(700, 1900, 520), role: 'hall' },
     fcut(760, 1840, 580, 900, [700, 1900]),
     fcut(660, 800, 800, 900, [700, 1900]),
     fcut(1800, 1940, 800, 900, [700, 1900]),
@@ -283,10 +287,10 @@ const factory = build({
     fcut(660, 800, 630, 720, [700, 1900]),
     fcut(1800, 1940, 630, 720, [700, 1900]),
     // press machine in the middle of the hall floor
-    { ...fblock(1230, 1370, 820, 905), over: true },
+    { ...fblock(1230, 1370, 820, 905), over: true, role: 'machine' },
     // smokestacks on the roof and watchtowers in the yards
-    ...fpair(880, 940, 330, 530),
-    ...fpair(130, 210, 770),
+    ...fpair(880, 940, 330, 530).map((s) => ({ ...s, role: 'stack' })),
+    ...fpair(130, 210, 770).map((s) => ({ ...s, role: 'tower' })),
   ],
   planks: [
     [800, 760, 280, 14], [FW - 1080, 760, 280, 14],
