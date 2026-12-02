@@ -34,7 +34,7 @@ export function formatTime(sec) {
 export const store = {
   get(key, fallback) {
     try {
-      const v = globalThis.localStorage && localStorage.getItem('ssk_' + key);
+      const v = globalThis.localStorage && localStorage.getItem('bali_' + key);
       return v == null ? fallback : JSON.parse(v);
     } catch (e) {
       return fallback;
@@ -42,7 +42,7 @@ export const store = {
   },
   set(key, value) {
     try {
-      if (globalThis.localStorage) localStorage.setItem('ssk_' + key, JSON.stringify(value));
+      if (globalThis.localStorage) localStorage.setItem('bali_' + key, JSON.stringify(value));
     } catch (e) {
       /* ignore */
     }
