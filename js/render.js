@@ -716,10 +716,9 @@ function drawSoldier(s) {
   ctx.save();
   if (s.spawnProt > 0 && Math.floor(t * 12) % 2 === 0) ctx.globalAlpha = 0.5;
   if (s.meleeAnim > 0) {
-    // punch: the gun drops into the back hand while the front fist jabs straight out
+    // Heavy gada swing in the front hand while the primary weapon drops to the back hand.
     const k = 1 - s.meleeAnim / MELEE.anim;
-    // snap out fast, hold a moment at full reach, then pull back
-    const ext = k < 0.25 ? k / 0.25 : k < 0.5 ? 1 : Math.max(0, 1 - (k - 0.5) / 0.5);
+    const ext = k < 0.25 ? k / 0.25 : k < 0.55 ? 1 : Math.max(0, 1 - (k - 0.55) / 0.45);
     const am = Math.atan2(Math.sin(s.aim), Math.cos(s.aim));
     const pa = f > 0 ? clamp(am, -0.35, 0.35) : am > 0 ? Math.max(am, Math.PI - 0.35) : Math.min(am, -Math.PI + 0.35);
     const hx = sh.x - f * 2 - Math.cos(a) * ext * 4;
@@ -732,22 +731,25 @@ function drawSoldier(s) {
     if (Math.cos(ga) < 0) ctx.scale(1, -1);
     if (w) drawGun(w.key, GUN_HELD);
     ctx.restore();
-    const reach = 7 + 19 * ext;
+    const reach = 7 + 16 * ext;
     const fx2 = sh.x + Math.cos(pa) * reach;
     const fy2 = sh.y + 1 + Math.sin(pa) * reach;
-    // speed streaks behind the fist at full stretch
-    if (ext > 0.55) {
-      ctx.strokeStyle = `rgba(255,255,255,${0.7 * ext})`;
-      ctx.lineWidth = 1.6;
+    const swingA = pa + f * (-1.1 + k * 1.9);
+    if (ext > 0.45) {
+      ctx.strokeStyle = `rgba(255,214,88,${0.8 * ext})`;
+      ctx.lineWidth = 2.4;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      for (const o of [-4, 0, 4]) {
-        ctx.moveTo(fx2 - Math.cos(pa) * 8, fy2 + o - Math.sin(pa) * 8);
-        ctx.lineTo(fx2 - Math.cos(pa) * (18 + Math.abs(o) * -1), fy2 + o * 1.3 - Math.sin(pa) * 18);
-      }
+      ctx.arc(sh.x, sh.y, 24, swingA - f * 0.7, swingA + f * 0.2, f < 0);
       ctx.stroke();
     }
-    spriteArm(skin, sh.x + f * 1, sh.y, fx2, fy2, 1.35);
+    ctx.save();
+    ctx.translate(fx2, fy2);
+    ctx.rotate(swingA);
+    if (Math.cos(swingA) < 0) ctx.scale(1, -1);
+    drawGun('gada', GUN_HELD * 1.1);
+    ctx.restore();
+    spriteArm(skin, sh.x + f * 1, sh.y, fx2, fy2, 1.25);
   } else {
   if (offW) {
     // second gun held in the back hand, slightly lower
@@ -944,36 +946,69 @@ function drawProjectiles() {
       const k = b.life / WEAPONS.flamer.life;
       glow(k > 0.5 ? '255,200,90' : '255,110,40', b.x, b.y, 14 + (1 - k) * 34, 0.6 + 0.3 * k);
     } else if (b.kind === 'rocket') {
-      glow('255,170,70', b.x, b.y, 40, 0.8);
-    } else {
-      const len = Math.min(TRACER_LEN[b.key] || 40, v.out);
-      const ux = v.ux;
-      const uy = v.uy;
-      const tx = b.x - ux * len;
-      const ty = b.y - uy * len;
-      const heavy = b.key === 'sniper';
+      glow('255,155,55', b.x, b.y, 38, 0.85);
+    } else if (b.kind === 'chakra') {
+      glow('255,220,90', b.x, b.y, 26, 0.55);
+    } else if (b.kind === 'trishul') {
+      glow('190,235,255', b.x, b.y, 22, 0.45);
+    } else if (b.key === 'pistol' || b.key === 'shotgun') {
+      // Thrown stones (Gulel / Shila Varsha)
       ctx.globalCompositeOperation = 'source-over';
-      ctx.lineCap = 'round';
-      const og = ctx.createLinearGradient(b.x, b.y, tx, ty);
-      og.addColorStop(0, 'rgba(255,170,40,0.95)');
-      og.addColorStop(1, 'rgba(255,110,0,0)');
-      ctx.strokeStyle = og;
-      ctx.lineWidth = heavy ? 4 : 3;
+      ctx.fillStyle = '#7e848d';
+      ctx.strokeStyle = '#15171c';
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.moveTo(b.x, b.y);
-      ctx.lineTo(tx, ty);
+      ctx.arc(b.x, b.y, b.key === 'pistol' ? 3.2 : 2.6, 0, Math.PI * 2);
+      ctx.fill();
       ctx.stroke();
-      const cg = ctx.createLinearGradient(b.x, b.y, b.x - ux * len * 0.6, b.y - uy * len * 0.6);
-      cg.addColorStop(0, '#fffbe0');
-      cg.addColorStop(1, 'rgba(255,220,90,0)');
-      ctx.strokeStyle = cg;
-      ctx.lineWidth = heavy ? 1.8 : 1.3;
+    } else {
+      // Arrows (Baan Varsha, Dhanush, Vajra Dhanush, Maha Dhanush)
+      const heavy = b.key === 'sniper' || b.key === 'akm';
+      const ang = Math.atan2(b.vy, b.vx);
+      const len = b.key === 'sniper' ? 28 : 21;
+      if (b.key === 'sniper') {
+        glow('255,220,110', b.x, b.y, 16, 0.55);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(ang);
+      // Faint air trail
+      ctx.strokeStyle = b.key === 'sniper' ? 'rgba(255,225,130,0.45)' : 'rgba(255,245,210,0.22)';
+      ctx.lineWidth = heavy ? 2 : 1.3;
       ctx.beginPath();
-      ctx.moveTo(b.x, b.y);
-      ctx.lineTo(b.x - ux * len * 0.6, b.y - uy * len * 0.6);
+      ctx.moveTo(-len, 0);
+      ctx.lineTo(-len - (b.key === 'sniper' ? 28 : 12), 0);
       ctx.stroke();
-      ctx.globalCompositeOperation = 'lighter';
-      glow('255,200,110', b.x, b.y, heavy ? 14 : 8, 0.6);
+      // Shaft
+      ctx.strokeStyle = '#b97834';
+      ctx.lineWidth = heavy ? 2.4 : 1.9;
+      ctx.beginPath();
+      ctx.moveTo(-len, 0);
+      ctx.lineTo(0, 0);
+      ctx.stroke();
+      // Feathers
+      ctx.fillStyle = b.key === 'sniper' ? '#ffd25a' : '#d84232';
+      ctx.beginPath();
+      ctx.moveTo(-len + 2, 0);
+      ctx.lineTo(-len - 4, -3.2);
+      ctx.lineTo(-len + 6, -1.2);
+      ctx.lineTo(-len - 4, 3.2);
+      ctx.closePath();
+      ctx.fill();
+      // Arrowhead
+      ctx.fillStyle = heavy ? '#ffe484' : '#dce4ec';
+      ctx.strokeStyle = '#15171c';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(5, 0);
+      ctx.lineTo(-3, -3.2);
+      ctx.lineTo(-1, 0);
+      ctx.lineTo(-3, 3.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
     }
   }
   for (const b of G.beams) {
@@ -993,23 +1028,40 @@ function drawProjectiles() {
   ctx.globalCompositeOperation = 'source-over';
 
   for (const b of G.bullets) {
-    if (b.kind !== 'rocket') continue;
+    if (b.kind !== 'rocket' && b.kind !== 'chakra' && b.kind !== 'trishul') continue;
     const v = seen(b);
     if (!v) continue;
     ctx.save();
     ctx.translate(v.x, v.y);
-    ctx.rotate(Math.atan2(b.vy, b.vx));
-    ctx.fillStyle = '#c9cbb8';
-    ctx.fillRect(-9, -3, 14, 6);
-    ctx.fillStyle = '#d8442f';
-    ctx.beginPath();
-    ctx.moveTo(5, -3);
-    ctx.lineTo(10, 0);
-    ctx.lineTo(5, 3);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#5b5f52';
-    ctx.fillRect(-11, -5, 4, 10);
+    if (b.kind === 'chakra') {
+      ctx.rotate(G.time * 24);
+      const im = IMG.gun_chakra;
+      if (im && !im.stub && im.width) ctx.drawImage(im, -12, -12, 24, 24);
+    } else if (b.kind === 'trishul') {
+      ctx.rotate(Math.atan2(b.vy, b.vx));
+      const im = IMG.gun_trishul;
+      if (im && !im.stub && im.width) ctx.drawImage(im, -28, -6.5, 36, 13);
+    } else {
+      // Agni Baan blazing fire arrow
+      ctx.rotate(Math.atan2(b.vy, b.vx));
+      ctx.strokeStyle = '#9e5c24';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-22, 0);
+      ctx.lineTo(2, 0);
+      ctx.stroke();
+      ctx.fillStyle = '#ff6a22';
+      ctx.beginPath();
+      ctx.moveTo(10, 0);
+      ctx.quadraticCurveTo(2, -6, -4, -3.5);
+      ctx.quadraticCurveTo(0, 0, -4, 3.5);
+      ctx.quadraticCurveTo(2, 6, 10, 0);
+      ctx.fill();
+      ctx.fillStyle = '#fff098';
+      ctx.beginPath();
+      ctx.ellipse(3, 0, 4, 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -1798,41 +1850,25 @@ function icon(id, x, y, size, col) {
       ctx.moveTo(-3, 9); ctx.quadraticCurveTo(0, 15, 3, 9); ctx.quadraticCurveTo(0, 11, -3, 9);
       ctx.fill();
       break;
-    case 'nade': // grenade body, lever and pin ring
-      ctx.ellipse(0, 3, 7, 8.5, 0, 0, Math.PI * 2);
+    case 'nade': // clay pot / stone throwable glyph
+      ctx.ellipse(0, 2.5, 7, 7.5, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(-3, -6); ctx.lineTo(3, -6); ctx.lineTo(3, -9); ctx.lineTo(-3, -9); ctx.closePath();
+      ctx.moveTo(-4, -5); ctx.lineTo(4, -5); ctx.lineTo(3, -8.5); ctx.lineTo(-3, -8.5); ctx.closePath();
       ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(3, -8); ctx.lineTo(9, -4);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(-6, -9, 2.6, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(-6, 3); ctx.lineTo(6, 3);
-      ctx.stroke();
       break;
-    case 'melee': { // clenched fist, knuckles forward
-      ctx.closePath();
-      const finger = (fx, fy, fw) => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(fx, fy, fw, 4.6, 2.3) : ctx.rect(fx, fy, fw, 4.6); ctx.fill(); };
-      finger(-9, -11, 9);
-      finger(-10, -6, 10);
-      finger(-10, -1, 10);
-      finger(-8.6, 4, 8.4);
+    case 'melee': { // gada mace glyph
       ctx.beginPath();
-      ctx.moveTo(-1, -11); ctx.lineTo(5, -10); ctx.lineTo(10, -3); ctx.lineTo(10, 6);
-      ctx.lineTo(5, 12); ctx.lineTo(-2, 10); ctx.lineTo(-1, -11);
+      ctx.arc(3.5, -3.5, 6.2, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,0.35)';
-      ctx.lineWidth = 1.2;
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
-      ctx.moveTo(-1, -6.3); ctx.lineTo(4, -5.6);
-      ctx.moveTo(-1, -1.3); ctx.lineTo(3.5, -1.4);
-      ctx.moveTo(-1, 3.8); ctx.lineTo(4.5, 3.6);
-      ctx.moveTo(1, -9); ctx.quadraticCurveTo(7, -7, 6.5, 1); // thumb over the fingers
+      ctx.moveTo(-9, 9);
+      ctx.lineTo(-0.5, 0.5);
       ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(-9.5, 9.5, 2.2, 0, Math.PI * 2);
+      ctx.fill();
       break;
     }
     case 'reload': // two circular arrows
@@ -1846,25 +1882,12 @@ function icon(id, x, y, size, col) {
       ctx.moveTo(-8.5, 6); ctx.lineTo(-7.6, 1.6); ctx.lineTo(-3.4, 3.2);
       ctx.stroke();
       break;
-    case 'swap': { // two pistols, one behind the other
-      const pistol = (ox, oy, al) => {
-        ctx.globalAlpha *= al;
-        ctx.beginPath();
-        ctx.moveTo(ox - 9, oy - 6); ctx.lineTo(ox + 9, oy - 6); ctx.lineTo(ox + 9, oy - 1.5);
-        ctx.lineTo(ox - 2, oy - 1.5); ctx.lineTo(ox - 3.5, oy + 7); ctx.lineTo(ox - 8.5, oy + 7);
-        ctx.lineTo(ox - 7, oy - 1.5); ctx.lineTo(ox - 9, oy - 1.5); ctx.closePath();
-        ctx.fill();
-        ctx.globalAlpha /= al;
-      };
-      pistol(3, -4.5, 1);
-      ctx.strokeStyle = 'rgba(0,0,0,0.55)';
-      ctx.lineWidth = 3;
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.beginPath();
-      ctx.moveTo(-11, -2.5); ctx.lineTo(8, -2.5); ctx.lineTo(8, 3); ctx.lineTo(-4, 3); ctx.lineTo(-6, 11); ctx.lineTo(-11, 11); ctx.closePath();
-      ctx.fill();
-      ctx.globalCompositeOperation = 'source-over';
-      pistol(-2, 4.5, 1);
+    case 'swap': { // opposing arrows for weapon swap
+      ctx.moveTo(-9, -4); ctx.lineTo(9, -4); ctx.lineTo(5, -8);
+      ctx.moveTo(9, -4); ctx.lineTo(5, 0);
+      ctx.moveTo(9, 4); ctx.lineTo(-9, 4); ctx.lineTo(-5, 8);
+      ctx.moveTo(-9, 4); ctx.lineTo(-5, 0);
+      ctx.stroke();
       break;
     }
     case 'zoom': // scope reticle

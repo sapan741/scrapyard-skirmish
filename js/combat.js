@@ -244,22 +244,20 @@ export function tryFire(s) {
         life: d.proj === 'flame' ? d.life * rand(0.85, 1.1) : 9,
         dist: 0, range: d.range * (n > 1 ? rand(0.85, 1) : 1),
         owner: s, key: w.key, dmg: d.dmg * (s.bot && d.botMult ? d.botMult : 1), kind: d.proj || 'b',
-        mx, my, // where the shot is drawn from; hits still trace from the shoulder
+        mx, my,
+        hitIds: d.proj === 'chakra' ? new Set() : null,
+        returning: false,
       });
     }
   }
-  if (d.proj === 'flame') fire(mx, my, 1, 6);
-  else {
-    flash(mx, my, ang, d.proj === 'rocket' ? 18 : 12);
-    if (d.proj !== 'rocket' && !d.hitscan) shell(sh.x + Math.cos(ang) * reach * 0.45, sh.y + GUN_VIEW.drop + Math.sin(ang) * reach * 0.45 - 2, s.facing);
-    if (d.proj === 'rocket') smoke(mx, my, 3, 10);
-  }
+  if (d.proj === 'flame' || d.proj === 'rocket') flash(mx, my, ang, d.proj === 'rocket' ? 16 : 10);
+  else if (!d.hitscan) sparks(mx, my, 2, '#ffe08a', 80);
+  if (d.proj === 'rocket') smoke(mx, my, 3, 10);
   const kick = d.kick * (s.dual ? 0.6 : 1);
   s.vx -= Math.cos(ang) * kick;
   if (!s.onGround) s.vy -= Math.sin(ang) * kick * 0.6;
   const isP = s === G.player;
   Snd.play(d.snd, isP ? 1 : volAt(mx, my) * 0.75, mx);
-  if (isP && d.proj !== 'rocket' && d.proj !== 'flame' && !d.hitscan && Math.random() < 0.5) Snd.play('shell', 0.8, mx);
   if (isP) G.shake = Math.max(G.shake, d.shake);
 }
 
@@ -321,10 +319,10 @@ export function hurt(v, dmg, a, key, o = {}) {
 }
 
 export function weaponLabel(key) {
-  if (key === 'melee') return 'Melee';
+  if (key === 'melee') return 'Gada';
   if (key === 'fall') return 'Fell';
-  if (key === 'burn') return 'Flamer';
-  if (key === 'toxic') return 'Sludge';
+  if (key === 'burn') return 'Agni Shwas';
+  if (key === 'toxic') return 'Mist';
   if (NADES[key]) return NADES[key].name;
   if (WEAPONS[key]) return WEAPONS[key].name;
   return String(key);
@@ -441,12 +439,12 @@ export function melee(s) {
   if (target) {
     const v = target;
     const c = center(v);
-    // full power: one punch is a kill, and the body flies off the fist
     v.vx = dir * 620;
     v.vy = Math.min(v.vy, -300);
     hurt(v, v.hp + 1000, s, 'melee', {});
-    // small impact ring where the fist lands, no muzzle-like flash
-    particle({ type: 'ring', x: c.x - dir * 8, y: c.y - 6, vx: 0, vy: 0, life: 0.16, size: 22, color: '#ffffff', g: 0 });
+    // Gold shockwave where the gada lands
+    particle({ type: 'ring', x: c.x - dir * 8, y: c.y - 6, vx: 0, vy: 0, life: 0.22, size: 34, color: '#ffd25a', g: 0 });
+    sparks(c.x - dir * 8, c.y - 6, 8, '#ffd25a', 220);
     if (s === G.player || v === G.player) G.hitStop = 0.09;
     shakeAt(c.x, c.y, 7);
     if (G.hooks.buzz && (s === G.player || v === G.player)) G.hooks.buzz('heavy', 0);
@@ -506,9 +504,26 @@ export function updateBullets(dt) {
       b.vx *= 1 - 1.5 * dt;
       b.vy *= 1 - 1.5 * dt;
     }
+    if (b.kind === 'chakra') {
+      if (!b.returning && b.dist >= b.range * 0.5) {
+        b.returning = true;
+        b.hitIds && b.hitIds.clear();
+        b.vx = -b.vx;
+        b.vy = -b.vy;
+      } else if (b.returning && b.owner && b.owner.alive) {
+        const oc = center(b.owner);
+        const dxo = oc.x - b.x;
+        const dyo = oc.y - b.y;
+        const distO = Math.hypot(dxo, dyo);
+        if (distO < 22) { B.splice(i, 1); continue; }
+        const spC = Math.hypot(b.vx, b.vy) || WEAPONS.chakra.speed;
+        b.vx = (dxo / distO) * spC;
+        b.vy = (dyo / distO) * spC;
+      }
+    }
     if (b.life <= 0 || b.dist >= b.range) {
       if (b.kind === 'rocket') explode(b.x, b.y, b.owner, 'rocket');
-      else if (b.kind === 'b' && b.dist >= b.range) sparks(b.x, b.y, 2, '#d8d2c0', 60);
+      else if ((b.kind === 'b' || b.kind === 'trishul' || b.kind === 'chakra') && b.dist >= b.range) sparks(b.x, b.y, 2, '#d8c89a', 60);
       B.splice(i, 1);
       continue;
     }
@@ -525,6 +540,7 @@ export function updateBullets(dt) {
     let hitS = null;
     for (const s of G.soldiers) {
       if (!s.alive || s === b.owner || !isEnemy(b.owner, s)) continue;
+      if (b.hitIds && b.hitIds.has(s.id)) continue;
       const t = segRect(b.x, b.y, dx, dy, s.x, s.y, s.w, s.h);
       if (t >= 0 && t < tHit) { tHit = t; hitS = s; }
     }
@@ -543,11 +559,26 @@ export function updateBullets(dt) {
           if (flame) { hitS.burnT = Math.max(hitS.burnT, 1.6); hitS.burnBy = b.owner; }
           if (b.owner) b.owner.hits++;
           hurt(hitS, b.dmg * (head ? d.headMult || 1.5 : 1), b.owner, b.key, { head, silent: flame, kx: b.vx * 0.02, ky: 0 });
-          if (!flame) sparks(hx, hy, 4, hitS.color, 180);
+          if (!flame) sparks(hx, hy, 4, '#ffd25a', 180);
+          if (b.kind === 'chakra') {
+            b.hitIds.add(hitS.id);
+            b.x = hx; b.y = hy;
+            continue;
+          }
         }
       } else if (b.kind === 'rocket') explode(bx, by, b.owner, 'rocket');
       else if (b.kind === 'flame') smoke(bx, by, 1, 6);
-      else { const sp2 = Math.hypot(b.vx, b.vy) || 1; impact(bx, by, -b.vx / sp2, -b.vy / sp2); decal(hx, hy, 'hole', b.key === 'sniper' ? 4 : 2.6); }
+      else if (b.kind === 'chakra') {
+        if (!b.returning) {
+          b.returning = true;
+          b.hitIds && b.hitIds.clear();
+          b.vx = -b.vx;
+          b.vy = -b.vy;
+          b.x = bx; b.y = by;
+          sparks(hx, hy, 4, '#ffd25a', 140);
+          continue;
+        }
+      } else { sparks(bx, by, 3, '#c8b898', 110); }
       B.splice(i, 1);
       continue;
     }

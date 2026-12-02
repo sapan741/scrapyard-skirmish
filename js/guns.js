@@ -5,15 +5,18 @@ import { IMG } from './sprites.js';
 
 // grip: where the hand holds the gun, as a fraction of the image width and height
 export const GUN_ART = {
-  pistol: { img: 'gun_pistol', grip: [0.279, 0.485] },
-  smg: { img: 'gun_smg', grip: [0.497, 0.543] },
-  assault: { img: 'gun_assault', grip: [0.342, 0.53] },
-  akm: { img: 'gun_akm', grip: [0.333, 0.515] },
-  shotgun: { img: 'gun_shotgun', grip: [0.182, 0.509] },
-  sniper: { img: 'gun_sniper', grip: [0.332, 0.591] },
-  rocket: { img: 'gun_rocket', grip: [0.579, 0.603] },
-  flamer: { img: 'gun_flamer', grip: [0.141, 0.556] },
-  rail: { img: 'gun_rail', grip: [0.324, 0.58] },
+  pistol: { img: 'gun_pistol', grip: [0.283, 0.585] },
+  smg: { img: 'gun_smg', grip: [0.398, 0.500] },
+  assault: { img: 'gun_assault', grip: [0.396, 0.500] },
+  akm: { img: 'gun_akm', grip: [0.393, 0.500] },
+  shotgun: { img: 'gun_shotgun', grip: [0.328, 0.532] },
+  sniper: { img: 'gun_sniper', grip: [0.375, 0.500] },
+  rocket: { img: 'gun_rocket', grip: [0.369, 0.500] },
+  flamer: { img: 'gun_flamer', grip: [0.284, 0.520] },
+  chakra: { img: 'gun_chakra', grip: [0.500, 0.500] },
+  trishul: { img: 'gun_trishul', grip: [0.344, 0.500] },
+  gada: { img: 'gun_gada', grip: [0.232, 0.500] },
+  rail: { img: 'gun_rail', grip: [0.388, 0.500] },
 };
 
 // Whole gun fitted into a box and centred, at full image quality (for prompts and buttons).
