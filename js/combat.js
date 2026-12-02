@@ -1,7 +1,7 @@
 import { G, cam, message } from './state.js';
 import { BODY, MATCH, WEAPONS, NADES, NADE_TYPES, SKILL, MELEE, GUN_VIEW } from './config.js';
 import { rand, pick } from './util.js';
-import { segRect, rayWall, los, overlapSolid, boxPhys } from './physics.js';
+import { segRect, rayWall, los, overlapSolid, boxPhys, pointInSolid } from './physics.js';
 import { Snd } from './audio.js';
 import { sparks, smoke, fire, debris, shell, flash, explosionFx, gasBurstFx, shakeAt, particle, decal, impact } from './fx.js';
 
@@ -509,6 +509,21 @@ export function throwNade(s) {
   Snd.play('throw', s === G.player ? 0.8 : volAt(s.x, s.y) * 0.5, s.x);
 }
 
+// Rockets that hit a wall close to where they were fired bounce off it instead of
+// blowing up in the shooter's face; further out they explode on contact as before.
+const ROCKET_BOUNCE_RANGE = 240;
+const ROCKET_BOUNCES = 2;
+function wallNormal(x, y) {
+  let nx = 0;
+  let ny = 0;
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2;
+    if (pointInSolid(x + Math.cos(a) * 9, y + Math.sin(a) * 9)) { nx -= Math.cos(a); ny -= Math.sin(a); }
+  }
+  const l = Math.hypot(nx, ny);
+  return l ? [nx / l, ny / l] : null;
+}
+
 export function updateBullets(dt) {
   const B = G.bullets;
   for (let i = B.length - 1; i >= 0; i--) {
@@ -558,7 +573,23 @@ export function updateBullets(dt) {
           hurt(hitS, b.dmg * (head ? d.headMult || 1.5 : 1), b.owner, b.key, { head, silent: flame, kx: b.vx * 0.02, ky: 0 });
           if (!flame) sparks(hx, hy, 4, hitS.color, 180);
         }
-      } else if (b.kind === 'rocket') explode(bx, by, b.owner, 'rocket');
+      } else if (b.kind === 'rocket') {
+        const n = b.dist < ROCKET_BOUNCE_RANGE && (b.bounces || 0) < ROCKET_BOUNCES ? wallNormal(hx, hy) : null;
+        if (n) {
+          const dot = b.vx * n[0] + b.vy * n[1];
+          b.vx = (b.vx - 2 * dot * n[0]) * 0.75;
+          b.vy = (b.vy - 2 * dot * n[1]) * 0.75;
+          b.x = bx + n[0] * 3;
+          b.y = by + n[1] * 3;
+          b.bounces = (b.bounces || 0) + 1;
+          b.mx = null; // drawn where it really is from now on
+          b.my = null;
+          sparks(hx, hy, 8, '#ffd27a', 260);
+          Snd.play('bounce', volAt(hx, hy), hx);
+          continue;
+        }
+        explode(bx, by, b.owner, 'rocket');
+      }
       else if (b.kind === 'flame') smoke(bx, by, 1, 6);
       else { const sp2 = Math.hypot(b.vx, b.vy) || 1; impact(bx, by, -b.vx / sp2, -b.vy / sp2); decal(hx, hy, 'hole', b.key === 'sniper' ? 4 : 2.6); }
       B.splice(i, 1);
