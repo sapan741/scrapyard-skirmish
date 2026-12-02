@@ -1219,7 +1219,7 @@ function drawProjectiles() {
     ctx.rotate(n.type === 'prox' && n.stuck ? 0 : n.spin);
     const im = IMG[`nade_${n.type}`];
     if (im && !im.stub && im.width) {
-      const nh = n.type === 'prox' ? 14 : 19;
+      const nh = n.type === 'prox' ? 7 : 9.5; // half size
       const nw = (im.width / im.height) * nh;
       ctx.drawImage(im, -nw / 2, -nh / 2, nw, nh);
     }
@@ -1334,6 +1334,21 @@ function drawParticles() {
       const im = dark && IMG[`smoke${(p.seed * SMOKE_FRAMES) | 0}`];
       if (im && !im.stub && im.width) spriteAt(im, p.x, p.y, (p.seed || 0) * 6.28, s, s);
       else ctx.drawImage(softSprite(rgb, rgb), p.x - s / 2, p.y - s / 2, s, s);
+    } else if (p.type === 'dirt') {
+      // dirt and smoke cloud: swells as it rises, darker in the middle, then thins out
+      const age = 1 - k;
+      const rad = p.size * (0.7 + age * 1.3);
+      const a = Math.min(1, k * 1.8) * 0.85;
+      const soft = softSprite(p.rgb, 'dirt' + p.rgb);
+      ctx.globalAlpha = a;
+      ctx.drawImage(soft, p.x - rad, p.y - rad, rad * 2, rad * 2);
+      ctx.drawImage(soft, p.x - rad * 0.7, p.y - rad * 0.7, rad * 1.4, rad * 1.4);
+      const im = IMG[`smoke${((p.seed || 0) * SMOKE_FRAMES) | 0}`];
+      if (im && !im.stub && im.width) {
+        ctx.globalAlpha = a * 0.3;
+        spriteAt(im, p.x, p.y, (p.seed || 0) * 6.28 + age * 0.6, rad * 1.7, rad * 1.7);
+      }
+      ctx.globalAlpha = 1;
     } else if (p.type === 'puff') {
       // inked blast puff: grows, cools from white-hot to smoke, then fades
       const age = 1 - k;
