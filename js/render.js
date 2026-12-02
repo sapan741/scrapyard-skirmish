@@ -4,6 +4,7 @@ import { formatTime, clamp } from './util.js';
 import { rayWall, boxPhys } from './physics.js';
 import { curW, shoulder, weaponLabel, jetNozzles, isEnemy, nadeLaunch, nadeToThrow } from './combat.js';
 import { standings } from './game.js';
+import { trainingView } from './training.js';
 import { layoutButtons, sticks, STICK_R, isBtnDown, setHudButtons, mouseState, controlLayout, controls, hudBoxes } from './input.js';
 import { drawTerrain } from './terrain.js';
 import { drawGunSprite, drawGunFit, GUN_ART } from './guns.js';
@@ -1563,14 +1564,14 @@ function drawTopCenter(hud) {
   const { W } = view;
   const B = hudBoxes();
   const T = B.T;
-  const label = G.mode === 'surv' ? `Wave ${G.wave}` : formatTime(G.clock);
-  const pw = G.mode === 'surv' ? 96 : 76;
+  const label = G.mode === 'surv' ? `Wave ${G.wave}` : G.mode === 'train' ? 'Training' : formatTime(G.clock);
+  const pw = G.mode === 'surv' || G.mode === 'train' ? 96 : 76;
   // on phones the boxes fill the top centre, so the clock moves to the top-right corner
   const cx = G.touch ? W - view.safe.r - 14 - pw / 2 : W / 2;
   const ph = 28;
   hudPanel(cx - pw / 2, T, pw, ph, 7);
   hud.push({ id: 'board', x: cx - pw / 2, y: T, w: pw, h: ph });
-  const urgent = G.mode !== 'surv' && G.clock < 30;
+  const urgent = G.mode !== 'surv' && G.mode !== 'train' && G.clock < 30;
   text(label, cx, T + ph / 2 + 1, 17, urgent ? HP_RED : '#ffffff', 'center', 900, true);
 }
 
@@ -2128,11 +2129,12 @@ export function renderHUD() {
   if (!G.player) return;
   const hud = [];
   drawHurt();
-  drawEnemyArrows();
+  if (G.mode !== 'train') drawEnemyArrows();
   drawTopLeft(hud);
   drawTopCenter(hud);
-  drawFeed(view.safe.t + Math.max(104, view.H * 0.27));
+  if (G.mode !== 'train') drawFeed(view.safe.t + Math.max(104, view.H * 0.27));
   drawWeaponPanel(hud);
+  if (G.mode === 'train') drawTraining(hud);
   drawMessages();
   drawDeath();
   drawTouch();
@@ -2140,6 +2142,95 @@ export function renderHUD() {
   drawHitmarker();
   drawBoard();
   setHudButtons(hud);
+}
+
+// Training overlay: the lesson card, a bouncing marker on the goal and a ring on the control to use.
+function wrapLines(str, size, maxW) {
+  ctx.font = `600 ${Math.round(size * 1.12)}px ${BODY_FONT}`;
+  const out = [];
+  let line = '';
+  for (const word of str.split(' ')) {
+    const tryLine = line ? line + ' ' + word : word;
+    if (ctx.measureText(tryLine).width > maxW && line) { out.push(line); line = word; } else line = tryLine;
+  }
+  if (line) out.push(line);
+  return out;
+}
+
+function drawTraining(hud) {
+  const tv = trainingView();
+  if (!tv) return;
+  const { W, H } = view;
+  const B = hudBoxes();
+  const pulse = 0.5 + 0.5 * Math.sin(G.time * 6);
+
+  // lesson card under the top boxes
+  const cw = Math.min(G.touch ? 430 : 520, W - 40);
+  const lines = wrapLines(tv.hint, 15, cw - 28);
+  const ch = 38 + lines.length * 20;
+  const cx = W / 2 - cw / 2;
+  const cy = B.T + B.h + (G.touch ? 40 : 14);
+  ctx.fillStyle = 'rgba(20,26,32,0.78)';
+  rr(cx, cy, cw, ch, 10);
+  ctx.fill();
+  ctx.strokeStyle = tv.passed ? '#7dff9a' : '#f2a93b';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  text(`${tv.n} / ${tv.of}`, cx + 14, cy + 17, 13, '#f2a93b', 'left', 800, 'none');
+  text(tv.title, cx + 62, cy + 17, 18, '#ffffff', 'left', 900, 'none');
+  lines.forEach((l, i) => text(l, cx + 14, cy + 40 + i * 20, 15, '#dfe6ec', 'left', 600, 'none'));
+  // progress dots along the bottom edge of the card
+  for (let i = 0; i < tv.of; i++) {
+    ctx.fillStyle = i < tv.n - 1 || (i === tv.n - 1 && tv.passed) ? '#7dff9a' : i === tv.n - 1 ? '#f2a93b' : 'rgba(255,255,255,0.25)';
+    ctx.beginPath();
+    ctx.arc(cx + cw - 14 - (tv.of - 1 - i) * 11, cy + 17, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // goal marker in the world: a bouncing arrow, held inside the screen
+  if (tv.mark) {
+    let sx = W / 2 + (tv.mark.x - cam.x) * cam.scale;
+    let sy = H / 2 + (tv.mark.y - cam.y) * cam.scale - 26 - pulse * 8;
+    sx = clamp(sx, 30, W - 30);
+    sy = clamp(sy, cy + ch + 24, H - 30);
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.beginPath();
+    ctx.moveTo(-13, -16);
+    ctx.lineTo(13, -16);
+    ctx.lineTo(13, -2);
+    ctx.lineTo(22, -2);
+    ctx.lineTo(0, 18);
+    ctx.lineTo(-22, -2);
+    ctx.lineTo(-13, -2);
+    ctx.closePath();
+    ctx.fillStyle = '#f2a93b';
+    ctx.fill();
+    ctx.strokeStyle = '#2e2f2e';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // ring the control the lesson is about
+  if (!tv.ctrl) return;
+  ctx.strokeStyle = `rgba(242,169,59,${0.55 + 0.45 * pulse})`;
+  ctx.lineWidth = 4;
+  const hb = hud.find((b) => b.id === tv.ctrl);
+  if (hb) {
+    rr(hb.x - 4, hb.y - 4, hb.w + 8, hb.h + 8, 10);
+    ctx.stroke();
+    return;
+  }
+  if (!G.touch) return;
+  let id = tv.ctrl;
+  if (controls().swap && (id === 'stickL' || id === 'stickR')) id = id === 'stickL' ? 'stickR' : 'stickL';
+  const L = controlLayout();
+  const c = L[id];
+  if (!c || (id === 'pick' && !G.pickPrompt)) return;
+  ctx.beginPath();
+  ctx.arc(c.x, c.y, c.r + 8 + pulse * 6, 0, Math.PI * 2);
+  ctx.stroke();
 }
 
 export { weaponLabel, BODY };

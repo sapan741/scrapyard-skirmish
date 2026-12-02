@@ -137,3 +137,41 @@ export async function signOutCloud() {
   try { localStorage.removeItem('ssk_google'); } catch (e) { /* ignore */ }
   await fb.A.signOut(fb.auth);
 }
+
+// Feedback and crash reports: one short note per player per minute (the security rules
+// refuse a second one in the same minute), with the version and device for context.
+export async function report(kind, text, version) {
+  if (!state.enabled) return false;
+  try {
+    const { F, db, auth } = await loadSdk();
+    const u = auth.currentUser;
+    if (!u) return false;
+    const id = `${u.uid}_${Math.floor(Date.now() / 60000)}`;
+    await F.setDoc(F.doc(db, 'reports', id), {
+      kind, uid: u.uid, text: String(text).slice(0, 2000), version: String(version).slice(0, 20),
+      device: `${navigator.userAgent} | ${screen.width}x${screen.height}`.slice(0, 300), at: F.serverTimestamp(),
+    });
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+// Delete the player's account: the cloud save first, then the sign-in itself. A fresh
+// guest account starts afterwards so the game keeps working.
+export async function deleteAccount() {
+  if (!state.enabled) return;
+  const { A, F, db, auth } = await loadSdk();
+  const u = auth.currentUser;
+  if (!u) return;
+  await F.deleteDoc(F.doc(db, 'players', u.uid));
+  try {
+    await A.deleteUser(u);
+  } catch (e) {
+    if (e && e.code === 'auth/requires-recent-login' && !u.isAnonymous) {
+      await A.reauthenticateWithPopup(u, new A.GoogleAuthProvider());
+      await A.deleteUser(u);
+    } else throw e;
+  }
+  try { localStorage.removeItem('ssk_google'); } catch (e) { /* ignore */ }
+}

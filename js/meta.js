@@ -39,6 +39,7 @@ const DEFAULT = {
   passXp: 0,
   passClaimed: [],
   colors: [],
+  trained: false,
   savedAt: 0,
 };
 
@@ -129,6 +130,19 @@ export function weaponStats(key) {
 
 // Apply a finished match. Returns what was earned for the results screen.
 export function applyMatch(res) {
+  if (res.mode === 'train') {
+    // a one-time reward for finishing training; replays give nothing and count as no match
+    const first = !P.trained;
+    const before = levelInfo().level;
+    const xp = first ? 100 : 0;
+    const coins = first ? 150 : 0;
+    P.trained = true;
+    P.xp += xp;
+    P.passXp += xp;
+    P.coins += coins;
+    save();
+    return { xp, coins, won: true, levelUp: levelInfo().level > before ? levelInfo().level : 0 };
+  }
   const me = res.rows.find((r) => r.you) || { kills: 0, deaths: 0, shots: 0, hits: 0, streak: 0 };
   let won = false;
   if (res.mode === 'ffa') won = res.rows[0] && res.rows[0].you;

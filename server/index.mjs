@@ -25,7 +25,49 @@ const server = http.createServer((req, res) => {
   res.end('Scrapyard Skirmish game server\n');
 });
 
-const wss = new WebSocketServer({ server, maxPayload: 4096, perMessageDeflate: false });
+// ---------- abuse limits ----------
+// Only the game app may connect: the Android and iPhone apps load from localhost inside
+// their web view. Websites anywhere else are turned away. Extra origins can be allowed
+// with ALLOWED_ORIGINS (comma separated) for testing.
+const EXTRA_ORIGINS = new Set(String(process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean));
+function originOk(origin) {
+  if (!origin) return false;
+  if (EXTRA_ORIGINS.has(origin)) return true;
+  try {
+    const u = new URL(origin);
+    return ['https:', 'http:', 'capacitor:', 'ionic:'].includes(u.protocol) && (u.hostname === 'localhost' || u.hostname === '127.0.0.1');
+  } catch (e) {
+    return false;
+  }
+}
+const MAX_PER_IP = +process.env.MAX_PER_IP || 4;
+const perIp = new Map();
+const ipOf = (req) => String(req.headers['fly-client-ip'] || req.socket.remoteAddress || '?');
+
+// Token buckets: game input arrives about 30 times a second, everything else is rare.
+function bucket(rate, burst) {
+  let tokens = burst;
+  let last = Date.now();
+  return () => {
+    const now = Date.now();
+    tokens = Math.min(burst, tokens + ((now - last) / 1000) * rate);
+    last = now;
+    if (tokens < 1) return false;
+    tokens -= 1;
+    return true;
+  };
+}
+
+const wss = new WebSocketServer({
+  server,
+  maxPayload: 2048,
+  perMessageDeflate: false,
+  verifyClient: ({ origin, req }, done) => {
+    if (!originOk(origin)) { done(false, 403, 'Forbidden'); return; }
+    if ((perIp.get(ipOf(req)) || 0) >= MAX_PER_IP) { done(false, 429, 'Too many connections'); return; }
+    done(true);
+  },
+});
 
 function makeCode() {
   for (let n = 0; n < 50; n++) {
@@ -116,13 +158,25 @@ function leaveRoom(p) {
   pushRoom(room);
 }
 
-wss.on('connection', (ws) => {
+wss.on('connection', (ws, req) => {
+  const ip = ipOf(req);
+  perIp.set(ip, (perIp.get(ip) || 0) + 1);
+  ws.on('close', () => { const n = (perIp.get(ip) || 1) - 1; if (n > 0) perIp.set(ip, n); else perIp.delete(ip); });
   const p = { pid: nextPid++, ws, name: 'Player', color: COLORS[0], loadout: 'assault', room: null, inMatch: false, alive: true };
+  const inputOk = bucket(60, 90);
+  const otherOk = bucket(4, 10);
+  let dropped = 0;
+  let lastCreate = 0;
   ws.on('pong', () => { p.alive = true; });
   ws.on('message', (raw) => {
     let m;
     try { m = JSON.parse(raw); } catch (e) { return; }
     if (!m || typeof m.t !== 'string') return;
+    // flood guard: drop excess messages, and cut off a client that keeps flooding
+    if (!(m.t === 'in' ? inputOk() : otherOk())) {
+      if (++dropped > 300) ws.terminate();
+      return;
+    }
     const room = p.room;
     switch (m.t) {
       case 'in':
@@ -137,6 +191,8 @@ wss.on('connection', (ws) => {
         if (room) pushRoom(room);
         break;
       case 'create': {
+        if (Date.now() - lastCreate < 3000) break; // one new room every few seconds per player
+        lastCreate = Date.now();
         if (room) leaveRoom(p);
         if (rooms.size >= MAX_ROOMS) { send(ws, { t: 'err', msg: 'Server is full. Try again soon.' }); break; }
         const code = makeCode();

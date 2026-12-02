@@ -351,7 +351,7 @@ export function kill(v, a, key, head) {
   if (G.feed.length > 6) G.feed.shift();
 
   const pw = v.weapons[0];
-  if (pw && pw.key !== 'pistol' && (pw.mag > 0 || pw.res !== 0)) {
+  if (pw && !v.dummy && pw.key !== 'pistol' && (pw.mag > 0 || pw.res !== 0)) {
     G.drops.push({ key: pw.key, mag: pw.mag, res: pw.res, x: v.x + v.w / 2, y: v.y + 12, vx: v.vx * 0.3 + rand(-60, 60), vy: -220, life: 20 });
   }
   G.corpses.push({ x: v.x + v.w / 2, y: v.y + v.h / 2, vx: v.vx * 0.5 + rand(-80, 80), vy: -260, rot: 0, vr: rand(-7, 7), color: v.color, t: 4 });

@@ -47,7 +47,7 @@ No ads. No real-money purchases. No account needed.
 
 **App category:** Game > Action
 **Tags (pick up to 5 in Play Console):** Action, Shooter, Arcade, Offline, Casual
-**Contact email:** your email address (Play Console requires one; it is shown on the store page)
+**Contact email:** saxenasapan9@gmail.com
 **Website:** https://sapan741.github.io/scrapyard-skirmish/
 **Privacy policy URL:** https://sapan741.github.io/scrapyard-skirmish/privacy.html
 

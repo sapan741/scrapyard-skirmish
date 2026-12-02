@@ -81,6 +81,7 @@ export function resetWorld() {
   G.hurtFlash = 0;
   G.showBoard = false;
   G.paused = false;
+  G.train = null;
 }
 
 export function message(text, color = '#fff', dur = 1.6, size = 28) {

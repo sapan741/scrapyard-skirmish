@@ -57,7 +57,7 @@
       <div class="stage"><canvas id="hero"></canvas></div>
       <div class="side right">
         <button class="tile" id="daily-tile" type="button"><canvas id="tile-crate"></canvas><span id="daily-label">Free reward</span><em id="daily-badge" class="badge">FREE</em></button>
-        <button class="tile" type="button" id="help-btn"><span class="tile-q">?</span><span>How to play</span></button>
+        <button class="tile" type="button" id="help-btn"><span class="tile-q">?</span><span>Training</span><em id="train-badge" class="badge hidden">NEW</em></button>
       </div>
     </div>
 
@@ -184,7 +184,11 @@
       <h3 class="set-head">General</h3>
       <div class="opt"><span>Sound</span><div class="seg"><button id="menu-mute" type="button" class="on">On</button></div></div>
       <div class="opt"><span>Progress</span><div class="seg"><button id="reset-progress" type="button">Reset progress</button></div></div>
-      <p class="foot-note">Version <span id="version"></span>. Progress is saved on this device.</p>
+      <h3 class="set-head">Help and privacy</h3>
+      <div class="opt"><span>Found a problem?</span><div class="seg"><button id="open-feedback" type="button" class="on">Send feedback</button></div></div>
+      <div class="opt"><span>Privacy</span><div class="seg"><button id="open-privacy" type="button">Privacy policy</button></div></div>
+      <div class="opt"><span>Account</span><div class="seg"><button id="delete-account" type="button">Delete account and data</button></div></div>
+      <p class="foot-note">Version <span id="version"></span>. Progress is saved on this device and backed up to your account.</p>
     </div>
   </div>
 
@@ -196,6 +200,18 @@
       <div class="ed-row"><span>Opacity</span><div class="ed-pair"><button id="ed-op-down" type="button">-</button><button id="ed-op-up" type="button">+</button></div></div>
       <div class="ed-actions"><button id="ed-reset" type="button" class="ed-reset">Reset</button><button id="ed-cancel" type="button">Cancel</button><button id="ed-save" type="button" class="ed-save">Save</button></div>
       <small id="ed-hint">Drag controls to move them. Tap one to select it.</small>
+    </div>
+  </div>
+
+  <div id="feedback" class="help-pop hidden" role="dialog" aria-label="Send feedback">
+    <div class="panel fb-panel">
+      <h3>Send feedback</h3>
+      <p class="fb-note">Tell us what went wrong or what you would like. Your game version and phone model are sent with it.</p>
+      <textarea id="fb-text" maxlength="1000" rows="5" placeholder="What happened?"></textarea>
+      <div class="acct-row">
+        <button id="fb-send" class="act buy" type="button">Send</button>
+        <button id="fb-cancel" class="act done" type="button">Cancel</button>
+      </div>
     </div>
   </div>
 
@@ -224,6 +240,7 @@
   <div id="mappick" class="help-pop hidden" role="dialog" aria-label="Choose a map">
     <div class="panel map-panel">
       <h3>Choose a map</h3>
+      <button id="map-train" class="map-train" type="button" hidden>New here? Learn the controls in 2 minutes. <b>Start training</b></button>
       <div class="map-list" id="map-list"></div>
       <button id="mappick-close" class="big" type="button">Cancel</button>
     </div>

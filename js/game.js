@@ -1,6 +1,7 @@
 import { G, cam, view, resetWorld, message } from './state.js';
 import { SPEEDS, ONLINE_SPEED, PHYS, BODY, MATCH, WEAPONS, BOT_NAMES, FFA_COLORS, TEAM_COLORS, SURV_COLOR, SURV_POOL, NADES, NADE_TYPES, BOT_PACE, BOT_JET, RETIRED, zoomOf } from './config.js';
-import { MAPS } from './maps.js';
+import { MAPS, TRAINING } from './maps.js';
+import { startTraining, updateTraining } from './training.js';
 import { clamp, approach, shuffle, pick, store, lerp } from './util.js';
 import { moveBody, overlapSolid } from './physics.js';
 import { Snd } from './audio.js';
@@ -177,7 +178,7 @@ export function startMatch(settings) {
   resetWorld();
   G.settings = settings;
   G.mode = settings.mode;
-  G.map = MAPS[+settings.map] || MAPS[0];
+  G.map = G.mode === 'train' ? TRAINING : MAPS[+settings.map] || MAPS[0];
   G.solids = G.map.solids;
   G.spots = G.map.spots.map((s) => ({ ...s, active: true, timer: 0 }));
   G.clock = MATCH.time;
@@ -211,7 +212,8 @@ export function startMatch(settings) {
     }
   }
   for (const s of G.soldiers) spawnSoldier(s);
-  if (G.mode === 'surv') startWave(1);
+  if (G.mode === 'train') startTraining();
+  else if (G.mode === 'surv') startWave(1);
   else message(G.mode === 'ffa' ? `DEATHMATCH  -  FIRST TO ${MATCH.ffaLimit}` : `TEAM DEATHMATCH  -  FIRST TO ${MATCH.tdmLimit}`, '#ffffff', 2.4, 24);
 
   cam.x = player.x;
@@ -302,6 +304,10 @@ export function startNetMatch(cfg) {
 }
 
 function onKill(v, a) {
+  if (G.mode === 'train') {
+    if (v !== G.player) v.respawnT = Infinity; // targets and the practice bot stay down
+    return;
+  }
   if (G.mode === 'surv') {
     if (v !== G.player) v.respawnT = Infinity;
     else {
@@ -321,7 +327,7 @@ G.hooks.onKill = onKill;
 
 export function standings() {
   return G.soldiers
-    .filter((s) => G.mode !== 'surv' || s === G.player)
+    .filter((s) => (G.mode !== 'surv' && G.mode !== 'train') || s === G.player)
     .slice()
     .sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
 }
@@ -346,6 +352,8 @@ export function endMatch() {
   } else if (G.mode === 'tdm') {
     const { A, B } = G.teamScore;
     res.winner = A === B ? 'Draw' : A > B ? 'Red team wins' : 'Blue team wins';
+  } else if (G.mode === 'train') {
+    res.winner = 'Training complete';
   } else {
     const best = store.get('survBest', 0);
     if (G.score > best) store.set('survBest', G.score);
@@ -365,12 +373,13 @@ export function update(realDt) {
     dt *= 0.35;
   }
   G.time += dt;
-  if (G.mode !== 'surv' && !G.ending) {
+  if (G.mode !== 'surv' && G.mode !== 'train' && !G.ending) {
     G.clock -= realDt;
     if (G.clock <= 0) { G.clock = 0; G.ending = 1.5; }
   }
 
-  for (const s of G.soldiers) if (s.bot && s.alive) botThink(s, dt);
+  for (const s of G.soldiers) if (s.bot && s.alive && !s.dummy) botThink(s, dt);
+  if (G.mode === 'train') updateTraining(dt);
   for (const s of G.soldiers) updateSoldier(s, dt);
   updateBullets(dt);
   updateNades(dt);

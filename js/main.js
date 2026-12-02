@@ -1,5 +1,5 @@
 import { G, view, cam } from './state.js';
-import { PLAYER_COLORS } from './config.js';
+import { PLAYER_COLORS, VERSION } from './config.js';
 import { store, escapeHtml } from './util.js';
 import { Snd } from './audio.js';
 import { startMatch, update, frameTimers, updateCamera } from './game.js';
@@ -76,8 +76,9 @@ function tryFullscreen() {
     .catch(() => {});
 }
 
-function play() {
+function play(mode) {
   online = false;
+  const m = typeof mode === 'string' ? mode : settings.mode;
   Music.play('battle');
   $('again').textContent = 'Play again';
   Snd.init();
@@ -89,7 +90,8 @@ function play() {
   show('pause', false);
   G.touch = matchMedia('(pointer: coarse)').matches;
   settings.loadout = profile().loadout;
-  startMatch({ ...settings, map: settings.map || '0' });
+  startMatch({ ...settings, mode: m, map: settings.map || '0' });
+  $('again').textContent = m === 'train' ? 'Play a match' : 'Play again';
 }
 
 function toMenu() {
@@ -138,7 +140,7 @@ G.hooks.onEnd = (res) => {
 };
 
 $('resume').addEventListener('click', () => setPaused(false));
-$('restart').addEventListener('click', () => { show('pause', false); play(); });
+$('restart').addEventListener('click', () => { show('pause', false); play(G.mode === 'train' ? 'train' : undefined); });
 $('quit').addEventListener('click', toMenu);
 
 $('again').addEventListener('click', () => {
@@ -230,7 +232,7 @@ function drawMenuBackdrop(t) {
 initNative();
 settings.loadout = profile().loadout;
 ensureControls(settings);
-initUI({ settings, save: saveSettings, onPlay: play, onMute: syncMute, cloud: Cloud });
+initUI({ settings, save: saveSettings, onPlay: play, onTrain: () => play('train'), onMute: syncMute, cloud: Cloud });
 
 // ---------- online ----------
 let online = false; // the last match was an online one
@@ -273,6 +275,35 @@ if (document.fonts && document.fonts.load) {
 }
 bindInput(canvas);
 requestAnimationFrame(frame);
+
+// Crash reports: the first few distinct errors of a session, sent at most once a minute.
+const crashSeen = new Set();
+let crashQueue = [];
+let crashSentAt = 0;
+function noteCrash(msg, stack) {
+  if (!msg || msg === 'Script error.' || crashSeen.size >= 5) return;
+  const key = String(msg).slice(0, 160);
+  if (crashSeen.has(key)) return;
+  crashSeen.add(key);
+  crashQueue.push(`${key}\n${String(stack || '').slice(0, 600)}\nstate=${G.state} mode=${G.mode} map=${G.map ? G.map.name : '-'}`);
+  flushCrashes();
+}
+function flushCrashes() {
+  if (!crashQueue.length) return;
+  const wait = 61000 - (Date.now() - crashSentAt);
+  if (wait > 0) { setTimeout(flushCrashes, wait); return; }
+  const text = crashQueue.join('\n---\n');
+  crashQueue = [];
+  crashSentAt = Date.now();
+  Cloud.report('crash', text, VERSION);
+}
+window.addEventListener('error', (e) => noteCrash(e.message, e.error && e.error.stack));
+window.addEventListener('unhandledrejection', (e) => {
+  const r = e.reason;
+  // network hiccups from the cloud save are not crashes
+  if (r && typeof r.code === 'string' && /unavailable|network|deadline/i.test(r.code)) return;
+  noteCrash(r && r.message ? r.message : String(r), r && r.stack);
+});
 
 // Browsers only allow audio after a tap: unlock on the first one and start the music then.
 document.addEventListener('pointerdown', () => { Snd.init(); Music.resume(); }, { passive: true });
