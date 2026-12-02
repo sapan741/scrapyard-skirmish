@@ -2,6 +2,13 @@
 // Each gun lists its viewBox size and the hand grip point; tools/render-guns.mjs turns
 // these into the PNG sprites the game draws.
 import * as assault from './guns/assault.mjs';
+import * as pistol from './guns/pistol.mjs';
+import * as smg from './guns/smg.mjs';
+import * as shotgun from './guns/shotgun.mjs';
+import * as sniper from './guns/sniper.mjs';
+import * as rocket from './guns/rocket.mjs';
+import * as flamer from './guns/flamer.mjs';
+import { lighten } from './guns/tone.mjs';
 
 const O = '#16181d'; // outline
 const M = { base: '#4b5462', hi: '#7c8798', lo: '#323843' };
@@ -147,6 +154,18 @@ export const GUNS = {
     ].join(''),
   },
 };
+
+// Detailed art for the current weapon set replaces the older simple drawings above.
+const art = (m, tag, fn = 'draw') => ({ w: m.W, h: m.H, grip: m.GRIP, svg: () => lighten(m[fn](tag)) });
+Object.assign(GUNS, {
+  assault: art(assault, 'as', 'carbine'),
+  pistol: art(pistol, 'ps'),
+  smg: art(smg, 'sm'),
+  shotgun: art(shotgun, 'sg'),
+  sniper: art(sniper, 'sn'),
+  rocket: art(rocket, 'rk'),
+  flamer: art(flamer, 'fl'),
+});
 
 export function svgOf(key) {
   const g = GUNS[key];

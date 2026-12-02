@@ -1,4 +1,4 @@
-export const VERSION = '3.26.1';
+export const VERSION = '3.27.0';
 
 export const PHYS = {
   GRAV: 1375,
@@ -43,10 +43,10 @@ export const WEAPONS = {
   pistol: { name: 'Pistol', dmg: 20, rate: 0.26, mag: 12, reserve: -1, spread: 0.03, speed: 1500, life: 0.6, auto: false, reload: 1.0, len: 14, kick: 20, rank: 0, pref: 320, range: 700, snd: 'pistol', color: '#c9d1d9', shake: 1 },
   smg: { name: 'SMG', dmg: 10, rate: 0.065, mag: 32, reserve: 128, spread: 0.09, speed: 1450, life: 0.45, auto: true, reload: 1.3, len: 20, kick: 10, rank: 2, pref: 260, range: 560, snd: 'smg', color: '#8e9aa6', shake: 0.8 },
   assault: { name: 'Assault', dmg: 15, rate: 0.11, mag: 30, reserve: 120, spread: 0.045, speed: 1700, life: 0.7, auto: true, reload: 1.6, len: 28, kick: 14, rank: 4, pref: 360, range: 1000, snd: 'rifle', color: '#6f7d58', shake: 1.2 },
-  shotgun: { name: 'Shotgun', dmg: 11, pellets: 7, rate: 0.8, mag: 6, reserve: 24, spread: 0.2, speed: 1300, life: 0.28, auto: false, reload: 1.9, len: 26, kick: 140, rank: 3, pref: 120, range: 340, snd: 'shotgun', color: '#7a5a3a', shake: 3 },
+  shotgun: { name: 'Shotgun', dmg: 11, pellets: 7, rate: 0.8, mag: 6, reserve: 24, spread: 0.2, speed: 1300, life: 0.28, auto: false, reload: 1.9, len: 30, kick: 140, rank: 3, pref: 120, range: 340, snd: 'shotgun', color: '#7a5a3a', shake: 3 },
   sniper: { name: 'Sniper', dmg: 95, headMult: 2, rate: 1.25, mag: 5, reserve: 15, spread: 0.004, speed: 3200, life: 0.8, auto: false, reload: 2.2, len: 38, kick: 90, rank: 4, pref: 700, range: 2600, snd: 'sniper', color: '#3f4a3c', shake: 3, zoom: true },
   rocket: { name: 'Rocket', dmg: 90, splash: 115, rate: 1.1, mag: 1, reserve: 5, spread: 0.01, speed: 720, life: 2.2, auto: false, reload: 1.7, len: 32, kick: 120, rank: 5, pref: 450, range: 1300, snd: 'rocket', color: '#55613f', shake: 2, proj: 'rocket' },
-  flamer: { name: 'Flamer', dmg: 5, rate: 0.035, mag: 120, reserve: 120, spread: 0.16, speed: 520, life: 0.42, auto: true, reload: 2.0, len: 28, kick: 4, rank: 2, pref: 130, range: 240, snd: 'flame', color: '#a0532d', shake: 0.3, proj: 'flame' },
+  flamer: { name: 'Flamer', dmg: 5, rate: 0.035, mag: 120, reserve: 120, spread: 0.16, speed: 520, life: 0.42, auto: true, reload: 2.0, len: 34, kick: 4, rank: 2, pref: 130, range: 240, snd: 'flame', color: '#a0532d', shake: 0.3, proj: 'flame' },
   rail: { name: 'Railgun', dmg: 70, headMult: 1.6, rate: 0.95, mag: 4, reserve: 12, spread: 0, auto: false, reload: 2.0, len: 34, kick: 100, rank: 4, pref: 600, range: 1700, snd: 'rail', color: '#2f6f86', shake: 2.5, hitscan: true },
 };
 
@@ -84,9 +84,12 @@ export const TEAM_NAMES = { A: 'Red', B: 'Blue' };
 export const SURV_COLOR = '#8f9aa5';
 
 // Weapons bots may start a survival wave with, unlocked by wave number.
+// Weapons kept in the code but not offered in the game for now.
+export const RETIRED = ['rail'];
+
 export const SURV_POOL = [
   [1, ['pistol', 'smg']],
   [2, ['shotgun', 'assault']],
   [4, ['sniper', 'flamer']],
-  [6, ['rocket', 'rail']],
+  [6, ['rocket']],
 ];

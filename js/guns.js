@@ -5,13 +5,13 @@ import { IMG } from './sprites.js';
 
 // grip: where the hand holds the gun, as a fraction of the image width and height
 export const GUN_ART = {
-  pistol: { img: 'gun_pistol', grip: [0.288, 0.475] },
-  smg: { img: 'gun_smg', grip: [0.368, 0.5] },
+  pistol: { img: 'gun_pistol', grip: [0.279, 0.485] },
+  smg: { img: 'gun_smg', grip: [0.497, 0.543] },
   assault: { img: 'gun_assault', grip: [0.342, 0.53] },
-  shotgun: { img: 'gun_shotgun', grip: [0.352, 0.533] },
-  sniper: { img: 'gun_sniper', grip: [0.348, 0.571] },
-  rocket: { img: 'gun_rocket', grip: [0.422, 0.56] },
-  flamer: { img: 'gun_flamer', grip: [0.256, 0.44] },
+  shotgun: { img: 'gun_shotgun', grip: [0.182, 0.509] },
+  sniper: { img: 'gun_sniper', grip: [0.332, 0.591] },
+  rocket: { img: 'gun_rocket', grip: [0.579, 0.603] },
+  flamer: { img: 'gun_flamer', grip: [0.141, 0.556] },
   rail: { img: 'gun_rail', grip: [0.324, 0.58] },
 };
 

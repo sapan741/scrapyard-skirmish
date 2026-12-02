@@ -1,6 +1,6 @@
 // Player progression saved on the device: XP, level, rank, coins, unlocks, loadout and career stats.
 import { store } from './util.js';
-import { WEAPONS } from './config.js';
+import { WEAPONS, RETIRED } from './config.js';
 
 export const RANKS = [
   'Recruit', 'Private', 'Private First Class', 'Corporal', 'Sergeant', 'Staff Sergeant',
@@ -14,7 +14,7 @@ export const PRICES = { smg: 0, assault: 0, shotgun: 250, flamer: 400, sniper: 6
 export const CATEGORIES = [
   { id: 'handguns', name: 'Handguns', keys: ['pistol'] },
   { id: 'smgs', name: 'SMGs', keys: ['smg'] },
-  { id: 'rifles', name: 'Rifles', keys: ['assault', 'rail'] },
+  { id: 'rifles', name: 'Rifles', keys: ['assault'] },
   { id: 'shotguns', name: 'Shotguns', keys: ['shotgun'] },
   { id: 'snipers', name: 'Snipers', keys: ['sniper'] },
   { id: 'special', name: 'Special', keys: ['rocket', 'flamer'] },
@@ -43,6 +43,7 @@ const DEFAULT = {
 };
 
 let P = Object.assign({}, DEFAULT, store.get('profile', {}));
+if (RETIRED.includes(P.loadout)) P.loadout = 'assault';
 if (!Array.isArray(P.unlocked)) P.unlocked = DEFAULT.unlocked.slice();
 if (!Array.isArray(P.passClaimed)) P.passClaimed = [];
 if (!Array.isArray(P.colors)) P.colors = [];
@@ -59,6 +60,7 @@ const save = () => {
 // Replace the whole profile (used when the cloud copy is newer).
 export function loadProfile(data) {
   P = Object.assign({}, DEFAULT, data || {});
+  if (RETIRED.includes(P.loadout)) P.loadout = 'assault';
   if (!Array.isArray(P.unlocked)) P.unlocked = DEFAULT.unlocked.slice();
   if (!Array.isArray(P.passClaimed)) P.passClaimed = [];
   if (!Array.isArray(P.colors)) P.colors = [];
@@ -161,7 +163,7 @@ export const PASS_COLORS = ['#e8564a', '#3d8bf0', '#ffffff', '#9aa3ad', '#2e3238
 export const PASS = (() => {
   const tiers = [];
   let ci = 0;
-  const weapons = { 5: 'shotgun', 10: 'sniper', 15: 'rail', 20: 'rocket' };
+  const weapons = { 5: 'shotgun', 10: 'sniper', 20: 'rocket' };
   for (let t = 1; t <= 20; t++) {
     if (weapons[t]) tiers.push({ tier: t, kind: 'weapon', key: weapons[t] });
     else if (t % 3 === 0 && ci < PASS_COLORS.length) tiers.push({ tier: t, kind: 'color', color: PASS_COLORS[ci++] });

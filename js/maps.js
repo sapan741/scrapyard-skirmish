@@ -112,7 +112,7 @@ const jungle = build({
     [mid, 600, 'weapon', 'sniper'], [mid, 1570, 'weapon', 'rocket'], [mid - 120, 1000, 'health'],
     [560, 1100, 'weapon', 'shotgun'], [W - 560, 1100, 'weapon', 'smg'],
     [980, 800, 'weapon', 'assault'], [W - 980, 800, 'weapon', 'assault'],
-    [1300, 500, 'weapon', 'rail'], [W - 1300, 500, 'weapon', 'flamer'],
+    [1300, 500, 'weapon', 'shotgun'], [W - 1300, 500, 'weapon', 'flamer'],
     ...[[180, 1200, 'health'], [820, 1400, 'ammo'], [1660, 1570, 'ammo']].flatMap(([x, y, k]) => [[x, y, k], [W - x, y, k]]),
   ],
 });
