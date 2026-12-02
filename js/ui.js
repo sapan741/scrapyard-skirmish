@@ -15,6 +15,8 @@ const SCREENS = ['loading', 'menu', 'armory', 'pass', 'profile', 'settings', 'ed
 let current = 'loading';
 let settings = null;
 let onPlay = null;
+let onTrain = null;
+const PRIVACY_URL = 'https://sapan741.github.io/scrapyard-skirmish/privacy.html';
 let saveSettings = () => {};
 let activeTab = 'rifles';
 
@@ -139,6 +141,7 @@ export function tickUI(t) {
 // ---------- lobby ----------
 function refreshLobby() {
   const P = profile();
+  $('train-badge').classList.toggle('hidden', !!P.trained);
   const L = levelInfo();
   $('pc-name').textContent = settings.name || 'Player';
   $('pc-rank').textContent = L.rank;
@@ -324,6 +327,7 @@ function renderAccount(st) {
 export function initUI(opts) {
   settings = opts.settings;
   onPlay = opts.onPlay;
+  onTrain = opts.onTrain;
   saveSettings = opts.save;
 
   document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { Snd.init(); Snd.play('ui', 0.8); showScreen(b.dataset.go); }));
@@ -346,7 +350,8 @@ export function initUI(opts) {
     if (got) { Snd.play('pickup', 1); toast(`+${got} coins`); } else toast('Next reward tomorrow');
     refreshLobby();
   });
-  $('help-btn').addEventListener('click', () => $('help').classList.remove('hidden'));
+  $('help-btn').addEventListener('click', () => { Snd.init(); Snd.play('ui', 0.8); onTrain(); });
+  $('map-train').addEventListener('click', () => { $('mappick').classList.add('hidden'); onTrain(); });
   $('help-close').addEventListener('click', () => $('help').classList.add('hidden'));
 
   $('armory-tabs').addEventListener('click', (e) => {
@@ -462,6 +467,40 @@ export function initUI(opts) {
 
   $('menu-mute').addEventListener('click', () => { Snd.setMuted(!Snd.muted); syncSettings(); opts.onMute && opts.onMute(); });
   let resetArmed = false;
+  // help and privacy
+  $('open-feedback').addEventListener('click', () => { $('fb-text').value = ''; $('feedback').classList.remove('hidden'); });
+  $('fb-cancel').addEventListener('click', () => $('feedback').classList.add('hidden'));
+  $('fb-send').addEventListener('click', async () => {
+    const t = $('fb-text').value.trim();
+    if (t.length < 3) { toast('Write a few words first'); return; }
+    $('fb-send').disabled = true;
+    const ok = opts.cloud ? await opts.cloud.report('feedback', t, VERSION) : false;
+    $('fb-send').disabled = false;
+    if (ok) { $('feedback').classList.add('hidden'); toast('Thanks! Feedback sent.'); } else toast('Could not send. Check your connection and try again in a minute.');
+  });
+  $('open-privacy').addEventListener('click', () => window.open(PRIVACY_URL, '_blank'));
+  let delArmed = false;
+  $('delete-account').addEventListener('click', async (e) => {
+    if (!delArmed) {
+      delArmed = true;
+      e.target.textContent = 'Tap again: this deletes everything';
+      setTimeout(() => { delArmed = false; e.target.textContent = 'Delete account and data'; }, 4000);
+      return;
+    }
+    delArmed = false;
+    e.target.textContent = 'Deleting...';
+    try {
+      if (opts.cloud) await opts.cloud.deleteAccount();
+      resetProgress();
+      settings.loadout = profile().loadout;
+      saveSettings();
+      toast('Account and data deleted');
+    } catch (err) {
+      toast('Could not delete. Check your connection and try again.');
+    }
+    e.target.textContent = 'Delete account and data';
+  });
+
   $('reset-progress').addEventListener('click', (e) => {
     if (!resetArmed) {
       resetArmed = true;
@@ -623,6 +662,7 @@ function openMapPick() {
     });
     list.appendChild(b);
   });
+  $('map-train').hidden = !!profile().trained;
   $('mappick').classList.remove('hidden');
 }
 

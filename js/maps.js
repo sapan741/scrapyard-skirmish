@@ -299,3 +299,23 @@ const factory = build({
 });
 
 export const MAPS = [jungle, canyon, rooftops, factory];
+
+// ---------- Training ground: one flat lane, left to right, one lesson per stop ----------
+// Not in the map picker; the training mode loads it directly.
+export const TRAIN = { w: 2400, h: 1000, ground: 860, tower: [700, 860, 730], wall: [1560, 1600, 770], gun: 1390 };
+export const TRAINING = build({
+  name: 'Training Ground',
+  w: TRAIN.w,
+  h: TRAIN.h,
+  skyTop: 300,
+  sky: ['#bfd3d8', '#d3e1e2', '#e3ecea'],
+  theme: { jungle: true, far: '#a9b8bd', mid: '#97b380', detail: '#7f9c6c', windows: false, vignette: 0.06 },
+  shapes: [
+    { pts: groundPoly(0, TRAIN.w, TRAIN.h + 10, (x) => TRAIN.ground + 3 * Math.sin(x / 70)) },
+    { pts: [[TRAIN.tower[0], TRAIN.ground + 20], [TRAIN.tower[0], TRAIN.tower[2]], [TRAIN.tower[1], TRAIN.tower[2]], [TRAIN.tower[1], TRAIN.ground + 20]], crust: 'metal' },
+    { pts: [[TRAIN.wall[0], TRAIN.ground + 20], [TRAIN.wall[0], TRAIN.wall[2]], [TRAIN.wall[1], TRAIN.wall[2]], [TRAIN.wall[1], TRAIN.ground + 20]], crust: 'metal' },
+  ],
+  planks: [],
+  spawns: [[120, 820], [380, 820], [1000, 820], [1300, 820], [1900, 820]],
+  spots: [[TRAIN.gun, 830, 'weapon', 'shotgun']],
+});

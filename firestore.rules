@@ -2,12 +2,26 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
     // Each player can read and write only their own save, and only in the expected shape.
+    // They can also delete it (Settings, Delete account and data).
     match /players/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
-      allow write: if request.auth != null && request.auth.uid == uid
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['profile', 'name', 'color', 'savedAt', 'updated', 'v'])
         && request.resource.data.name is string && request.resource.data.name.size() <= 12
         && request.resource.data.profile is map;
+    }
+    // Feedback and crash reports: write-only for players. The document id is the player's
+    // id plus the current minute, and existing reports can't be overwritten, so each
+    // player can send at most one report a minute. Read them in the Firebase console.
+    match /reports/{id} {
+      allow create: if request.auth != null
+        && id.matches(request.auth.uid + '_[0-9]+')
+        && request.resource.data.keys().hasOnly(['kind', 'uid', 'text', 'version', 'device', 'at'])
+        && request.resource.data.kind in ['feedback', 'crash']
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.text is string && request.resource.data.text.size() <= 2000
+        && request.resource.data.version is string && request.resource.data.version.size() <= 20
+        && request.resource.data.device is string && request.resource.data.device.size() <= 300;
     }
     match /{document=**} {
       allow read, write: if false;
