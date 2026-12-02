@@ -364,3 +364,14 @@
 .map-card canvas { width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; display: block; }
 .map-card b { font-size: 18px; }
 .map-card small { opacity: 0.8; }
+
+/* modes hidden for now take no space; the rest share the row */
+.mode[hidden] { display: none; }
+.modes { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
+.tile[hidden] { display: none; }
+
+/* character choice on the profile page */
+.chars { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 6px 0 8px; }
+.chars button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 6px 6px; min-width: 58px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.25); background: rgba(10,20,30,0.35); color: #fff; font: inherit; font-size: 12px; cursor: pointer; }
+.chars button.on { border-color: #f2a93b; box-shadow: 0 0 0 2px rgba(242,169,59,0.35); }
+.chars canvas { width: 44px; height: 44px; }

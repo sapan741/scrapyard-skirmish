@@ -90,7 +90,7 @@ function run(mode, map, bots, seconds, autopilot) {
   return { kills, ended };
 }
 
-for (const map of [0]) {
+for (const map of MAPS.keys()) {
   run('ffa', map, 5, 240, true);
   run('tdm', map, 7, 240, true);
   run('surv', map, 0, 240, true);

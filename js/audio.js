@@ -19,7 +19,7 @@ const GUNS = {
     mech: [[0.045, 3400, 0.07, 0.015], [0.075, 2600, 0.05, 0.012]],
   },
   smg: {
-    crack: [6800, 0.22, 0.016], body: [3800, 0.3, 0.04, 1500], thump: [300, 120, 0.15, 0.035],
+    crack: [6800, 0.3, 0.016], body: [3600, 0.42, 0.045, 1400], thump: [280, 110, 0.24, 0.04],
     ring: [4200, 0.035, 0.03], tail: [1400, 0.05, 0.14], echo: [],
     mech: [[0.022, 1900, 0.06, 0.012]],
   },
@@ -276,12 +276,14 @@ export const Snd = {
     const n = 1 - far * 0.6;
     switch (key) {
       case 'pistol': // firm slap with a tick
-        this.noiseHit(o, 'lowpass', 1100, 0.32 * v, 0.06, t, 1);
-        this.tone(o, 'triangle', 1700, 1300, 0.12 * v * n, 0.035, t);
+        this.noiseHit(o, 'lowpass', 1100, 0.8 * v, 0.06, t, 1);
+        this.tone(o, 'sine', 200, 90, 0.35 * v, 0.06, t);
+        this.tone(o, 'triangle', 1700, 1300, 0.25 * v * n, 0.035, t);
         break;
       case 'smg': // light, fast ticks
-        this.noiseHit(o, 'bandpass', 1800, 0.2 * v, 0.035, t, 1.4);
-        this.tone(o, 'square', 2400, 2000, 0.05 * v * n, 0.02, t);
+        this.noiseHit(o, 'bandpass', 1500, 0.65 * v, 0.04, t, 1.2);
+        this.tone(o, 'sine', 230, 110, 0.25 * v, 0.045, t);
+        this.tone(o, 'square', 2400, 2000, 0.1 * v * n, 0.02, t);
         break;
       case 'assault': // solid thud with a sharp edge
         this.noiseHit(o, 'lowpass', 800, 0.4 * v, 0.08, t, 1);
@@ -299,8 +301,8 @@ export const Snd = {
         this.tone(o, 'triangle', 2900, 2700, 0.1 * v * n, 0.2, t + 0.01);
         break;
       case 'flamer': // sizzle
-        this.noiseHit(o, 'highpass', 4200, 0.12 * v, 0.12, t, 0.6);
-        this.noiseHit(o, 'bandpass', 900, 0.08 * v, 0.08, t, 1.5);
+        this.noiseHit(o, 'highpass', 4200, 0.3 * v, 0.12, t, 0.6);
+        this.noiseHit(o, 'bandpass', 900, 0.2 * v, 0.08, t, 1.5);
         break;
       case 'rail': // electric zap through the body
         this.tone(o, 'sawtooth', 1800, 300, 0.16 * v, 0.12, t);
@@ -460,16 +462,31 @@ export const Snd = {
           this.tone(o, 'triangle', 1900, 1500, 0.1 * v, 0.04, t);
           break;
         }
+        case 'tick': {
+          // hit marker: a tiny bright click, dry and centred
+          const o = this.out(0, 0);
+          this.tone(o, 'square', 3200, 2600, 0.16 * v, 0.025, t);
+          this.noiseHit(o, 'highpass', 6000, 0.2 * v, 0.018, t, 0.7);
+          break;
+        }
+        case 'heart': {
+          // low heartbeat: lub-dub
+          const o = this.out(0, 0);
+          this.tone(o, 'sine', 70, 42, 0.5 * v, 0.12, t);
+          this.tone(o, 'sine', 62, 38, 0.36 * v, 0.11, t + 0.17);
+          break;
+        }
         case 'headshot': {
           const o = this.out(pan, 0.3);
-          this.tone(o, 'sine', 2600, 2500, 0.16 * v, 0.25, t);
-          this.tone(o, 'triangle', 3900, 3800, 0.06 * v, 0.18, t);
+          this.noiseHit(o, 'highpass', 5000, 0.25 * v, 0.02, t, 0.7);
+          this.tone(o, 'sine', 2600, 2500, 0.34 * v, 0.25, t);
+          this.tone(o, 'triangle', 3900, 3800, 0.14 * v, 0.18, t);
           break;
         }
         case 'hurt': {
           const o = this.out(0, 0);
-          this.noiseHit(o, 'lowpass', 600, 0.28 * v, 0.09, t, 1.2);
-          this.tone(o, 'sine', 160, 90, 0.18 * v, 0.12, t);
+          this.noiseHit(o, 'lowpass', 600, 0.5 * v, 0.09, t, 1.2);
+          this.tone(o, 'sine', 160, 90, 0.35 * v, 0.12, t);
           break;
         }
         case 'kill': {
@@ -486,15 +503,25 @@ export const Snd = {
         }
         case 'death': {
           const o = this.out(pan, 0.4);
-          this.noiseHit(o, 'lowpass', 700, 0.4 * v, 0.3, t, 0.8, 200);
-          this.tone(o, 'sawtooth', 220, 55, 0.15 * v, 0.35, t);
+          this.tone(o, 'sine', 140, 40, 0.6 * v, 0.3, t);
+          this.noiseHit(o, 'lowpass', 700, 0.8 * v, 0.3, t, 0.8, 200);
+          this.tone(o, 'sawtooth', 220, 55, 0.25 * v, 0.35, t);
           break;
         }
-        case 'throw': { const o = this.out(pan, 0.1); this.noiseHit(o, 'bandpass', 1400, 0.22 * v, 0.14, t, 1.5, 700); break; }
+        case 'throw': { const o = this.out(pan, 0.1); this.noiseHit(o, 'bandpass', 1400, 0.6 * v, 0.14, t, 1.5, 700); this.tone(o, 'square', 2600, 2400, 0.06 * v, 0.02, t); break; }
         case 'bounce': { const o = this.out(pan, 0.15); this.tone(o, 'triangle', 420, 300, 0.12 * v, 0.05, t); this.noiseHit(o, 'bandpass', 1200, 0.08 * v, 0.03, t, 2); break; }
         case 'beep': { const o = this.out(pan, 0.2); this.tone(o, 'square', 1800, 1800, 0.12 * v, 0.07, t); this.tone(o, 'square', 1800, 1800, 0.12 * v, 0.07, t + 0.12); break; }
         case 'gas': { const o = this.out(pan, 0.4); this.noiseHit(o, 'highpass', 2200, 0.3 * v, 1.0, t, 0.5); break; }
-        case 'punch': { const o = this.out(pan, 0.2); this.tone(o, 'sine', 120, 45, 0.6 * v, 0.16, t); this.noiseHit(o, 'lowpass', 1400, 0.5 * v, 0.1, t, 1); this.noiseHit(o, 'highpass', 3500, 0.15 * v, 0.03, t, 0.7); break; }
+        case 'punch': {
+          // fist connect: chest thump, skin slap, a little crunch
+          const o = this.out(pan, 0.2);
+          this.tone(o, 'sine', 130, 42, 0.7 * v, 0.17, t);
+          this.noiseHit(o, 'bandpass', 950, 0.55 * v, 0.07, t, 1.2);
+          this.noiseHit(o, 'lowpass', 1400, 0.45 * v, 0.1, t, 1);
+          this.noiseHit(o, 'highpass', 3500, 0.2 * v, 0.025, t + 0.004, 0.7);
+          this.noiseHit(o, 'bandpass', 2200, 0.12 * v, 0.04, t + 0.03, 3, 1200);
+          break;
+        }
         case 'melee': { const o = this.out(pan, 0.1); this.noiseHit(o, 'bandpass', 2600, 0.3 * v, 0.09, t, 1.5, 900); this.tone(o, 'sine', 140, 70, 0.15 * v, 0.08, t + 0.05); break; }
         case 'spawn': { const o = this.out(pan, 0.4); this.tone(o, 'sine', 300, 900, 0.1 * v, 0.25, t); this.noiseHit(o, 'bandpass', 3000, 0.06 * v, 0.2, t, 1, 800); break; }
         case 'ignite': { const o = this.out(pan, 0.2); this.noiseHit(o, 'bandpass', 700, 0.3 * v, 0.2, t, 0.8, 1400); this.tone(o, 'sawtooth', 100, 60, 0.08 * v, 0.12, t); break; }

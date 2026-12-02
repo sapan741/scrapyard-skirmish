@@ -61,8 +61,8 @@ function startMatch(room) {
   const bots = Math.max(0, Math.min(MAX_PLAYERS - players.length, room.cfg.bots));
   const w = new Worker(new URL('./room-worker.mjs', import.meta.url), {
     workerData: {
-      mode: room.cfg.mode, bots, skill: room.cfg.skill, time: room.cfg.time,
-      players: players.map((p) => ({ pid: p.pid, name: p.name, color: p.color, loadout: p.loadout })),
+      mode: room.cfg.mode, map: room.cfg.map, bots, skill: room.cfg.skill, time: room.cfg.time,
+      players: players.map((p) => ({ pid: p.pid, name: p.name, color: p.color, loadout: p.loadout, skin: p.skin })),
     },
   });
   room.worker = w;
@@ -132,6 +132,7 @@ wss.on('connection', (ws) => {
         p.name = clean(m.name, 12) || 'Player';
         p.color = /^#[0-9a-f]{6}$/i.test(m.color) ? m.color : COLORS[0];
         p.loadout = clean(m.loadout, 10) || 'assault';
+        p.skin = clean(m.skin, 12) || null;
         send(ws, { t: 'hi', pid: p.pid });
         if (room) pushRoom(room);
         break;
@@ -140,7 +141,7 @@ wss.on('connection', (ws) => {
         if (rooms.size >= MAX_ROOMS) { send(ws, { t: 'err', msg: 'Server is full. Try again soon.' }); break; }
         const code = makeCode();
         if (!code) { send(ws, { t: 'err', msg: 'Could not create a room.' }); break; }
-        const r = { code, host: p.pid, players: new Map(), worker: null, roster: null, cfg: { mode: 'ffa', bots: 3, skill: 1, time: 300 } };
+        const r = { code, host: p.pid, players: new Map(), worker: null, roster: null, cfg: { mode: 'ffa', map: 0, bots: 3, skill: 1, time: 300 } };
         rooms.set(code, r);
         r.players.set(p.pid, p);
         p.room = r;
@@ -161,6 +162,7 @@ wss.on('connection', (ws) => {
       case 'cfg':
         if (!room || room.host !== p.pid || room.worker) break;
         if (m.mode === 'ffa' || m.mode === 'tdm') room.cfg.mode = m.mode;
+        if (Number.isFinite(m.map)) room.cfg.map = Math.max(0, Math.min(9, m.map | 0));
         if (Number.isFinite(m.bots)) room.cfg.bots = Math.max(0, Math.min(9, m.bots | 0));
         if (Number.isFinite(m.skill)) room.cfg.skill = Math.max(0, Math.min(2, m.skill | 0));
         if (Number.isFinite(m.time)) room.cfg.time = Math.max(120, Math.min(900, m.time | 0));

@@ -1,5 +1,5 @@
 import { G, cam, view } from './state.js';
-import { WEAPONS, NADE_TYPES } from './config.js';
+import { WEAPONS, NADE_TYPES, zoomOf } from './config.js';
 import { clamp } from './util.js';
 import { curW, shoulder, nearWeapon } from './combat.js';
 
@@ -30,6 +30,11 @@ export function hudBoxes() {
   const h = 48;
   const healthW = Math.max(160, Math.min(230, W * 0.21));
   const gunW = Math.max(190, Math.min(270, W * 0.25));
+  if (G.touch) {
+    const gap = 12;
+    const x0 = W / 2 - (healthW + gap + gunW) / 2;
+    return { T, h, healthX: x0, healthW, gunX: x0 + healthW + gap, gunW };
+  }
   return { T, h, healthX: safe.l + 8, healthW, gunX: W - safe.r - 8 - gunW, gunW };
 }
 
@@ -38,13 +43,14 @@ function baseLayout() {
   const u = Math.min(H, W * 0.5);
   const top = safe.t;
   const big = Math.max(34, u * 0.11);
+  const small = Math.max(24, u * 0.075);
   const B = hudBoxes();
   return {
-    stickL: { x: Math.max(safe.l + STICK_R + 18, W * 0.15), y: H * 0.69, r: STICK_R, stick: true },
-    stickR: { x: Math.min(W - safe.r - STICK_R - 18, W * 0.845), y: H * 0.69, r: STICK_R, stick: true },
-    nade: { x: B.healthX + B.healthW + 14 + big, y: top + big + 6, r: big },
-    melee: { x: B.gunX - 14 - big, y: top + big + 6, r: big },
-    zoom: { x: W - safe.r - 34, y: B.T + B.h + 36, r: Math.max(22, u * 0.06) },
+    stickL: { x: Math.max(safe.l + STICK_R + 18, W * 0.165), y: H * 0.75, r: STICK_R, stick: true },
+    stickR: { x: Math.min(W - safe.r - STICK_R - 18, W * 0.83), y: H * 0.75, r: STICK_R, stick: true },
+    nade: { x: W * 0.285, y: H * 0.86, r: small },
+    melee: { x: W * 0.69, y: H * 0.86, r: small },
+    zoom: { x: Math.max(safe.l + 34, W * 0.14), y: top + Math.max(34, H * 0.12), r: Math.max(24, u * 0.07) },
     pick: { x: W / 2, y: H - safe.b - Math.max(48, H * 0.17), r: Math.max(30, u * 0.085) },
   };
 }
@@ -66,7 +72,7 @@ export function layoutButtons() {
   const L = controlLayout();
   const p = G.player;
   const w = p && curW(p);
-  const hasZoom = !!(w && WEAPONS[w.key].zoom);
+  const hasZoom = !!(w && zoomOf(w.key) > 1);
   buttons = [
     { id: 'nade', ...L.nade, label: 'NADE' },
     { id: 'melee', ...L.melee, label: 'MELEE' },
@@ -139,11 +145,13 @@ export function bindInput(canvas) {
       pressAction(b.id);
       return;
     }
-    const st = { id: e.pointerId, ox: x, oy: y, x, y };
     const Lh = controlLayout();
     const split = (Lh.stickL.x + Lh.stickR.x) / 2;
-    if (x < split && !sticks.L) { st.r = Lh.stickL.r; sticks.L = st; }
-    else if (x >= split && !sticks.R) { st.r = Lh.stickR.r; sticks.R = st; }
+    // fixed sticks: the base never moves; the knob follows the thumb from the base centre
+    // a touch only grabs a stick if it lands on or near it
+    const near = (h) => Math.hypot(x - h.x, y - h.y) < h.r * 2.4;
+    if (x < split && !sticks.L && near(Lh.stickL)) sticks.L = { id: e.pointerId, ox: Lh.stickL.x, oy: Lh.stickL.y, x, y, r: Lh.stickL.r };
+    else if (x >= split && !sticks.R && near(Lh.stickR)) sticks.R = { id: e.pointerId, ox: Lh.stickR.x, oy: Lh.stickR.y, x, y, r: Lh.stickR.r };
   }, { passive: false });
 
   canvas.addEventListener('pointermove', (e) => {
@@ -153,10 +161,6 @@ export function bindInput(canvas) {
       const st = sticks[k];
       if (st && st.id === e.pointerId) {
         st.x = x; st.y = y;
-        // Floating stick: drag the origin along if the thumb travels past the rim.
-        const dx = x - st.ox, dy = y - st.oy, d = Math.hypot(dx, dy);
-        const SR = st.r || STICK_R;
-        if (d > SR * 1.6) { st.ox = x - (dx / d) * SR * 1.6; st.oy = y - (dy / d) * SR * 1.6; }
       }
     }
   }, { passive: true });
@@ -267,7 +271,7 @@ export function readPlayerInput() {
     look.y = clamp((mouse.y - view.H / 2) / cam.scale * 0.3, -160, 160);
   } else if (G.touch) {
     const w = curW(p);
-    const far = w && WEAPONS[w.key].zoom && cam.zoom ? 420 : 170;
+    const far = w && cam.zoom ? 170 + (zoomOf(w.key) - 1) * 300 : 170;
     look.x = Math.cos(p.aim) * far * Math.max(0.35, lastAimMag);
     look.y = Math.sin(p.aim) * far * 0.6 * Math.max(0.35, lastAimMag);
   }

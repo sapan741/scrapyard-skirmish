@@ -2,9 +2,13 @@
 // Outside a browser (headless tests, game server) every entry is a blank stand-in.
 const BASE = 'assets/sprites/';
 
-export const SKINS = ['trooper', 'player', 'adventurer', 'female', 'zombie'];
-// Skins drawn as our own vector art, rendered at 4x; their images report their rig size.
-const HD_SKINS = ['trooper'];
+// Characters players can choose (our own vector art, rendered at 4x) and the skins bots wear.
+export const CHARS = ['trooper', 'ranger', 'ghost', 'viper', 'frost'];
+export const CHAR_NAMES = { trooper: 'Trooper', ranger: 'Ranger', ghost: 'Ghost', viper: 'Viper', frost: 'Frost' };
+export const BOT_SKINS = ['player', 'adventurer', 'female', 'zombie'];
+export const SKINS = [...CHARS, ...BOT_SKINS];
+// HD skins' images report their rig size.
+const HD_SKINS = CHARS;
 const HD = 4;
 const PARTS = ['head', 'head_hurt', 'head_focus', 'body_front', 'arm', 'hand', 'leg'];
 

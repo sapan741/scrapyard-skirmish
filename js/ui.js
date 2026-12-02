@@ -4,7 +4,8 @@ import { MAPS } from './maps.js';
 import { WEAPONS, PLAYER_COLORS, VERSION } from './config.js';
 import { escapeHtml } from './util.js';
 import { Snd } from './audio.js';
-import { drawHero, drawGunIcon } from './render.js';
+import { drawHero, drawGunIcon, setMenuSkin } from './render.js';
+import { IMG, CHARS, CHAR_NAMES } from './sprites.js';
 import { DEFAULT_CONTROLS, controlLayout } from './input.js';
 import { profile, levelInfo, isUnlocked, unlock, equip, PRICES, CATEGORIES, weaponStats, dailyReady, claimDaily, resetProgress, PASS, passInfo, claimTier, claimAllTiers } from './meta.js';
 
@@ -208,9 +209,10 @@ function renderProfile() {
   const acc = P.shots ? `${Math.round((100 * P.hits) / P.shots)}%` : '-';
   const rows = [
     ['Matches', P.matches], ['Wins', P.wins], ['Kills', P.kills], ['Deaths', P.deaths],
-    ['K/D', kd], ['Accuracy', acc], ['Best streak', P.bestStreak], ['Survival best', P.survBest],
+    ['K/D', kd], ['Accuracy', acc], ['Best streak', P.bestStreak],
   ];
   $('pf-stats').innerHTML = rows.map(([l, v]) => `<div class="stat"><small>${l}</small><b>${escapeHtml(String(v))}</b></div>`).join('');
+  renderChars();
   const all = PLAYER_COLORS.concat(P.colors.filter((c) => !PLAYER_COLORS.includes(c)));
   $('colors').innerHTML = all.map((c) => `<button type="button" data-v="${c}" style="background:${c}" aria-label="Colour ${c}" class="${c === settings.color ? 'on' : ''}"></button>`).join('');
 }
@@ -411,6 +413,16 @@ export function initUI(opts) {
     settings.name = nameInput.value.replace(/[^\w .-]/g, '').slice(0, 12);
     saveSettings();
   });
+  setMenuSkin(settings.skin);
+  $('chars').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    settings.skin = b.dataset.v;
+    setMenuSkin(settings.skin);
+    saveSettings();
+    Snd.play('ui', 0.7);
+    renderChars();
+  });
   const colors = $('colors');
   colors.innerHTML = PLAYER_COLORS.map((c) => `<button type="button" data-v="${c}" style="background:${c}" aria-label="Colour ${c}"></button>`).join('');
   colors.addEventListener('click', (e) => {
@@ -573,7 +585,7 @@ function drawMapThumb(cv, m) {
   g.translate(ox, oy);
   g.scale(k, k);
   // cave walls behind, then solid rock from the collision mask on top
-  g.fillStyle = '#6b4636';
+  g.fillStyle = '#4c4e4c';
   for (const s of m.shapes) {
     if (s.carve) continue;
     g.beginPath();
@@ -582,9 +594,9 @@ function drawMapThumb(cv, m) {
     g.fill();
   }
   const T = m.terrain;
-  g.fillStyle = '#c97a4a';
+  g.fillStyle = '#9d9e99';
   for (let r = 0; r < T.rows; r++) for (let q = 0; q < T.cols; q++) if (T.mask[r * T.cols + q]) g.fillRect(q * T.cs, r * T.cs, T.cs + 0.6, T.cs + 0.6);
-  g.fillStyle = '#9a5a33';
+  g.fillStyle = '#8a5a2b';
   for (const p of m.solids) g.fillRect(p.x, p.y, p.w, p.h);
   g.restore();
 }
@@ -607,4 +619,24 @@ function openMapPick() {
     list.appendChild(b);
   });
   $('mappick').classList.remove('hidden');
+}
+
+// ---------- character choice ----------
+function renderChars() {
+  const box = $('chars');
+  if (!box.children.length) {
+    box.innerHTML = CHARS.map((k) => `<button type="button" data-v="${k}" aria-label="${CHAR_NAMES[k]}"><canvas width="96" height="96"></canvas><span>${CHAR_NAMES[k]}</span></button>`).join('');
+  }
+  for (const b of box.children) {
+    const k = b.dataset.v;
+    b.classList.toggle('on', k === (settings.skin || CHARS[0]));
+    const cv = b.querySelector('canvas');
+    const im = IMG[`${k}.head`];
+    const g = cv.getContext('2d');
+    g.clearRect(0, 0, 96, 96);
+    if (im && !im.stub && im.naturalWidth) {
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(im, 6, 4, 84, 84 * (im.naturalHeight / im.naturalWidth));
+    }
+  }
 }

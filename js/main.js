@@ -23,7 +23,7 @@ const canvas = $('game');
 const ctx = canvas.getContext('2d');
 setContext(ctx);
 
-const DEFAULTS = { name: 'Player', mode: 'ffa', map: '0', speed: 'normal', bots: '3', skill: '1', color: PLAYER_COLORS[0] };
+const DEFAULTS = { name: 'Player', mode: 'ffa', map: '0', speed: 'normal', bots: '3', skill: '1', color: PLAYER_COLORS[0], skin: 'trooper' };
 const settings = Object.assign({}, DEFAULTS, store.get('settings', {}));
 
 // ---------- sizing ----------
@@ -172,6 +172,13 @@ function frame(now) {
   }
   last = now;
   G.sndBudget = 8;
+  // heartbeat while badly hurt, faster the lower the health
+  const me = G.player;
+  if (G.state === 'play' && !G.paused && me && me.alive && me.hp < me.maxHp * 0.3) {
+    G.heartT = (G.heartT ?? 0) - dt;
+    if (G.heartT <= 0) { Snd.play('heart', 0.9); G.heartT = 0.55 + (me.hp / me.maxHp) * 1.4; }
+  } else G.heartT = 0;
+
   ctx.setTransform(view.DPR, 0, 0, view.DPR, 0, 0);
 
   if (G.state === 'play' || G.state === 'end') {

@@ -3,7 +3,7 @@ import { BODY, MATCH, WEAPONS, NADES, NADE_TYPES, SKILL, MELEE, GUN_VIEW } from 
 import { rand, pick } from './util.js';
 import { segRect, rayWall, los, overlapSolid, boxPhys } from './physics.js';
 import { Snd } from './audio.js';
-import { sparks, smoke, fire, debris, shell, flash, explosionFx, shakeAt, particle, decal, impact } from './fx.js';
+import { sparks, smoke, fire, debris, shell, flash, explosionFx, gasBurstFx, shakeAt, particle, decal, impact } from './fx.js';
 
 export function isEnemy(a, b) {
   if (!a || !b || a === b) return false;
@@ -69,6 +69,7 @@ export function makeSoldier(o) {
     color: o.color,
     team: o.team,
     bot: !!o.bot,
+    skin: o.skin || null,
     skill: o.skill ?? 1,
     x: 0, y: 0, vx: 0, vy: 0, w: BODY.W, h: BODY.H,
     crouch: false, onGround: false, hitWall: 0, hitCeil: false,
@@ -175,7 +176,6 @@ export function swapWeapon(s, to) {
     s.fireCD = Math.max(s.fireCD, 0.25);
   }
   if (s === G.player) {
-    if (!WEAPONS[s.weapons[s.cur].key].zoom) cam.zoom = false;
     Snd.play('swap', 0.7);
   }
 }
@@ -306,7 +306,7 @@ export function hurt(v, dmg, a, key, o = {}) {
       v.hitSndT = G.time;
       const vol = a === G.player || v === G.player ? 0.9 : volAt(v.x, v.y) * 0.6;
       Snd.play(`hit:${key}`, vol, v.x);
-      if (o.head) Snd.play('headshot', 0.8, v.x);
+      Snd.play(o.head ? 'headshot' : 'tick', o.head ? 0.8 : 0.6);
     }
   }
   if (v === G.player && a && a !== v) {
@@ -406,7 +406,7 @@ export function explode(x, y, owner, key, direct = null) {
     const d = Math.hypot(dr.x - x, dr.y - y);
     if (d < N.r) { dr.vx += (dr.x - x) * 3; dr.vy -= 250; }
   }
-  explosionFx(x, y, N.r);
+  explosionFx(x, y, N.r, key);
   shakeAt(x, y, 9);
   if (G.hooks.buzz && Math.hypot(x - cam.x, y - cam.y) < 500) G.hooks.buzz('heavy', 0);
   Snd.play('boom', volAt(x, y), x);
@@ -576,6 +576,7 @@ export function updateNades(dt) {
       n.fuse -= dt;
       if (n.fuse <= 0) {
         G.clouds.push({ x: n.x, y: n.y, r: NADES.gas.r, t: NADES.gas.dur, max: NADES.gas.dur, owner: n.owner });
+        gasBurstFx(n.x, n.y, NADES.gas.r);
         Snd.play('gas', volAt(n.x, n.y));
         N.splice(i, 1);
         continue;
@@ -672,7 +673,6 @@ export function takeWeapon(s, it) {
   if (s === G.player) {
     Snd.play('pickup', 0.9);
     message(def.name.toUpperCase(), '#bfe9ff', 0.9, 20);
-    if (!def.zoom) cam.zoom = false;
   }
 }
 
