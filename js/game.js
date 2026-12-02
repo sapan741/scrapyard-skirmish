@@ -237,7 +237,10 @@ export function startMatch(settings) {
   for (const s of G.soldiers) spawnSoldier(s);
   if (G.mode === 'train') startTraining();
   else if (G.mode === 'surv') startWave(1);
-  else message(G.mode === 'ffa' ? `DEATHMATCH  -  FIRST TO ${MATCH.ffaLimit}` : `TEAM DEATHMATCH  -  FIRST TO ${MATCH.tdmLimit}`, '#ffffff', 2.4, 24);
+  else {
+    message(G.mode === 'ffa' ? `YUDDH  -  FIRST TO ${MATCH.ffaLimit}` : `TEAM YUDDH  -  FIRST TO ${MATCH.tdmLimit}`, '#ffffff', 2.4, 24);
+    if (!G.headless) Snd.play('shankh', 0.7);
+  }
 
   cam.x = player.x;
   cam.y = player.y;

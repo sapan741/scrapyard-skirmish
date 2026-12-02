@@ -3,9 +3,9 @@ import { store } from './util.js';
 import { WEAPONS, RETIRED } from './config.js';
 
 export const RANKS = [
-  'Recruit', 'Private', 'Private First Class', 'Corporal', 'Sergeant', 'Staff Sergeant',
-  'Sergeant First Class', 'Master Sergeant', 'Warrant Officer', 'Lieutenant', 'Captain',
-  'Major', 'Lieutenant Colonel', 'Colonel', 'Brigadier', 'General',
+  'Vanara', 'Shishya', 'Scout', 'Sainik', 'Yoddha', 'Vira',
+  'Mahavira', 'Dhanurdhar', 'Gadadhir', 'Sena Nayak', 'Rathi',
+  'Atirathi', 'Maharathi', 'Senapati', 'Yuvaraj', 'Samrat',
 ];
 
 // Coins needed to unlock each primary weapon. 0 = available from the start.

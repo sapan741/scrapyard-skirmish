@@ -149,7 +149,7 @@ function refreshLobby() {
   $('pc-xp').style.width = `${Math.round((L.into / L.need) * 100)}%`;
   document.querySelectorAll('#coin-count, .coin-count').forEach((el) => { el.textContent = P.coins.toLocaleString('en-US'); });
   $('loadout-name').textContent = WEAPONS[P.loadout].name;
-  $('best').textContent = P.survBest ? `Best ${P.survBest}` : 'Endless waves';
+  $('best').textContent = P.survBest ? `Best ${P.survBest}` : 'Endless bouts';
   // modes hidden on the home screen fall back to Quick Play
   if (document.querySelector(`.mode[data-mode="${settings.mode}"][hidden]`)) settings.mode = 'ffa';
   document.querySelectorAll('.mode').forEach((b) => b.classList.toggle('on', b.dataset.mode === settings.mode));
@@ -212,8 +212,8 @@ function renderProfile() {
   const kd = P.deaths ? (P.kills / P.deaths).toFixed(2) : P.kills.toFixed(2);
   const acc = P.shots ? `${Math.round((100 * P.hits) / P.shots)}%` : '-';
   const rows = [
-    ['Matches', P.matches], ['Wins', P.wins], ['Kills', P.kills], ['Deaths', P.deaths],
-    ['K/D', kd], ['Accuracy', acc], ['Best streak', P.bestStreak],
+    ['Matches', P.matches], ['Wins', P.wins], ['Defeated', P.kills], ['Falls', P.deaths],
+    ['Ratio', kd], ['Accuracy', acc], ['Best streak', P.bestStreak],
   ];
   $('pf-stats').innerHTML = rows.map(([l, v]) => `<div class="stat"><small>${l}</small><b>${escapeHtml(String(v))}</b></div>`).join('');
   renderChars();
@@ -224,7 +224,7 @@ function renderProfile() {
 // ---------- battle pass ----------
 function rewardLabel(t) {
   if (t.kind === 'coins') return `${t.amount} coins`;
-  if (t.kind === 'color') return 'Soldier colour';
+  if (t.kind === 'color') return 'Warrior sash';
   return `${WEAPONS[t.key].name} unlock`;
 }
 
