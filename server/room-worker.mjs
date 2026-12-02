@@ -34,7 +34,8 @@ const r2 = (v) => Math.round(v * 100) / 100;
 parentPort.postMessage({
   t: 'start',
   mode: G.mode,
-  roster: G.soldiers.map((s) => ({ id: s.id, pid: s.pid || null, name: s.name, color: s.color, team: s.team, bot: s.bot, maxHp: s.maxHp })),
+  map: G.settings.map,
+  roster: G.soldiers.map((s) => ({ id: s.id, pid: s.pid || null, name: s.name, color: s.color, team: s.team, bot: s.bot, maxHp: s.maxHp, skin: s.skin })),
 });
 
 G.netOut = [];

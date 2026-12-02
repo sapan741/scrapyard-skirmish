@@ -155,8 +155,10 @@ const canyon = build({
     // central chamber on the middle level, reached from the sky through a drop shaft
     cut(460, 740, 392, 540, 9),
     cut(560, 640, 40, 400, 11),
-    // shafts: open-topped at the sides, inner ones between the levels
+    // shafts: open-topped at the sides, inner ones between the levels; the mouths through
+    // the crust are cut clean to the sky (roof [-1, -1] = no roof anywhere)
     ...cutPair(118, 200, 40, 708, 15),
+    ...[[118, 200], [CW - 200, CW - 118], [560, 640]].map(([a, b]) => ({ pts: [[a, 0], [b, 0], [b, 196], [a, 196]], carve: true, roof: [-1, -1] })),
     ...cutPair(340, 410, 300, 440, 17),
     ...cutPair(268, 338, 500, 636, 19),
   ],

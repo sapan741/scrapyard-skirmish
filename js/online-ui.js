@@ -8,7 +8,7 @@ import { Snd } from './audio.js';
 const $ = (id) => document.getElementById(id);
 
 export function initOnlineUI({ settings, loadout }) {
-  const hello = () => ({ name: settings.name || 'Player', color: settings.color, loadout: loadout() });
+  const hello = () => ({ name: settings.name || 'Player', color: settings.color, loadout: loadout(), skin: settings.skin });
 
   $('online-btn').addEventListener('click', () => {
     if (!netAvailable()) { $('ol-status').textContent = 'Online play is coming soon.'; return; }
@@ -40,7 +40,7 @@ export function initOnlineUI({ settings, loadout }) {
       const b = e.target.closest('button');
       if (!b || !isHost()) return;
       const k = seg.dataset.olk;
-      setRoomCfg({ [k]: k === 'skill' ? +b.dataset.v : b.dataset.v });
+      setRoomCfg({ [k]: k === 'skill' || k === 'map' ? +b.dataset.v : b.dataset.v });
     });
   });
   const bots = (d) => { if (isHost()) setRoomCfg({ bots: Math.max(0, Math.min(9, net.room.cfg.bots + d)) }); };

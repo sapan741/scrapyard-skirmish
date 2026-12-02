@@ -1,6 +1,6 @@
 // Natural terrain: polygon shapes rasterised into a collision mask, plus chunked rendering.
 import { rng } from './art.js';
-import { IMG, tilePattern } from './sprites.js';
+import { clamp } from './util.js';
 
 export const CELL = 6;
 
@@ -134,91 +134,95 @@ function pathOf(g, pts) {
   g.closePath();
 }
 
-const INK = '#363645';
-const GRASS = '#2fc25b';
-const GRASS_LIT = '#5be07e';
-const TEX = 48; // world units covered by one ground texture tile
-const STRIP = 20; // world height of the metal trim strip
-
-// Decor sprites: image key and world height; all stand on the surface.
-const DECOR = {
-  bush: { img: 'bush', h: 34 },
-  grass: { img: 'grass', h: 22 },
-  stone: { img: 'stone', h: 24 },
-  crate: { img: 'crate', h: 28 },
-  fence: { img: 'fence', h: 34 },
-  mushroom: { img: 'mushroomRed', h: 22 },
-};
-
-function drawDecor(g, d) {
-  const def = DECOR[d.kind];
-  const im = def && IMG[def.img];
-  if (!im || im.stub || !im.width) return;
-  const h = def.h * d.s;
-  const w = (im.width / im.height) * h;
-  g.save();
-  g.translate(d.x, d.y);
-  g.rotate(d.a || 0);
-  if (d.flip) g.scale(-1, 1);
-  g.drawImage(im, -w / 2, -h + 2, w, h);
-  g.restore();
-}
-
-// Edge from a to b oriented so local +y points into the ground.
-function edgeFrame(a, b, n) {
-  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  let [p, q] = [a, b];
-  const tx = (b[0] - a[0]) / len;
-  const ty = (b[1] - a[1]) / len;
-  if (-ty * n[0] + tx * n[1] > 0) [p, q] = [b, a];
-  return { p, ang: Math.atan2(q[1] - p[1], q[0] - p[0]), len };
-}
-
-// Riveted steel plates laid along one top edge.
-function metalTrim(g, a, b, n) {
-  const im = IMG.metalTop;
-  const pat = tilePattern(g, im, STRIP * 1.6);
-  const { p, ang, len } = edgeFrame(a, b, n);
-  g.save();
-  g.translate(p[0], p[1]);
-  g.rotate(ang);
-  g.beginPath();
-  g.rect(-1, -3, len + 2, STRIP);
-  g.fillStyle = pat || '#b8c4c4';
-  g.fill();
-  g.strokeStyle = INK;
-  g.lineWidth = 2.5;
-  g.stroke();
-  g.restore();
-}
-
-// Grass band following all exposed top edges of a shape as one smooth stroke.
-function grassBand(g, s, T) {
-  const runs = [];
-  let run = null;
-  for (let i = 0; i < s.pts.length; i++) {
-    const a = s.pts[i];
-    const b = s.pts[(i + 1) % s.pts.length];
-    const n = s.normals[i];
-    if (n[1] > -0.45 || buried(T, a, b, n)) { run = null; continue; }
-    const off = (pt) => [pt[0] - n[0] * 5, pt[1] - n[1] * 5];
-    if (!run) { run = [off(a)]; runs.push(run); }
-    run.push(off(b));
+// Faceted cartoon rock: irregular outline, a lit top facet and a dark ink line.
+function stone(g, x, y, rad, r, fill, line, lit = '#c9c3b6') {
+  const n = 5 + ((r() * 3) | 0);
+  const a0 = r() * 6;
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (i / n) * Math.PI * 2;
+    const rr = rad * (0.72 + r() * 0.4);
+    pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.82]);
   }
-  g.lineCap = 'round';
+  g.beginPath();
+  pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+  g.closePath();
+  g.fillStyle = fill;
+  g.fill();
+  // lit facet: the upper-left part of the rock catches the sky
+  g.save();
+  g.clip();
+  g.fillStyle = lit;
+  g.beginPath();
+  g.moveTo(x - rad * 1.2, y - rad * 1.2);
+  g.lineTo(x + rad * 0.5, y - rad * 1.2);
+  g.lineTo(x - rad * 0.15, y + rad * 0.05);
+  g.lineTo(x - rad * 1.2, y + rad * 0.25);
+  g.closePath();
+  g.fill();
+  g.restore();
+  g.beginPath();
+  pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+  g.closePath();
+  g.strokeStyle = line;
+  g.lineWidth = Math.max(1.6, rad * 0.16);
   g.lineJoin = 'round';
-  for (const [w, col] of [[17, INK], [12, GRASS]]) {
+  g.stroke();
+}
+
+function bush(g, x, y, s, r, dark, light) {
+  const blobs = [[-14, -6, 13], [0, -12, 16], [14, -6, 12], [-6, -2, 11], [8, -1, 10]];
+  for (const [bx, by, br] of blobs) {
+    g.fillStyle = by < -8 ? light : dark;
     g.beginPath();
-    for (const r of runs) r.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y)));
-    g.strokeStyle = col;
-    g.lineWidth = w;
+    g.arc(x + bx * s, y + by * s, br * s * (0.9 + r() * 0.2), 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = 'rgba(255,255,255,0.12)';
+  g.beginPath();
+  g.arc(x - 2 * s, y - 18 * s, 6 * s, 0, Math.PI * 2);
+  g.fill();
+}
+
+function palm(g, x, y, h, r) {
+  // curved trunk
+  const lean = (r() - 0.5) * 50;
+  g.strokeStyle = '#7a6a58';
+  g.lineWidth = 9;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(x, y);
+  g.quadraticCurveTo(x + lean * 0.2, y - h * 0.5, x + lean, y - h);
+  g.stroke();
+  g.strokeStyle = 'rgba(40,28,16,0.45)';
+  g.lineWidth = 2;
+  for (let k = 1; k < 8; k++) {
+    const t = k / 8;
+    const px = x + lean * t * t;
+    const py = y - h * t;
+    g.beginPath();
+    g.moveTo(px - 4, py);
+    g.lineTo(px + 4, py + 2);
     g.stroke();
   }
-  g.beginPath();
-  for (const r of runs) r.forEach(([x, y], k) => (k ? g.lineTo(x, y - 3) : g.moveTo(x, y - 3)));
-  g.strokeStyle = GRASS_LIT;
-  g.lineWidth = 3;
-  g.stroke();
+  // fronds
+  const tx = x + lean;
+  const ty = y - h;
+  for (let i = 0; i < 7; i++) {
+    const a = -Math.PI / 2 + (i - 3) * 0.5 + (r() - 0.5) * 0.2;
+    const L = 42 + r() * 18;
+    const ex = tx + Math.cos(a) * L;
+    const ey = ty + Math.sin(a) * L * 0.55 + L * 0.35;
+    g.fillStyle = i % 2 ? '#5d9650' : '#6aa35b';
+    g.beginPath();
+    g.moveTo(tx, ty);
+    g.quadraticCurveTo((tx + ex) / 2 + Math.sin(a) * 10, (ty + ey) / 2 - 14, ex, ey);
+    g.quadraticCurveTo((tx + ex) / 2 - Math.sin(a) * 6, (ty + ey) / 2 + 2, tx, ty);
+    g.fill();
+    g.strokeStyle = '#2e3b2c';
+    g.lineWidth = 1.5;
+    g.stroke();
+  }
 }
 
 // Build everything that is drawn once per map: per-shape render data.
@@ -243,16 +247,212 @@ export function prepareTerrain(map) {
       const [bx] = s.pts[(i + 1) % s.pts.length];
       if (Math.abs(bx - ax) < 10) continue;
       if (solidAt(T, ax + (bx - ax) * 0.5, ay - 10)) continue;
+      if (!solidAt(T, ax + (bx - ax) * 0.5, ay + 8)) continue; // edge over a cut-away gap
       const roll = r();
-      const x = ax + (bx - ax) * r();
-      const y = ay + (s.pts[(i + 1) % s.pts.length][1] - ay) * ((x - ax) / (bx - ax || 1));
-      const flip = r() < 0.5;
-      const sc = 0.8 + r() * 0.5;
-      const kind = roll < 0.06 ? 'bush' : roll < 0.16 ? 'grass' : roll < 0.2 ? 'stone' : roll < 0.22 ? 'crate' : roll < 0.24 ? 'fence' : roll < 0.26 ? 'mushroom' : null;
-      if (kind) decor.push({ kind, x, y: y + (kind === 'crate' ? 1 : 3), s: sc, flip, back: kind === 'fence' || kind === 'bush', a: kind === 'crate' ? 0 : Math.atan2(s.pts[(i + 1) % s.pts.length][1] - ay, bx - ax) * 0.6 });
+      if (roll < 0.035) decor.push({ kind: 'palm', x: ax, y: ay + 6, h: 110 + r() * 70 });
+      else if (roll < 0.11) decor.push({ kind: 'bush', x: ax, y: ay + 8, s: 0.7 + r() * 0.6 });
+      else if (roll < 0.2) decor.push({ kind: ['tires', 'barrel', 'beam'][(r() * 3) | 0], x: ax + (bx - ax) * 0.5, y: ay + 4, s: 0.8 + r() * 0.4, a: (r() - 0.5) * 0.5 });
     }
   }
   map.render = { shapes, decor, chunks: new Map() };
+}
+
+// Background scrapyard props: purely visual, drawn behind soldiers.
+function prop(g, d) {
+  g.save();
+  g.translate(d.x, d.y);
+  g.scale(d.s, d.s);
+  g.lineJoin = 'round';
+  g.strokeStyle = '#2e2f2e';
+  if (d.kind === 'tires') {
+    for (const [tx, ty] of [[-9, -7], [9, -7], [0, -21]]) {
+      g.lineWidth = 2.5;
+      g.fillStyle = '#26252a';
+      g.beginPath();
+      g.ellipse(tx, ty, 10, 7, 0, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      g.fillStyle = '#4a4850';
+      g.beginPath();
+      g.ellipse(tx, ty, 4.5, 3, 0, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+    }
+  } else if (d.kind === 'barrel') {
+    g.rotate(d.a * 0.4);
+    const bg = g.createLinearGradient(-9, 0, 9, 0);
+    bg.addColorStop(0, '#7a3418');
+    bg.addColorStop(0.4, '#c0622d');
+    bg.addColorStop(1, '#5a2410');
+    g.fillStyle = bg;
+    g.beginPath();
+    g.roundRect ? g.roundRect(-9, -26, 18, 26, 3) : g.rect(-9, -26, 18, 26);
+    g.fill();
+    g.lineWidth = 2.2;
+    g.stroke();
+    g.fillStyle = 'rgba(30,14,6,0.55)';
+    g.fillRect(-9, -19, 18, 2);
+    g.fillRect(-9, -8, 18, 2);
+    g.fillStyle = 'rgba(70,40,20,0.5)';
+    g.beginPath();
+    g.ellipse(-2, -14, 3, 5, 0.3, 0, Math.PI * 2);
+    g.fill();
+  } else {
+    // steel I-beam leaning on the ground
+    g.rotate(-0.25 + d.a * 0.5);
+    g.fillStyle = '#6f7476';
+    g.fillRect(-26, -5, 52, 10);
+    g.fillStyle = '#9a9fa1';
+    g.fillRect(-26, -5, 52, 3);
+    g.fillStyle = '#4f5355';
+    g.fillRect(-26, 2, 52, 3);
+    g.lineWidth = 2;
+    g.strokeRect(-26, -5, 52, 10);
+    g.fillStyle = '#d0d4d5';
+    for (const hx of [-18, -6, 6, 18]) {
+      g.beginPath();
+      g.arc(hx, 0, 1.3, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  g.restore();
+}
+
+// Angular shard of rock embedded in the earth: one lit and one shaded facet.
+function shard(g, x, y, size, ang, r, lit, dark) {
+  const n = 3 + ((r() * 2) | 0);
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = ang + (i / n) * Math.PI * 2 + (r() - 0.5) * 0.6;
+    const rr = size * (0.6 + r() * 0.5);
+    pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.75]);
+  }
+  g.beginPath();
+  pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+  g.closePath();
+  g.fillStyle = dark;
+  g.fill();
+  g.beginPath();
+  g.moveTo(pts[0][0], pts[0][1]);
+  g.lineTo(pts[1][0], pts[1][1]);
+  g.lineTo(x, y);
+  g.closePath();
+  g.fillStyle = lit;
+  g.fill();
+}
+
+// Top trim: a band of rusted, riveted steel plates along one edge.
+function crustMetal(g, ax, ay, bx, by, nx, ny, r) {
+  const len = Math.hypot(bx - ax, by - ay);
+  if (len < 1) return;
+  const tx = (bx - ax) / len;
+  const ty = (by - ay) / len;
+  const d = 11;
+  const quad = [[ax + nx * 3, ay + ny * 3], [bx + nx * 3, by + ny * 3], [bx - nx * d, by - ny * d], [ax - nx * d, ay - ny * d]];
+  g.beginPath();
+  quad.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+  g.closePath();
+  const mg = g.createLinearGradient(ax + nx * 3, ay + ny * 3, ax - nx * d, ay - ny * d);
+  mg.addColorStop(0, '#c3c7c8');
+  mg.addColorStop(0.35, '#8f9496');
+  mg.addColorStop(1, '#5f6466');
+  g.fillStyle = mg;
+  g.fill();
+  g.strokeStyle = '#2e2f2e';
+  g.lineWidth = 2.5;
+  g.stroke();
+  // plate seams, rivets and rust streaks running down into the earth
+  for (let k = 0; k < len; k += 34 + r() * 18) {
+    const sx = ax + tx * k;
+    const sy = ay + ty * k;
+    g.strokeStyle = 'rgba(46,47,46,0.7)';
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(sx + nx * 2, sy + ny * 2);
+    g.lineTo(sx - nx * (d - 1), sy - ny * (d - 1));
+    g.stroke();
+    for (const o of [6, -6]) {
+      if (k + o < 2 || k + o > len - 2) continue;
+      g.fillStyle = '#e4e7e7';
+      g.beginPath();
+      g.arc(sx + tx * o - nx * 4, sy + ty * o - ny * 4, 1.3, 0, Math.PI * 2);
+      g.fill();
+    }
+    if (r() < 0.55) {
+      g.strokeStyle = 'rgba(150,92,56,0.32)';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(sx + tx * 14 - nx * d, sy + ty * 14 - ny * d);
+      g.lineTo(sx + tx * 14 - nx * (d + 10 + r() * 22), sy + ty * 14 - ny * (d + 10 + r() * 22));
+      g.stroke();
+    }
+  }
+  g.fillStyle = 'rgba(255,255,255,0.45)';
+  g.beginPath();
+  g.moveTo(ax + nx * 2, ay + ny * 2);
+  g.lineTo(bx + nx * 2, by + ny * 2);
+  g.lineTo(bx + nx * 0.5, by + ny * 0.5);
+  g.lineTo(ax + nx * 0.5, ay + ny * 0.5);
+  g.closePath();
+  g.fill();
+}
+
+// Top trim: sod with inked spiky blades.
+function crustGrass(g, ax, ay, bx, by, nx, ny, r) {
+  const len = Math.hypot(bx - ax, by - ay);
+  if (len < 1) return;
+  const tx = (bx - ax) / len;
+  const ty = (by - ay) / len;
+  g.lineCap = 'round';
+  g.strokeStyle = '#2e2f2e';
+  g.lineWidth = 15;
+  g.beginPath();
+  g.moveTo(ax - nx * 4, ay - ny * 4);
+  g.lineTo(bx - nx * 4, by - ny * 4);
+  g.stroke();
+  g.strokeStyle = '#4f8f45';
+  g.lineWidth = 10;
+  g.stroke();
+  const blades = Math.max(2, Math.round(len / 9));
+  const pts = [];
+  for (let k = 0; k <= blades; k++) {
+    const t = k / blades;
+    const px = ax + (bx - ax) * t;
+    const py = ay + (by - ay) * t;
+    const hgt = k % 2 ? 5 + r() * 4 : 11 + r() * 8;
+    const lean = (r() - 0.3) * 4;
+    pts.push([px - nx, py - ny]);
+    if (k < blades) pts.push([px + tx * (4.5 + lean) + nx * hgt, py + ty * (4.5 + lean) + ny * hgt]);
+  }
+  g.beginPath();
+  pts.forEach(([px, py], j) => (j ? g.lineTo(px, py) : g.moveTo(px, py)));
+  g.strokeStyle = '#2e2f2e';
+  g.lineWidth = 3;
+  g.lineJoin = 'round';
+  g.stroke();
+  g.fillStyle = '#62a456';
+  g.fill();
+  g.strokeStyle = 'rgba(220,255,200,0.3)';
+  g.lineWidth = 1;
+  g.stroke();
+}
+
+// Grass tufts flopping over the side where a grassy top ends at a cliff.
+function hangingTufts(g, x, y, side, r) {
+  for (let k = 0; k < 4; k++) {
+    const sx = x + side * (2 + k * 3);
+    const L = 9 + r() * 10;
+    g.beginPath();
+    g.moveTo(sx - 3, y - 2);
+    g.quadraticCurveTo(sx + side * 7, y + L * 0.3, sx + side * (4 + r() * 4), y + L);
+    g.quadraticCurveTo(sx + side * 2, y + L * 0.5, sx + 3, y - 2);
+    g.closePath();
+    g.fillStyle = k % 2 ? '#56994b' : '#62a456';
+    g.fill();
+    g.strokeStyle = '#2e2f2e';
+    g.lineWidth = 1.6;
+    g.stroke();
+  }
 }
 
 function renderChunk(map, cx, cy, makeCanvas) {
@@ -265,18 +465,23 @@ function renderChunk(map, cx, cy, makeCanvas) {
   const x0 = cx * CHUNK;
   const y0 = cy * CHUNK;
   const inChunk = (bb) => bb[2] >= x0 - 120 && bb[0] <= x0 + CHUNK + 120 && bb[3] >= y0 - 220 && bb[1] <= y0 + CHUNK + 120;
-  const near = (d, pad) => d.x > x0 - pad && d.x < x0 + CHUNK + pad && d.y > y0 - 40 && d.y - 60 < y0 + CHUNK;
 
-  for (const d of R.decor) if (d.back && near(d, 80)) drawDecor(g, d);
+  // decor behind the terrain (palms and bushes are planted into the ground)
+  for (const d of R.decor) {
+    if (d.x < x0 - 160 || d.x > x0 + CHUNK + 160 || d.y < y0 - 40 || d.y - 220 > y0 + CHUNK) continue;
+    const rr = rng(Math.round(d.x * 7 + d.y));
+    if (d.kind === 'palm') palm(g, d.x, d.y, d.h, rr);
+  }
 
-  const dirt = tilePattern(g, IMG.dirt, TEX);
-  const rock = tilePattern(g, IMG.rock, TEX);
+  const INK = '#2e2f2e';
   for (const s of R.shapes) {
     if (!inChunk(s.bb)) continue;
+    const r = rng(s.seed);
+    const w = s.bb[2] - s.bb[0];
     const h = s.bb[3] - s.bb[1];
     pathOf(g, s.pts);
     if (s.carve) {
-      // open to the sky outside the roof: cut the rock away; under the roof: dark cave wall
+      // outside the roof span the cut is open to the sky: remove the rock there
       const [r0, r1] = s.roof || [s.bb[0], s.bb[2]];
       g.save();
       g.beginPath();
@@ -287,36 +492,65 @@ function renderChunk(map, cx, cy, makeCanvas) {
       g.globalCompositeOperation = 'destination-out';
       g.fill();
       g.restore();
+      // under the roof: paint the cavity only over rock already drawn, never over open sky
+      pathOf(g, s.pts);
       g.save();
       g.beginPath();
       g.rect(r0, s.bb[1] - 4, r1 - r0, s.bb[3] - s.bb[1] + 8);
       g.clip();
       pathOf(g, s.pts);
       g.globalCompositeOperation = 'source-atop';
-      g.fillStyle = dirt || '#c96f3f';
+      const cg = g.createLinearGradient(0, s.bb[1], 0, s.bb[3]);
+      cg.addColorStop(0, '#4c4e4c');
+      cg.addColorStop(0.5, '#5a5c5a');
+      cg.addColorStop(1, '#4c4e4c');
+      g.fillStyle = cg;
       g.fill();
-      g.fillStyle = 'rgba(28,22,34,0.55)';
-      g.fill();
-      g.restore();
       g.save();
+      g.clip();
+      for (let k = 0; k < w / 30; k++) shard(g, s.bb[0] + r() * w, s.bb[1] + r() * h, 10 + r() * 14, r() * 6, r, '#6a6c69', '#444644');
+      g.restore();
       pathOf(g, s.pts);
-      g.globalCompositeOperation = 'source-atop';
       g.strokeStyle = INK;
-      g.lineWidth = 4;
+      g.lineWidth = 3;
       g.stroke();
       g.restore();
       continue;
     }
-    g.fillStyle = (s.crust === 'metal' ? rock : dirt) || (s.crust === 'metal' ? '#c9ccd0' : '#e08a55');
+    // layer 1: solid dark earth
+    g.fillStyle = '#9d9e99';
     g.fill();
-    // gentle depth: a touch darker toward the bottom of each landmass
     g.save();
     g.clip();
+    // layer 2: angular rock facets on a world-space grid, so slopes never stretch them
+    const step = 46;
+    const gx0 = Math.max(s.bb[0], x0 - 60);
+    const gx1 = Math.min(s.bb[2], x0 + CHUNK + 60);
+    const gy0 = Math.max(s.bb[1], y0 - 60);
+    const gy1 = Math.min(s.bb[3], y0 + CHUNK + 60);
+    for (let gy = Math.floor(gy0 / step) * step; gy < gy1; gy += step) {
+      for (let gx = Math.floor(gx0 / step) * step; gx < gx1; gx += step) {
+        const cr = rng((gx * 73856093) ^ (gy * 19349663) ^ s.seed);
+        if (cr() < 0.35) continue;
+        const px = gx + cr() * step;
+        const py = gy + cr() * step;
+        const depth = clamp((py - s.bb[1]) / Math.max(1, h), 0, 1);
+        const lit = depth < 0.3 ? '#b9bab5' : '#a2a39e';
+        const dark = depth < 0.3 ? '#7d7f7b' : '#5f615f';
+        shard(g, px, py, 9 + cr() * 13, cr() * 6, cr, lit, dark);
+      }
+    }
+    // inner shading: light from the sky above, depth toward the bottom
     const sh = g.createLinearGradient(0, s.bb[1], 0, s.bb[3]);
-    sh.addColorStop(0, 'rgba(0,0,0,0)');
-    sh.addColorStop(1, `rgba(40,20,30,${h > 300 ? 0.28 : 0.18})`);
+    sh.addColorStop(0, 'rgba(255,255,255,0.1)');
+    sh.addColorStop(0.5, 'rgba(0,0,0,0)');
+    sh.addColorStop(1, 'rgba(0,0,0,0.22)');
     g.fillStyle = sh;
-    g.fillRect(s.bb[0], s.bb[1], s.bb[2] - s.bb[0], h);
+    g.fillRect(s.bb[0], s.bb[1], w, h);
+    g.strokeStyle = 'rgba(40,42,40,0.22)';
+    g.lineWidth = 12;
+    pathOf(g, s.pts);
+    g.stroke();
     g.restore();
     g.beginPath();
     for (let i = 0; i < s.pts.length; i++) {
@@ -332,17 +566,82 @@ function renderChunk(map, cx, cy, makeCanvas) {
     g.lineCap = 'round';
     g.stroke();
 
-    if (s.crust === 'metal') {
-      for (let i = 0; i < s.pts.length; i++) {
-        const a = s.pts[i];
-        const b = s.pts[(i + 1) % s.pts.length];
-        if (s.normals[i][1] > -0.45 || buried(T, a, b, s.normals[i])) continue;
-        metalTrim(g, a, b, s.normals[i]);
+    // pale stones studding the sides and undersides, half over the outline
+    for (let i = 0; i < s.pts.length; i++) {
+      if (s.normals[i][1] <= -0.45) continue;
+      const [ax, ay] = s.pts[i];
+      const [bx, by] = s.pts[(i + 1) % s.pts.length];
+      if (buried(T, s.pts[i], s.pts[(i + 1) % s.pts.length], s.normals[i])) continue;
+      const len = Math.hypot(bx - ax, by - ay);
+      for (let k = 10; k < len - 6; k += 20 + r() * 16) {
+        const t = k / len;
+        stone(g, ax + (bx - ax) * t, ay + (by - ay) * t, 5 + r() * 4, r, '#e2e2de', INK, '#f6f6f3');
       }
-    } else grassBand(g, s, T);
+    }
+
+    // roots and vines hanging from undersides
+    for (let i = 0; i < s.pts.length; i++) {
+      const [, ny] = s.normals[i];
+      if (ny < 0.6) continue;
+      const [ax, ay] = s.pts[i];
+      const [bx, by] = s.pts[(i + 1) % s.pts.length];
+      if (buried(T, s.pts[i], s.pts[(i + 1) % s.pts.length], s.normals[i])) continue;
+      const len = Math.hypot(bx - ax, by - ay);
+      for (let k = 0; k < len / 70; k++) {
+        if (r() < 0.45) continue;
+        const t = r();
+        const px = ax + (bx - ax) * t;
+        const py = ay + (by - ay) * t;
+        const L = 18 + r() * 46;
+        const sway = (r() - 0.5) * 16;
+        g.strokeStyle = INK;
+        g.lineWidth = 4.5;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(px, py);
+        g.quadraticCurveTo(px + sway, py + L * 0.6, px + sway * 0.4, py + L);
+        g.stroke();
+        g.strokeStyle = s.crust === 'metal' ? '#5b5d5b' : '#4f8f45';
+        g.lineWidth = 2.2;
+        g.stroke();
+        if (s.crust === 'metal') continue; // cables, no leaves
+        for (let q = 1; q < 4; q++) {
+          g.fillStyle = '#62a456';
+          g.beginPath();
+          g.ellipse(px + sway * (q / 4) * 0.8 + (q % 2 ? 4 : -4), py + (L * q) / 4, 4, 2.2, q % 2 ? 0.6 : -0.6, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+    }
+
+    // layer 3: top crust trim, with tufts flopping over cliff edges
+    const top = (i) => s.normals[(i + s.pts.length) % s.pts.length][1] <= -0.45;
+    for (let i = 0; i < s.pts.length; i++) {
+      if (!top(i)) continue;
+      const [nx, ny] = s.normals[i];
+      const [ax, ay] = s.pts[i];
+      const [bx, by] = s.pts[(i + 1) % s.pts.length];
+      if (buried(T, s.pts[i], s.pts[(i + 1) % s.pts.length], s.normals[i])) continue;
+      if (s.crust === 'metal') crustMetal(g, ax, ay, bx, by, nx, ny, r);
+      else {
+        crustGrass(g, ax, ay, bx, by, nx, ny, r);
+        if (!top(i - 1)) hangingTufts(g, ax, ay + 2, ax < bx ? -1 : 1, r);
+        if (!top(i + 1)) hangingTufts(g, bx, by + 2, ax < bx ? 1 : -1, r);
+      }
+    }
   }
 
-  for (const d of R.decor) if (!d.back && near(d, 60)) drawDecor(g, d);
+  // scrapyard props stand on the tops, in front of the trim
+  for (const d of R.decor) {
+    if ((d.kind !== 'tires' && d.kind !== 'barrel' && d.kind !== 'beam') || d.x < x0 - 60 || d.x > x0 + CHUNK + 60 || d.y < y0 - 60 || d.y > y0 + CHUNK + 40) continue;
+    prop(g, d);
+  }
+
+  // bushes in front of the grass line
+  for (const d of R.decor) {
+    if (d.kind !== 'bush' || d.x < x0 - 60 || d.x > x0 + CHUNK + 60 || d.y < y0 - 40 || d.y > y0 + CHUNK + 40) continue;
+    bush(g, d.x, d.y, d.s, rng(Math.round(d.x * 3 + d.y)), '#6f9a5c', '#86ad6f');
+  }
   return c;
 }
 

@@ -112,15 +112,16 @@ const byId = new Map();
 function beginMatch(m) {
   resetWorld();
   G.mode = m.mode;
-  G.settings = { mode: m.mode, map: '0', speed: 'fast' };
-  G.map = MAPS[0];
+  const mi = MAPS[+m.map] ? +m.map : 0;
+  G.settings = { mode: m.mode, map: String(mi), speed: 'fast' };
+  G.map = MAPS[mi];
   G.solids = G.map.solids;
   G.spots = G.map.spots.map((s) => ({ ...s, active: true, timer: 0 }));
   G.clock = MATCH.time;
   G.speed = ONLINE_SPEED;
   byId.clear();
   for (const r of m.roster) {
-    const s = makeSoldier({ name: r.name, color: r.color, team: r.team, bot: r.bot, maxHp: r.maxHp });
+    const s = makeSoldier({ name: r.name, color: r.color, team: r.team, bot: r.bot, maxHp: r.maxHp, skin: r.skin });
     s.id = r.id;
     s.maxHp = r.maxHp;
     s.hp = r.maxHp;

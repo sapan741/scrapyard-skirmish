@@ -1,5 +1,5 @@
 import { G, cam, view, resetWorld, message } from './state.js';
-import { SPEEDS, ONLINE_SPEED, PHYS, BODY, MATCH, WEAPONS, BOT_NAMES, FFA_COLORS, TEAM_COLORS, SURV_COLOR, SURV_POOL, NADES, NADE_TYPES, BOT_PACE, BOT_JET, RETIRED } from './config.js';
+import { SPEEDS, ONLINE_SPEED, PHYS, BODY, MATCH, WEAPONS, BOT_NAMES, FFA_COLORS, TEAM_COLORS, SURV_COLOR, SURV_POOL, NADES, NADE_TYPES, BOT_PACE, BOT_JET, RETIRED, zoomOf } from './config.js';
 import { MAPS } from './maps.js';
 import { clamp, approach, shuffle, pick, store, lerp } from './util.js';
 import { moveBody, overlapSolid } from './physics.js';
@@ -207,6 +207,7 @@ export function startMatch(settings) {
     color: G.mode === 'tdm' ? TEAM_COLORS.A : G.mode === 'surv' ? settings.color : settings.color,
     team: 'A',
     bot: false,
+    skin: settings.skin,
     lives: G.mode === 'surv' ? MATCH.survLives : Infinity,
     primary: settings.loadout && WEAPONS[settings.loadout] && !RETIRED.includes(settings.loadout) ? settings.loadout : 'assault',
   });
@@ -277,9 +278,10 @@ function spawnWaveBot() {
 // Online match: every human from the room roster plus bots to fill, all on the server.
 export function startNetMatch(cfg) {
   resetWorld();
-  G.settings = { mode: cfg.mode, map: '0', speed: 'fast', skill: String(cfg.skill ?? 1) };
+  const mi = MAPS[+cfg.map] ? +cfg.map : 0;
+  G.settings = { mode: cfg.mode, map: String(mi), speed: 'fast', skill: String(cfg.skill ?? 1) };
   G.mode = cfg.mode === 'tdm' ? 'tdm' : 'ffa';
-  G.map = MAPS[0];
+  G.map = MAPS[mi];
   G.solids = G.map.solids;
   G.spots = G.map.spots.map((s) => ({ ...s, active: true, timer: 0 }));
   G.clock = cfg.time || MATCH.time;
@@ -296,7 +298,7 @@ export function startNetMatch(cfg) {
     if (G.mode === 'ffa' && used.has(color)) color = colors[ci++ % colors.length];
     used.add(color);
     const s = makeSoldier({
-      name: String(h.name || 'Player').slice(0, 12), color: G.mode === 'tdm' ? TEAM_COLORS[team] : color, team, bot: false,
+      name: String(h.name || 'Player').slice(0, 12), color: G.mode === 'tdm' ? TEAM_COLORS[team] : color, team, bot: false, skin: h.skin,
       primary: h.loadout && WEAPONS[h.loadout] && !RETIRED.includes(h.loadout) ? h.loadout : 'assault',
     });
     s.pid = h.pid;
@@ -419,7 +421,11 @@ export function computeScale() {
   const { W, H } = view;
   let s = G.touch ? Math.max(W / 1100, H / 600) : Math.max(W / 1150, H / 660);
   const p = G.player;
-  if (cam.zoom && p && p.alive && curW(p) && WEAPONS[curW(p).key].zoom) s /= 1.6;
+  if (cam.zoom && p && p.alive && curW(p)) {
+    // zoom out by the gun's level, but never past the point where the whole map width fits
+    const fit = G.map ? view.W / (G.map.w + 120) : 0;
+    s = Math.min(s, Math.max(s / zoomOf(curW(p).key), fit));
+  }
   return s;
 }
 

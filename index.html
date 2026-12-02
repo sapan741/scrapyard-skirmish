@@ -19,7 +19,6 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/lobby.css">
-  <link rel="stylesheet" href="css/kenney-ui.css">
 </head>
 <body>
   <canvas id="game" aria-label="Game"></canvas>
@@ -53,7 +52,7 @@
       <div class="side left">
         <button class="tile" type="button" data-go="profile"><canvas id="tile-avatar"></canvas><span>Profile</span></button>
         <button class="tile" type="button" data-go="armory"><canvas id="tile-gun"></canvas><span>Armory</span></button>
-        <button class="tile" type="button" data-go="pass"><span class="pass-ico"><b id="tile-pass-tier">0</b><small>TIER</small></span><span>Battle Pass</span><em id="pass-badge" class="badge hidden">0</em></button>
+        <button class="tile" type="button" data-go="pass" hidden><span class="pass-ico"><b id="tile-pass-tier">0</b><small>TIER</small></span><span>Battle Pass</span><em id="pass-badge" class="badge hidden">0</em></button>
       </div>
       <div class="stage"><canvas id="hero"></canvas></div>
       <div class="side right">
@@ -110,6 +109,7 @@
     <div class="profile-body">
       <div class="profile-hero">
         <canvas id="profile-hero"></canvas>
+        <div class="chars" id="chars"></div>
         <div class="seg colors" id="colors" data-key="color"></div>
         <small class="hint">Tap a colour to repaint your soldier</small>
       </div>
@@ -151,6 +151,7 @@
         <div class="ol-coderow"><small>Room code</small><b id="ol-roomcode">----</b><button id="ol-share" class="act done" type="button">Share</button></div>
         <div class="ol-players" id="ol-players"></div>
         <div class="ol-cfg" id="ol-cfg">
+          <div class="opt"><span>Map</span><div class="seg" data-olk="map"><button type="button" data-v="0">Jungle Ridge</button><button type="button" data-v="1">Scrap Canyon</button></div></div>
           <div class="opt"><span>Mode</span><div class="seg" data-olk="mode"><button type="button" data-v="ffa">Free for all</button><button type="button" data-v="tdm">Teams</button></div></div>
           <div class="opt"><span>Bots</span><div class="stepper"><button type="button" id="ol-bots-dn" aria-label="Fewer bots">-</button><b id="ol-bots">3</b><button type="button" id="ol-bots-up" aria-label="More bots">+</button></div></div>
           <div class="opt"><span>Bot skill</span><div class="seg" data-olk="skill"><button type="button" data-v="0">Easy</button><button type="button" data-v="1">Normal</button><button type="button" data-v="2">Hard</button></div></div>
@@ -211,7 +212,7 @@
         <div>
           <h3>Keyboard and mouse</h3>
           <p>A/D move, W or Space jump and jetpack, S crouch.</p>
-          <p>Mouse aim, click or F fire, right-click or Z zoom.</p>
+          <p>Mouse aim, click or F fire, right-click or Z zoom (every gun has its own zoom level).</p>
           <p>Q or wheel swap, R reload, G grenade, X grenade type, V punch, E pick up.</p>
           <p>Tab scoreboard, Esc pause, M mute.</p>
         </div>

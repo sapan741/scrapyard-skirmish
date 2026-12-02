@@ -60,9 +60,25 @@ export function flash(x, y, a, size = 12) {
   particle({ type: 'flash', x, y, vx: 0, vy: 0, life: 0.05, size, a, color: '#fff3c4', g: 0 });
 }
 
-export function explosionFx(x, y, r) {
+// kind: 'frag' | 'rocket' | 'prox' — the mine burns red, the others orange
+export function explosionFx(x, y, r, kind = 'frag') {
+  const mine = kind === 'prox';
+  // white-hot flash, then the fireball frames, then a shockwave ring racing out
+  particle({ type: 'boom', x, y, vx: 0, vy: 0, life: 0.2, size: r * 1.5, color: mine ? '255,110,80' : '255,200,120', g: 0 });
   particle({ type: 'explosion', x, y, vx: 0, vy: -20, life: 0.6, size: r * 2.4, rot: rand(-0.4, 0.4), g: 0 });
-  particle({ type: 'boom', x, y, vx: 0, vy: 0, life: 0.16, size: r * 1.1, color: '255,190,110', g: 0 });
+  particle({ type: 'ring', x, y, vx: 0, vy: 0, life: 0.32, size: r * 1.35, color: mine ? '#ff8a70' : '#ffe2b0', g: 0 });
+  particle({ type: 'ring', x, y, vx: 0, vy: 0, life: 0.5, size: r * 0.9, color: 'rgba(255,255,255,0.55)', g: 0 });
+  // shrapnel streaks
+  for (let i = 0; i < 10; i++) {
+    const a = rand(0, Math.PI * 2);
+    const s = rand(600, 1100);
+    particle({ type: 'spark', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.08, 0.16), size: 2.2, color: mine ? '#ffb0a0' : '#fff0c0', g: 200 });
+  }
+  // dust kicked sideways along the ground
+  for (let i = 0; i < 6; i++) {
+    const side = i % 2 ? 1 : -1;
+    particle({ type: 'smoke', x: x + side * rand(4, 16), y: y + rand(0, 8), vx: side * rand(140, 300), vy: -rand(10, 60), life: rand(0.5, 0.9), size: rand(8, 13), color: 'rgba(176,166,146,', g: 0 });
+  }
   for (let i = 0; i < 6; i++) {
     const a = rand(0, Math.PI * 2);
     const s = rand(40, 260);
@@ -85,6 +101,18 @@ export function decal(x, y, kind, size = 6) {
   if (!overlapSolid(x - reach, y - reach, reach * 2, reach * 2)) return;
   if (G.decals.length >= MAX_DECALS) G.decals.shift();
   G.decals.push({ x, y, kind, size, rot: rand(0, Math.PI * 2) });
+}
+
+// Gas canister bursting open: a green pop and puffs thrown outward.
+export function gasBurstFx(x, y, r) {
+  particle({ type: 'boom', x, y, vx: 0, vy: 0, life: 0.18, size: r * 0.7, color: '190,240,90', g: 0 });
+  particle({ type: 'ring', x, y, vx: 0, vy: 0, life: 0.45, size: r * 1.1, color: '#c8f060', g: 0 });
+  for (let i = 0; i < 10; i++) {
+    const a = rand(0, Math.PI * 2);
+    const s = rand(60, 220);
+    particle({ type: 'smoke', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 30, life: rand(0.7, 1.3), size: rand(10, 18), color: 'rgba(150,205,80,', g: 0 });
+  }
+  sparks(x, y, 8, '#e4ff9a', 300);
 }
 
 export function shakeAt(x, y, amount) {

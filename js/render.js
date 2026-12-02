@@ -1,5 +1,5 @@
 import { G, cam, view } from './state.js';
-import { WEAPONS, NADES, NADE_TYPES, TEAM_COLORS, MATCH, BODY, MELEE, GUN_VIEW } from './config.js';
+import { WEAPONS, NADES, NADE_TYPES, TEAM_COLORS, MATCH, BODY, MELEE, GUN_VIEW, zoomOf } from './config.js';
 import { formatTime, clamp } from './util.js';
 import { rayWall } from './physics.js';
 import { curW, shoulder, weaponLabel, jetNozzles, isEnemy } from './combat.js';
@@ -7,7 +7,7 @@ import { standings } from './game.js';
 import { layoutButtons, sticks, STICK_R, isBtnDown, setHudButtons, mouseState, controlLayout, controls, hudBoxes } from './input.js';
 import { drawTerrain } from './terrain.js';
 import { drawGunSprite, drawGunFit, GUN_ART } from './guns.js';
-import { IMG, SKINS, tilePattern, EXPLOSION_FRAMES, SMOKE_FRAMES } from './sprites.js';
+import { IMG, CHARS, BOT_SKINS, tilePattern, EXPLOSION_FRAMES, SMOKE_FRAMES } from './sprites.js';
 import { glowSprite, softSprite, scorchSprite, metalPattern, cratePattern, sandbagPattern, hazardPattern, trussPattern, backdrop, solidDeco, hexA, RES } from './art.js';
 
 let ctx = null;
@@ -494,11 +494,13 @@ const ARM_DROP = GUN_VIEW.drop;
 const GUN_HELD = GUN_VIEW.scale;
 
 // Player is always the soldier; bots get one of the other characters, fixed by name.
+let menuSkin = CHARS[0];
+export function setMenuSkin(k) { if (CHARS.includes(k)) menuSkin = k; }
 function skinOf(s) {
-  if (!s.bot) return SKINS[0];
+  if (!s.bot) return CHARS.includes(s.skin) ? s.skin : s.preview ? menuSkin : CHARS[0];
   let h = 0;
   for (const ch of s.name || '') h = (h * 31 + ch.charCodeAt(0)) | 0;
-  return SKINS[1 + (Math.abs(h) % (SKINS.length - 1))];
+  return BOT_SKINS[Math.abs(h) % BOT_SKINS.length];
 }
 
 // Arm sprite stretched from the shoulder to a target point, with the hand sprite on the end.
@@ -1055,10 +1057,31 @@ function drawProjectiles() {
   }
   for (const c of G.clouds) {
     const a = Math.min(1, c.t / 1.5);
-    ctx.globalAlpha = a * 0.55;
-    ctx.drawImage(softSprite('150,200,80', 'gas'), c.x - c.r * 1.2, c.y - c.r * 0.9, c.r * 2.4, c.r * 1.8);
+    const grow = Math.min(1, (c.max - c.t) / 0.6) * 0.35 + 0.65;
+    const sp = softSprite('150,200,80', 'gas');
+    for (let i = 0; i < 6; i++) {
+      const ang = G.time * (0.35 + i * 0.05) * (i % 2 ? 1 : -1) + i * 1.05;
+      const rr = c.r * grow * (0.35 + (i % 3) * 0.12);
+      const px = c.x + Math.cos(ang) * rr;
+      const py = c.y + Math.sin(ang) * rr * 0.6 - c.r * 0.1;
+      const s = c.r * grow * (1.05 + (i % 2) * 0.25);
+      ctx.globalAlpha = a * 0.34;
+      ctx.drawImage(sp, px - s / 2, py - s * 0.4, s, s * 0.8);
+    }
     ctx.globalAlpha = 1;
   }
+}
+
+// Grenade picture fitted in a box and centred.
+function nadePic(type, cx, cy, maxW, maxH, alpha = 1) {
+  const im = IMG[`nade_${type}`];
+  if (!im || im.stub || !im.width) return;
+  const k = Math.min(maxW / im.width, maxH / im.height);
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(im, cx - (im.width * k) / 2, cy - (im.height * k) / 2, im.width * k, im.height * k);
+  ctx.restore();
 }
 
 function drawParticles() {
@@ -1249,23 +1272,23 @@ function drawAimGuide() {
   const sh = shoulder(p);
   const dx = Math.cos(p.aim);
   const dy = Math.sin(p.aim);
-  if (d.zoom || d.hitscan) {
-    const range = d.zoom ? 1800 : d.range;
+  if (d.scope || d.hitscan) {
+    const range = d.scope ? 1800 : d.range;
     const t = rayWall(sh.x, sh.y, dx * range, dy * range);
     const ex = sh.x + dx * range * t;
     const ey = sh.y + dy * range * t;
     ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = d.zoom ? 'rgba(255,60,50,0.5)' : 'rgba(120,240,255,0.35)';
+    ctx.strokeStyle = d.scope ? 'rgba(255,60,50,0.5)' : 'rgba(120,240,255,0.35)';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.moveTo(sh.x + dx * (d.len + 12), sh.y + dy * (d.len + 12));
     ctx.lineTo(ex, ey);
     ctx.stroke();
-    glow(d.zoom ? '255,60,50' : '120,240,255', ex, ey, 14, 0.9);
+    glow(d.scope ? '255,60,50' : '120,240,255', ex, ey, 14, 0.9);
     ctx.globalCompositeOperation = 'source-over';
   }
   if (G.touch) {
-    const dist = d.zoom ? 360 : 150;
+    const dist = d.scope ? 360 : 150;
     const x = sh.x + dx * dist;
     const y = sh.y + dy * dist;
     ctx.strokeStyle = 'rgba(255,255,255,0.85)';
@@ -1425,19 +1448,7 @@ function drawTopLeft(hud) {
   const t = p.nadeType;
   const sw = 74;
   hudPanel(x, ny, sw, 24, 7);
-  const col = t === 'frag' ? '#6f9a5a' : t === 'gas' ? '#c8d65a' : '#9aa1aa';
-  const gg = ctx.createRadialGradient(x + 11, ny + 10, 1, x + 13, ny + 12, 7);
-  gg.addColorStop(0, '#ffffff');
-  gg.addColorStop(0.3, col);
-  gg.addColorStop(1, shade(col, -70));
-  ctx.fillStyle = gg;
-  ctx.beginPath();
-  ctx.arc(x + 14, ny + 13, 6.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#23272d';
-  ctx.fillRect(x + 12, ny + 3.5, 4, 3);
-  if (t === 'prox') { ctx.fillStyle = '#ff4a3a'; ctx.beginPath(); ctx.arc(x + 14, ny + 13, 2, 0, Math.PI * 2); ctx.fill(); }
-  if (t === 'gas') { ctx.fillStyle = 'rgba(40,40,20,0.8)'; ctx.fillRect(x + 9, ny + 12, 10, 2); }
+  nadePic(t, x + 14, ny + 12, 18, 20);
   text(`${p.nades[t]}`, x + 34, ny + 12.5, 13, p.nades[t] ? '#ffffff' : '#9a9a9a', 'center', 900, true);
   NADE_TYPES.forEach((k, i) => {
     ctx.fillStyle = k === t ? '#ffffff' : p.nades[k] ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.18)';
@@ -1459,10 +1470,12 @@ function drawTopLeft(hud) {
 // Centre box: only the match clock (the wave number in survival). Tap it for the scoreboard.
 function drawTopCenter(hud) {
   const { W } = view;
-  const { T } = hudBoxes();
-  const cx = W / 2;
+  const B = hudBoxes();
+  const T = B.T;
   const label = G.mode === 'surv' ? `Wave ${G.wave}` : formatTime(G.clock);
   const pw = G.mode === 'surv' ? 96 : 76;
+  // on phones the boxes fill the top centre, so the clock moves to the top-right corner
+  const cx = G.touch ? W - view.safe.r - 14 - pw / 2 : W / 2;
   const ph = 28;
   hudPanel(cx - pw / 2, T, pw, ph, 7);
   hud.push({ id: 'board', x: cx - pw / 2, y: T, w: pw, h: ph });
@@ -1538,6 +1551,9 @@ function drawWeaponPanel(hud) {
   ctx.translate(x + 10 + 14 * sc, T + h * 0.44);
   drawGun(w.key, sc);
   ctx.restore();
+  // zoom level of this gun, bright while zoomed in
+  const zl = zoomOf(w.key);
+  if (zl > 1) text(`${zl}x`, x + 12, T + h - 9, 11, cam.zoom ? '#ffd25a' : 'rgba(238,242,242,0.7)', 'left', 900, true);
   // ammo: magazine big, reserve small
   const res = w.res < 0 ? '\u221e' : String(w.res);
   const low = w.mag <= Math.ceil(d.mag * 0.25);
@@ -1640,8 +1656,13 @@ function drawMessages() {
   if (G.pickPrompt && G.player.alive && !G.touch) {
     // just the gun on offer, twice the old size
     const py = H - view.safe.b - 108;
-    hudPanel(W / 2 - 104, py - 32, 208, 64, 14);
+    // soft shadow under the gun so it reads over any background, no box
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 2;
     drawGunFit(ctx, G.pickPrompt.key, W / 2, py, 184, 52);
+    ctx.restore();
   }
 }
 
@@ -1852,6 +1873,17 @@ function drawStick(home, st, isAim, alpha, selected) {
 function drawControlButton(b, alpha, opts = {}) {
   const down = opts.down;
   ctx.globalAlpha = alpha;
+  if (b.id === 'pick' && opts.gun && opts.selected == null) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 2;
+    if (down) ctx.globalAlpha = alpha * 0.7;
+    drawGunFit(ctx, opts.gun, b.x, b.y, b.r * 3, b.r * 1.9);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+    return;
+  }
   ctx.fillStyle = down ? 'rgba(255,255,255,0.45)' : b.id === 'pick' ? 'rgba(60,140,220,0.75)' : 'rgba(10,14,20,0.42)';
   ctx.strokeStyle = opts.selected ? '#f2a93b' : 'rgba(255,255,255,0.5)';
   ctx.lineWidth = opts.selected ? 3 : 2;
@@ -1862,6 +1894,9 @@ function drawControlButton(b, alpha, opts = {}) {
   const col = opts.disabled ? 'rgba(255,255,255,0.35)' : '#ffffff';
   if (b.id === 'pick' && opts.gun) {
     drawGunFit(ctx, opts.gun, b.x, b.y, b.r * 1.7, b.r * 1.1);
+  } else if (b.id === 'nade' && opts.nade) {
+    nadePic(opts.nade, b.x, b.y - b.r * 0.06, b.r * 1.15, b.r * 1.15, opts.disabled ? 0.4 : 1);
+    if (opts.badge != null) text(String(opts.badge), b.x + b.r * 0.55, b.y + b.r * 0.5, Math.max(9, b.r * 0.42), '#ffd25a', 'center', 900, true);
   } else {
     icon(b.id, b.x, b.y - (opts.badge != null ? b.r * 0.08 : 0), b.r * 1.05, col);
     if (opts.badge != null) text(String(opts.badge), b.x + b.r * 0.55, b.y + b.r * 0.5, Math.max(9, b.r * 0.42), '#ffd25a', 'center', 900, true);
@@ -1886,8 +1921,10 @@ function drawTouch() {
     if (b.id === 'nade') {
       opts.disabled = !NADE_TYPES.some((t) => p.nades[t] > 0);
       opts.badge = p.nades[p.nadeType];
+      opts.nade = p.nadeType;
     }
     if (b.id === 'pick' && G.pickPrompt) opts.gun = G.pickPrompt.key;
+    if (b.id === 'zoom' && curW(p)) opts.badge = `${zoomOf(curW(p).key)}x`;
     drawControlButton(b, alpha, opts);
   }
 }
@@ -1996,6 +2033,7 @@ const hero = {
   lastHurt: -9, burnT: 0, weapons: [{ key: 'assault', mag: 30, res: 120 }], cur: 0, aim: -0.12, maxHp: 300, hp: 300,
 };
 // A small floating scrapyard island, drawn in hero-canvas units under the lobby hero.
+const INK = '#2e2f2e';
 function heroIsland(t) {
   const sway = Math.sin(t * 0.8) * 1.2;
   ctx.save();
@@ -2010,26 +2048,69 @@ function heroIsland(t) {
   ctx.lineTo(-28, 18);
   ctx.lineTo(-40, 8);
   ctx.closePath();
-  ctx.fillStyle = tilePattern(ctx, IMG.dirt, 22) || '#e08a55';
+  ctx.fillStyle = '#9d9e99';
   ctx.fill();
-  ctx.strokeStyle = '#363645';
+  ctx.save();
+  ctx.clip();
+  for (const [x, y, sz, lit] of [[-26, 8, 9, 1], [-4, 14, 11, 0], [18, 8, 9, 1], [6, 26, 7, 0], [-16, 20, 6, 1], [30, 6, 5, 0]]) {
+    ctx.fillStyle = lit ? '#b9bab5' : '#6f716d';
+    ctx.beginPath();
+    ctx.moveTo(x - sz, y + sz * 0.3);
+    ctx.lineTo(x - sz * 0.2, y - sz * 0.7);
+    ctx.lineTo(x + sz, y - sz * 0.1);
+    ctx.lineTo(x + sz * 0.3, y + sz * 0.7);
+    ctx.closePath();
+    ctx.fill();
+  }
+  const sh = ctx.createLinearGradient(0, 0, 0, 34);
+  sh.addColorStop(0, 'rgba(0,0,0,0)');
+  sh.addColorStop(1, 'rgba(0,0,0,0.25)');
+  ctx.fillStyle = sh;
+  ctx.fillRect(-50, 0, 100, 36);
+  ctx.restore();
+  ctx.strokeStyle = INK;
   ctx.lineWidth = 2;
   ctx.lineJoin = 'round';
   ctx.stroke();
-  ctx.lineCap = 'round';
-  for (const [w, col] of [[8, '#363645'], [5.5, '#2fc25b']]) {
+  // rusted plate along the top with rivets
+  const mg = ctx.createLinearGradient(0, -2, 0, 5);
+  mg.addColorStop(0, '#c3c7c8');
+  mg.addColorStop(0.4, '#8f9496');
+  mg.addColorStop(1, '#5f6466');
+  ctx.fillStyle = mg;
+  rr(-47, -2, 94, 7, 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#e4e7e7';
+  for (let x = -40; x <= 40; x += 10) {
     ctx.beginPath();
-    ctx.moveTo(-45, 2);
-    ctx.lineTo(45, 2);
-    ctx.strokeStyle = col;
-    ctx.lineWidth = w;
+    ctx.arc(x, 1.5, 0.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // props: a barrel and a tire stack
+  ctx.fillStyle = '#b0562a';
+  rr(26, -14, 9, 12, 1.5);
+  ctx.fill();
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(30,14,6,0.5)';
+  ctx.fillRect(26, -10, 9, 1);
+  ctx.fillRect(26, -6, 9, 1);
+  for (const [tx, ty] of [[-36, -5], [-28, -5], [-32, -11]]) {
+    ctx.fillStyle = '#26252a';
+    ctx.beginPath();
+    ctx.ellipse(tx, ty, 4.5, 3.2, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.stroke();
   }
-  for (const [key, x, h] of [['bush', -30, 14], ['grass', 30, 9]]) {
-    const im = IMG[key];
-    if (im.stub || !im.width) continue;
-    const w = (im.width / im.height) * h;
-    ctx.drawImage(im, x - w / 2, -h + 1, w, h);
+  // vines
+  ctx.strokeStyle = '#4f7c34';
+  ctx.lineWidth = 1.4;
+  for (const [vx, L] of [[-20, 22], [12, 30], [30, 16]]) {
+    ctx.beginPath();
+    ctx.moveTo(vx, 14);
+    ctx.quadraticCurveTo(vx + 3, 14 + L * 0.6, vx + 1 + Math.sin(t + vx) * 2, 14 + L);
+    ctx.stroke();
   }
   ctx.restore();
 }
