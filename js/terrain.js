@@ -1,6 +1,7 @@
 // Natural terrain: polygon shapes rasterised into a collision mask, plus chunked rendering.
 import { rng } from './art.js';
 import { clamp } from './util.js';
+import * as City from './city.js';
 
 export const CELL = 6;
 
@@ -263,7 +264,30 @@ export function prepareTerrain(map) {
   }
   // tunnel floors follow the map's style: metal on built maps, grass on rocky ones
   const caveCrust = map.theme && map.theme.windows ? 'metal' : 'grass';
-  map.render = { shapes, decor, chunks: new Map(), caveCrust };
+  const city = map.style === 'city';
+  let streetY = map.h;
+  if (city) {
+    // roles: the full-width ground is the street, a floating shape is the helipad slab
+    for (const s of shapes) {
+      if (s.carve) continue;
+      s.role = s.bb[0] <= 0 && s.bb[2] >= map.w ? 'street' : s.bb[3] < map.h - 60 ? 'slab' : 'building';
+      if (s.role === 'street') streetY = s.bb[1];
+    }
+    decor.length = 0;
+    const rc = rng(map.name.length * 97 + 5);
+    for (const s of shapes) {
+      if (s.role !== 'building') continue;
+      // a couple of props per roof, kept off the edges
+      const n = Math.max(1, Math.round((s.bb[2] - s.bb[0]) / 140));
+      for (let k = 0; k < n; k++) {
+        const roll = rc();
+        const kind = roll < 0.4 ? 'ac' : roll < 0.65 ? 'vent' : roll < 0.85 ? 'antenna' : 'tank';
+        const x = s.bb[0] + 24 + rc() * (s.bb[2] - s.bb[0] - 48);
+        decor.push({ city: true, kind, x, y: s.bb[1] - 2 });
+      }
+    }
+  }
+  map.render = { shapes, decor, chunks: new Map(), caveCrust, city, streetY };
 }
 
 // Background scrapyard props: purely visual, drawn behind soldiers.
@@ -486,16 +510,17 @@ function renderChunk(map, cx, cy, makeCanvas) {
       g.clip();
       pathOf(g, s.pts);
       g.globalCompositeOperation = 'source-atop';
+      if (R.city) City.interior(g, s, r0, r1);
       const cg = g.createLinearGradient(0, s.bb[1], 0, s.bb[3]);
       cg.addColorStop(0, '#3b4245');
       cg.addColorStop(0.6, CAVE);
       cg.addColorStop(1, '#4b5357');
       g.fillStyle = cg;
-      g.fill();
+      if (!R.city) g.fill();
       g.save();
       g.clip();
       // a few big, faint stones in the back wall
-      for (let k = 0; k < (w * h) / 26000; k++) stone(g, s.bb[0] + r() * w, s.bb[1] + r() * h, 9 + r() * 12, r, '#4f575b', 'rgba(30,34,36,0.7)', '#596266');
+      if (!R.city) for (let k = 0; k < (w * h) / 26000; k++) stone(g, s.bb[0] + r() * w, s.bb[1] + r() * h, 9 + r() * 12, r, '#4f575b', 'rgba(30,34,36,0.7)', '#596266');
       // soft shadow inside every edge: the cave reads as recessed, deepest under the ceiling
       pathOf(g, s.pts);
       g.strokeStyle = 'rgba(12,16,18,0.32)';
@@ -549,7 +574,8 @@ function renderChunk(map, cx, cy, makeCanvas) {
               const t0 = run / steps;
               const t1 = k / steps;
               const args = [ax + (bx - ax) * t0, ay + (by - ay) * t0, ax + (bx - ax) * t1, ay + (by - ay) * t1, nx, ny, r];
-              if ((s.crust || R.caveCrust) === 'metal') crustMetal(g, ...args);
+              if (R.city) City.woodFloor(g, args[0], args[1], args[2], args[3]);
+              else if ((s.crust || R.caveCrust) === 'metal') crustMetal(g, ...args);
               else crustGrass(g, ...args);
             }
             run = -1;
@@ -558,6 +584,7 @@ function renderChunk(map, cx, cy, makeCanvas) {
       }
       continue;
     }
+    if (R.city) { cityShape(g, s, T, R, r, x0, y0); continue; }
     // layer 1: solid dark earth
     g.fillStyle = ROCK;
     g.fill();
@@ -672,6 +699,11 @@ function renderChunk(map, cx, cy, makeCanvas) {
     }
   }
 
+  // rooftop clutter on the city map
+  for (const d of R.decor) {
+    if (!d.city || d.x < x0 - 60 || d.x > x0 + CHUNK + 60 || d.y < y0 - 90 || d.y > y0 + CHUNK + 40) continue;
+    City.roofProp(g, d);
+  }
   // scrapyard props stand on the tops, in front of the trim
   for (const d of R.decor) {
     if ((d.kind !== 'tires' && d.kind !== 'barrel' && d.kind !== 'beam') || d.x < x0 - 60 || d.x > x0 + CHUNK + 60 || d.y < y0 - 60 || d.y > y0 + CHUNK + 40) continue;
@@ -684,6 +716,56 @@ function renderChunk(map, cx, cy, makeCanvas) {
     bush(g, d.x, d.y, d.s, rng(Math.round(d.x * 3 + d.y)), '#6f9a5c', '#86ad6f');
   }
   return c;
+}
+
+// One solid shape on the city map: the street, a building or the helipad slab.
+function cityShape(g, s, T, R, r, x0, y0) {
+  const INK = '#2e2f2e';
+  const solid = (x, y) => solidAt(T, x, y);
+  const role = s.role;
+  g.save();
+  pathOf(g, s.pts);
+  g.clip();
+  if (role === 'street') City.street(g, s, s.bb[1]);
+  else if (role === 'slab') City.slab(g, s);
+  else City.facade(g, s, solid, R.streetY);
+  g.restore();
+  // ink outline on every open edge
+  g.beginPath();
+  for (let i = 0; i < s.pts.length; i++) {
+    const a = s.pts[i];
+    const b = s.pts[(i + 1) % s.pts.length];
+    if (buried(T, a, b, s.normals[i])) continue;
+    g.moveTo(a[0], a[1]);
+    g.lineTo(b[0], b[1]);
+  }
+  g.strokeStyle = INK;
+  g.lineWidth = 6;
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  g.stroke();
+  if (role === 'building') {
+    City.cornice(g, s.bb[0], s.bb[2], s.bb[1]);
+    return;
+  }
+  if (role === 'slab') {
+    for (let i = 0; i < s.pts.length; i++) {
+      if (s.normals[i][1] < 0.5) continue;
+      const [ax, ay] = s.pts[i];
+      const [bx, by] = s.pts[(i + 1) % s.pts.length];
+      if (r() < 0.5) City.rebar(g, (ax + bx) / 2, (ay + by) / 2, r);
+    }
+    City.helipadTop(g, s.bb[0], s.bb[2], s.bb[1]);
+    return;
+  }
+  // street: sidewalk along every open top edge
+  for (let i = 0; i < s.pts.length; i++) {
+    if (s.normals[i][1] > -0.45) continue;
+    const a = s.pts[i];
+    const b = s.pts[(i + 1) % s.pts.length];
+    if (buried(T, a, b, s.normals[i])) continue;
+    City.sidewalk(g, Math.min(a[0], b[0]), a[0] < b[0] ? a[1] : b[1], Math.max(a[0], b[0]), a[0] < b[0] ? b[1] : a[1]);
+  }
 }
 
 // Draw the visible part of the terrain, creating chunk images on demand.

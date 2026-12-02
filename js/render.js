@@ -144,9 +144,43 @@ function drawDust(dt) {
 // ---------- arena ----------
 const makeCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
+// City map: steel girders hung on cables instead of wooden planks.
+function drawGirder(r) {
+  ctx.strokeStyle = '#2e2f2e';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(r.x + 8, r.y);
+  ctx.lineTo(r.x + r.w / 2, r.y - 60);
+  ctx.lineTo(r.x + r.w - 8, r.y);
+  ctx.stroke();
+  const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
+  g.addColorStop(0, '#e0743f');
+  g.addColorStop(0.5, '#c0562a');
+  g.addColorStop(1, '#8f3d1c');
+  ctx.fillStyle = g;
+  ctx.fillRect(r.x, r.y, r.w, r.h);
+  // flanges and web
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.fillRect(r.x, r.y + 4, r.w, 2);
+  ctx.fillRect(r.x, r.y + r.h - 6, r.w, 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.fillRect(r.x, r.y + 1, r.w, 1.5);
+  ctx.fillStyle = '#f2d2b8';
+  for (let x = r.x + 7; x < r.x + r.w - 4; x += 12) {
+    ctx.beginPath();
+    ctx.arc(x, r.y + r.h / 2, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = '#2e2f2e';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(r.x, r.y, r.w, r.h);
+}
+
 function drawPlanks() {
+  const city = G.map && G.map.style === 'city';
   for (const r of G.solids) {
     if (!inView(r.x, r.y, r.w, r.h)) continue;
+    if (city) { drawGirder(r); continue; }
     // rope ends
     ctx.strokeStyle = '#4a3a26';
     ctx.lineWidth = 2;
