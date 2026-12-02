@@ -270,6 +270,8 @@ export function trussPattern(ctx) {
 // ---------- backdrops ----------
 // Half-resolution canvases, drawn scaled up: soft enough for distance, light on memory.
 export const RES = 1;
+// The misty scrapyard backdrop is soft by design, so it renders at half resolution.
+const HAZE_RES = 0.5;
 
 function heapOutline(r, x0, x1, base, amp, step) {
   // Layered sine waves give rolling heaps instead of saw-tooth spikes.
@@ -431,7 +433,105 @@ export function backdrop(map) {
   const [skyTop, skyMid, skyLow] = map.sky;
   const T = map.theme || {};
 
-  if (T.jungle) {
+  if (T.jungle && !T.kenney) {
+    // Far: hazy hills crowned by the silhouettes of a scrapyard: cranes, sheds, gears.
+    {
+      const { c, g } = makeCanvas(W * HAZE_RES, H * HAZE_RES);
+      g.scale(HAZE_RES, HAZE_RES);
+      const base = H - 120;
+      const p1 = r() * 6;
+      const p2 = r() * 6;
+      const col = T.far;
+      const rim = hexA(skyLow, 0.18);
+      const hill = (x) => base - 150 - 90 * Math.sin(x * 0.0021 + p1) - 45 * Math.sin(x * 0.0057 + p2);
+      g.fillStyle = col;
+      for (let i = 0; i < W / 700; i++) {
+        const x = r() * W;
+        drawCrane(g, x, hill(x) + 20, 230 + r() * 140, col, r);
+      }
+      for (let x = 60; x < W; x += 220 + r() * 320) {
+        const k = r();
+        if (k < 0.45) drawShed(g, x, hill(x) + 30, 90 + r() * 90, 50 + r() * 40, col, rim);
+        else if (k < 0.7) drawGear(g, x, hill(x) - 10, 30 + r() * 40, col, 9 + ((r() * 5) | 0));
+        else drawContainer(g, x, hill(x) + 20, 120, 46, (r() - 0.5) * 0.3, col, rim);
+      }
+      g.fillStyle = col;
+      g.beginPath();
+      g.moveTo(0, H);
+      for (let x = 0; x <= W; x += 20) g.lineTo(x, hill(x));
+      g.lineTo(W, H);
+      g.closePath();
+      g.fill();
+      const fog = g.createLinearGradient(0, base - 420, 0, H);
+      fog.addColorStop(0, hexA(skyLow, 0.06));
+      fog.addColorStop(1, hexA(skyLow, 0.32));
+      g.fillStyle = fog;
+      g.fillRect(0, 0, W, H);
+      layers.push({ canvas: c, f: 0.22, baseRow: 120, hz: 0.5, fill: col, H, res: HAZE_RES });
+    }
+    // Mid: scrap heaps of containers, wrecked cars, tires and girders, with a few
+    // weathered palms pushing through.
+    {
+      const { c, g } = makeCanvas(W * HAZE_RES, H * HAZE_RES);
+      g.scale(HAZE_RES, HAZE_RES);
+      const base = H - 80;
+      const col = T.mid;
+      const detail = hexA('#000000', 0.16);
+      const rim = hexA(skyLow, 0.16);
+      const pts = heapOutline(r, 0, W, base, 170, 90);
+      for (let i = 0; i < W / 520; i++) palmSilhouette(g, r() * W, base - 60, 180 + r() * 120, col, r);
+      for (let i = 0; i < W / 380; i++) {
+        const [px, py] = pts[(r() * pts.length) | 0];
+        drawContainer(g, px, py + 18, 110 + r() * 40, 44, (r() - 0.5) * 0.5, col, rim);
+      }
+      g.fillStyle = col;
+      g.beginPath();
+      g.moveTo(0, H);
+      for (const [px, py] of pts) g.lineTo(px, py);
+      g.lineTo(W, H);
+      g.closePath();
+      g.fill();
+      g.save();
+      g.clip();
+      for (let i = 0; i < W / 80; i++) {
+        const px = r() * W;
+        const py = base - r() * 160;
+        const k = r();
+        if (k < 0.35) drawCar(g, px, py, 0.8 + r() * 0.7, (r() - 0.5) * 0.9, detail);
+        else if (k < 0.65) drawTire(g, px, py, 8 + r() * 12, detail);
+        else if (k < 0.8) drawGear(g, px, py, 10 + r() * 14, detail, 8);
+        else {
+          g.save();
+          g.translate(px, py);
+          g.rotate((r() - 0.5) * 2);
+          g.fillStyle = detail;
+          g.fillRect(-60, -4, 120, 8);
+          g.restore();
+        }
+      }
+      g.restore();
+      g.fillStyle = col;
+      for (let i = 0; i < W / 420; i++) {
+        const [px, py] = pts[(r() * pts.length) | 0];
+        g.save();
+        g.translate(px, py + 10);
+        g.rotate(-0.4 - r() * 0.9);
+        g.fillRect(0, -3, 50 + r() * 70, 6);
+        g.restore();
+      }
+      g.strokeStyle = hexA(skyLow, 0.3);
+      g.lineWidth = 3;
+      g.beginPath();
+      pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+      g.stroke();
+      const haze = g.createLinearGradient(0, base - 260, 0, H);
+      haze.addColorStop(0, hexA(skyLow, 0.04));
+      haze.addColorStop(1, hexA(skyLow, 0.16));
+      g.fillStyle = haze;
+      g.fillRect(0, 0, W, H);
+      layers.push({ canvas: c, f: 0.48, baseRow: 80, hz: 0.7, fill: col, H, res: HAZE_RES });
+    }
+  } else if (T.jungle) {
     // Kenney backdrop: a cloud band, pale far hills and green near hills, each tiled
     // across the map width and scrolled at its own parallax speed.
     const SKY = '195,227,255';
@@ -585,7 +685,7 @@ export function backdrop(map) {
     cg.restore();
   }
 
-  const out = { layers, x0, clouds: cc, sky: [skyTop, skyMid, skyLow], flat: !!T.jungle };
+  const out = { layers, x0, clouds: cc, sky: [skyTop, skyMid, skyLow], flat: !!T.kenney };
   backdropCache.set(map.name, out);
   return out;
 }

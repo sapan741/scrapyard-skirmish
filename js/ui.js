@@ -1,5 +1,6 @@
 // Menu screens: loading, lobby, armory, profile, settings.
 import { G, view } from './state.js';
+import { MAPS } from './maps.js';
 import { WEAPONS, PLAYER_COLORS, VERSION } from './config.js';
 import { escapeHtml } from './util.js';
 import { Snd } from './audio.js';
@@ -333,7 +334,8 @@ export function initUI(opts) {
     Snd.play('ui', 0.8);
     refreshLobby();
   }));
-  $('battle').addEventListener('click', () => onPlay());
+  $('battle').addEventListener('click', () => { Snd.init(); Snd.play('ui', 0.8); openMapPick(); });
+  $('mappick-close').addEventListener('click', () => $('mappick').classList.add('hidden'));
 
   $('daily-tile').addEventListener('click', () => {
     Snd.init();
@@ -547,4 +549,62 @@ function initEditor() {
   $('ed-reset').addEventListener('click', () => { editor.work.layout = {}; editor.work.opacity = DEFAULT_CONTROLS.opacity; Snd.play('ui', 0.8); toast('Layout reset'); });
   $('ed-cancel').addEventListener('click', () => closeEditor(false));
   $('ed-save').addEventListener('click', () => closeEditor(true));
+}
+
+// ---------- map picker ----------
+const MAP_NOTES = ['Big ridge, open sky and a tunnel', 'Small, close fights in tunnels'];
+
+// Small preview of a map: sky, rock and the tunnels cut into it.
+function drawMapThumb(cv, m) {
+  const W = 320;
+  const H = 180;
+  cv.width = W;
+  cv.height = H;
+  const g = cv.getContext('2d');
+  const k = Math.min(W / m.w, H / m.h);
+  const ox = (W - m.w * k) / 2;
+  const oy = (H - m.h * k) / 2;
+  const sky = g.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, m.sky[0]);
+  sky.addColorStop(1, m.sky[2]);
+  g.fillStyle = sky;
+  g.fillRect(0, 0, W, H);
+  g.save();
+  g.translate(ox, oy);
+  g.scale(k, k);
+  // cave walls behind, then solid rock from the collision mask on top
+  g.fillStyle = '#6b4636';
+  for (const s of m.shapes) {
+    if (s.carve) continue;
+    g.beginPath();
+    s.pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.closePath();
+    g.fill();
+  }
+  const T = m.terrain;
+  g.fillStyle = '#c97a4a';
+  for (let r = 0; r < T.rows; r++) for (let q = 0; q < T.cols; q++) if (T.mask[r * T.cols + q]) g.fillRect(q * T.cs, r * T.cs, T.cs + 0.6, T.cs + 0.6);
+  g.fillStyle = '#9a5a33';
+  for (const p of m.solids) g.fillRect(p.x, p.y, p.w, p.h);
+  g.restore();
+}
+
+function openMapPick() {
+  const list = $('map-list');
+  list.innerHTML = '';
+  MAPS.forEach((m, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'map-card';
+    b.innerHTML = `<canvas></canvas><b>${escapeHtml(m.name)}</b><small>${MAP_NOTES[i] || ''}</small>`;
+    drawMapThumb(b.querySelector('canvas'), m);
+    b.addEventListener('click', () => {
+      $('mappick').classList.add('hidden');
+      settings.map = String(i);
+      saveSettings();
+      onPlay();
+    });
+    list.appendChild(b);
+  });
+  $('mappick').classList.remove('hidden');
 }
