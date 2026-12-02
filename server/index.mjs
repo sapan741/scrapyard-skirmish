@@ -29,7 +29,8 @@ const server = http.createServer((req, res) => {
 // Only the game app may connect: the Android and iPhone apps load from localhost inside
 // their web view. Websites anywhere else are turned away. Extra origins can be allowed
 // with ALLOWED_ORIGINS (comma separated) for testing.
-const EXTRA_ORIGINS = new Set(String(process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean));
+// Until launch the test website may also connect; remove it here to go app-only.
+const EXTRA_ORIGINS = new Set(['https://sapan741.github.io', ...String(process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean)]);
 function originOk(origin) {
   if (!origin) return false;
   if (EXTRA_ORIGINS.has(origin)) return true;

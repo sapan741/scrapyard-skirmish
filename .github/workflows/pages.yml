@@ -1,11 +1,10 @@
 name: Website
 
-# The public website is only a landing page and the privacy policy (site/).
-# The game itself ships in the Android and iPhone apps.
+# Until launch the website serves the playable game (for testing on any phone, including
+# iPhone) plus the privacy policy. At launch, deploy only site/ to make it mobile-only.
 on:
   push:
     branches: [main]
-    paths: ['site/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -25,9 +24,13 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: node tools/build-web.mjs && cp site/privacy.html site/feature.png site/icon-192.png www/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: site
+          path: www
       - id: deployment
         uses: actions/deploy-pages@v4
