@@ -88,15 +88,19 @@ for (let x = MOUTH; x <= W - MOUTH; x += 30) tunnel.push([x, 1415 - Math.sin(((x
 tunnel.push([W - MOUTH, 1250], [W - 1380, 1250]);
 for (let x = W - 1380; x >= 1380; x -= 30) tunnel.push([x, 1655 - Math.abs(x - mid) * 0.04]);
 
-const jungle = build({
-  name: 'Jungle Ridge',
+const kishkindha = build({
+  name: 'Kishkindha Forest',
   style: 'jungle',
   w: W,
   h: H,
   yScale: 0.5,
   skyTop: 400,
-  sky: ['#bfd0d6', '#d3dfe0', '#e0e8ea'],
-  theme: { jungle: true, far: '#a9b8bd', mid: '#97b380', detail: '#7f9c6c', windows: false, vignette: 0.08 },
+  sky: ['#b4ccd4', '#cadad9', '#dde8e4'],
+  theme: { jungle: true, far: '#8ea8a6', mid: '#6e9664', detail: '#54784a', windows: false, vignette: 0.08 },
+  props: [
+    ['waterfall', 260, 560, 290],
+    ['waterfall', W - 260, 560, 290],
+  ],
   shapes: [
     { pts: groundPoly(0, W, H + 10, groundY) },
     { pts: mountain },
@@ -118,8 +122,8 @@ const jungle = build({
   spots: [
     [mid, 600, 'weapon', 'sniper'], [mid, 1570, 'weapon', 'rocket'], [mid - 120, 1000, 'health'],
     [560, 1100, 'weapon', 'shotgun'], [W - 560, 1100, 'weapon', 'smg'],
-    [980, 800, 'weapon', 'assault'], [W - 980, 800, 'weapon', 'assault'],
-    [1300, 500, 'weapon', 'shotgun'], [W - 1300, 500, 'weapon', 'flamer'],
+    [980, 800, 'weapon', 'assault'], [W - 980, 800, 'weapon', 'chakra'],
+    [1300, 500, 'weapon', 'trishul'], [W - 1300, 500, 'weapon', 'flamer'],
     ...[[180, 1200, 'health']].flatMap(([x, y, k]) => [[x, y, k], [W - x, y, k]]),
   ],
 });
@@ -319,7 +323,62 @@ const factory = build({
   ],
 });
 
-export const MAPS = [jungle, canyon, rooftops, factory];
+// ---------- Temple Ruins: carved sandstone shrines, arches, bells and sunset spires ----------
+const TW = 2400;
+const TH = 1000;
+const tm = TW / 2;
+const tblock = (x0, x1, top, bottom = TH + 10) => ({ pts: [[x0, bottom], [x0, top], [x1, top], [x1, bottom]] });
+const tpair = (x0, x1, top) => [tblock(x0, x1, top), tblock(TW - x1, TW - x0, top)];
+const tarch = (x0, x1, y0, y1, w0, w1) => ({ pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], carve: true, roof: [w0, w1] });
+const tarchPair = (x0, x1, y0, y1, w0, w1) => [tarch(x0, x1, y0, y1, w0, w1), tarch(TW - x1, TW - x0, y0, y1, TW - w1, TW - w0)];
+
+const temple = build({
+  name: 'Temple Ruins',
+  style: 'temple',
+  w: TW,
+  h: TH,
+  skyTop: 240,
+  sky: ['#744e78', '#d67852', '#f4bc78'],
+  theme: { temple: true, far: '#9c686e', mid: '#784a4c', detail: '#5a3436', windows: false, vignette: 0.08 },
+  props: [
+    ['shrine', tm, 640],
+    ['diya', 1020, 640], ['diya', 1380, 640],
+    ['diya', 1030, 860], ['diya', 1370, 860],
+    ['diya', 520, 760], ['diya', TW - 520, 760],
+    ['broken_pillar', 340, 900], ['broken_pillar', TW - 340, 900],
+    ['kalash_urn', 840, 900], ['kalash_urn', TW - 840, 900],
+  ],
+  shapes: [
+    { pts: groundPoly(0, TW, TH + 10, (x) => 960 + 3 * Math.sin(x / 80)), role: 'courtyard' },
+    // Outer towers, inner colonnades and central sanctum
+    ...tpair(0, 260, 660),
+    ...tpair(470, 730, 820),
+    tblock(980, 1420, 720),
+    // Carved arched rooms inside each pavilion
+    ...tarchPair(0, 300, 750, 875, 0, 260),
+    ...tarchPair(430, 770, 865, 950, 470, 730),
+    tarch(940, 1460, 800, 950, 980, 1420),
+  ],
+  planks: [
+    [310, 770, 110, 14], [TW - 420, 770, 110, 14],
+    [790, 735, 130, 14], [TW - 920, 735, 130, 14],
+    [520, 660, 160, 14], [TW - 680, 660, 160, 14],
+  ],
+  spawns: [
+    [tm, 640], [tm, 860],
+    ...[[140, 600], [140, 800], [600, 760], [600, 890], [360, 900], [860, 900]].flatMap(([x, y]) => [[x, y], [TW - x, y]]),
+  ],
+  spots: [
+    [tm, 860, 'weapon', 'rocket'],
+    [600, 600, 'weapon', 'sniper'], [TW - 600, 600, 'weapon', 'trishul'],
+    [600, 890, 'weapon', 'shotgun'], [TW - 600, 890, 'weapon', 'smg'],
+    [140, 600, 'weapon', 'assault'], [TW - 140, 600, 'weapon', 'chakra'],
+    [855, 680, 'weapon', 'flamer'], [TW - 855, 680, 'health'],
+    [140, 800, 'health'], [TW - 140, 800, 'health'],
+  ],
+});
+
+export const MAPS = [kishkindha, temple];
 
 // ---------- Training ground: one flat lane, left to right, one lesson per stop ----------
 // Not in the map picker; the training mode loads it directly.
@@ -330,12 +389,12 @@ export const TRAINING = build({
   w: TRAIN.w,
   h: TRAIN.h,
   skyTop: 300,
-  sky: ['#bfd3d8', '#d3e1e2', '#e3ecea'],
-  theme: { jungle: true, far: '#a9b8bd', mid: '#97b380', detail: '#7f9c6c', windows: false, vignette: 0.06 },
+  sky: ['#b4ccd4', '#cadad9', '#dde8e4'],
+  theme: { jungle: true, far: '#8ea8a6', mid: '#6e9664', detail: '#54784a', windows: false, vignette: 0.06 },
   shapes: [
     { pts: groundPoly(0, TRAIN.w, TRAIN.h + 10, (x) => TRAIN.ground + 3 * Math.sin(x / 70)) },
-    { pts: [[TRAIN.tower[0], TRAIN.ground + 20], [TRAIN.tower[0], TRAIN.tower[2]], [TRAIN.tower[1], TRAIN.tower[2]], [TRAIN.tower[1], TRAIN.ground + 20]], crust: 'metal' },
-    { pts: [[TRAIN.wall[0], TRAIN.ground + 20], [TRAIN.wall[0], TRAIN.wall[2]], [TRAIN.wall[1], TRAIN.wall[2]], [TRAIN.wall[1], TRAIN.ground + 20]], crust: 'metal' },
+    { pts: [[TRAIN.tower[0], TRAIN.ground + 20], [TRAIN.tower[0], TRAIN.tower[2]], [TRAIN.tower[1], TRAIN.tower[2]], [TRAIN.tower[1], TRAIN.ground + 20]], crust: 'grass' },
+    { pts: [[TRAIN.wall[0], TRAIN.ground + 20], [TRAIN.wall[0], TRAIN.wall[2]], [TRAIN.wall[1], TRAIN.wall[2]], [TRAIN.wall[1], TRAIN.ground + 20]], crust: 'grass' },
   ],
   planks: [],
   spawns: [[120, 820], [380, 820], [1000, 820], [1300, 820], [1900, 820]],

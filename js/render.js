@@ -8,6 +8,7 @@ import { trainingView } from './training.js';
 import { catwalk } from './factory.js';
 import { layoutButtons, sticks, STICK_R, isBtnDown, setHudButtons, mouseState, controlLayout, controls, hudBoxes } from './input.js';
 import { drawTerrain } from './terrain.js';
+import { drawShrine, drawDiya } from './temple.js';
 import { drawGunSprite, drawGunFit, GUN_ART } from './guns.js';
 import { IMG, CHARS, BOT_SKINS, tilePattern, SMOKE_FRAMES } from './sprites.js';
 import { glowSprite, softSprite, scorchSprite, metalPattern, cratePattern, sandbagPattern, hazardPattern, trussPattern, backdrop, solidDeco, hexA, RES } from './art.js';
@@ -180,10 +181,28 @@ function drawGirder(r) {
 function drawPlanks() {
   const city = G.map && G.map.style === 'city';
   const factory = G.map && G.map.style === 'factory';
+  const temple = G.map && G.map.style === 'temple';
   for (const r of G.solids) {
     if (!inView(r.x, r.y, r.w, r.h)) continue;
     if (city) { drawGirder(r); continue; }
     if (factory) { catwalk(ctx, r); continue; }
+    if (temple) {
+      const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
+      g.addColorStop(0, '#deb478');
+      g.addColorStop(0.5, '#be8c4c');
+      g.addColorStop(1, '#8c602e');
+      ctx.fillStyle = g;
+      rr(r.x, r.y, r.w, r.h, 3);
+      ctx.fill();
+      ctx.strokeStyle = '#2e2f2e';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,244,210,0.4)';
+      ctx.fillRect(r.x + 2, r.y + 1.5, r.w - 4, 2);
+      ctx.fillStyle = 'rgba(72,42,16,0.35)';
+      for (let x = r.x + 22; x < r.x + r.w - 8; x += 26) ctx.fillRect(x, r.y + 2, 1.5, r.h - 4);
+      continue;
+    }
     // rope ends
     ctx.strokeStyle = '#4a3a26';
     ctx.lineWidth = 2;
@@ -284,11 +303,46 @@ function drawHazards(m) {
   }
 }
 
+function drawWaterfalls(m) {
+  for (const wf of m.waterfalls || []) {
+    if (!inView(wf.x - 40, wf.y - 10, 80, wf.h + 40)) continue;
+    const g = ctx.createLinearGradient(wf.x - 16, 0, wf.x + 16, 0);
+    g.addColorStop(0, 'rgba(130,205,225,0.2)');
+    g.addColorStop(0.5, 'rgba(200,240,252,0.65)');
+    g.addColorStop(1, 'rgba(130,205,225,0.2)');
+    ctx.fillStyle = g;
+    ctx.fillRect(wf.x - 14, wf.y, 28, wf.h);
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < 4; i++) {
+      const sx = wf.x - 9 + i * 6;
+      const off = (G.time * 120 + i * 37) % 36;
+      for (let y = wf.y + off; y < wf.y + wf.h - 12; y += 36) {
+        ctx.beginPath();
+        ctx.moveTo(sx, y);
+        ctx.lineTo(sx, Math.min(wf.y + wf.h, y + 14));
+        ctx.stroke();
+      }
+    }
+    ctx.fillStyle = 'rgba(220,248,255,0.5)';
+    ctx.beginPath();
+    ctx.ellipse(wf.x, wf.y + wf.h, 24 + Math.sin(G.time * 5) * 3, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 function drawTerrainArena() {
   const m = G.map;
   const hw = cam.vw / 2 + 40;
   const hh = cam.vh / 2 + 40;
+  drawWaterfalls(m);
+  if (m.shrine && inView(m.shrine.x - 100, m.shrine.y - 160, 200, 170)) {
+    drawShrine(ctx, m.shrine.x, m.shrine.y, G.time);
+  }
   drawTerrain(ctx, m, { x0: cam.x - hw, x1: cam.x + hw, y0: cam.y - hh, y1: cam.y + hh }, makeCanvas, 3);
+  for (const d of m.diyas || []) {
+    if (inView(d.x - 36, d.y - 40, 72, 48)) drawDiya(ctx, d.x, d.y, G.time);
+  }
   drawPlanks();
   drawHazards(m);
   const sc = scorchSprite();
@@ -1786,6 +1840,20 @@ function drawMessages() {
   }
 }
 
+function drawBlessing() {
+  if (G.mode === 'train' || G.time > 2.6) return;
+  const { W, H } = view;
+  const a = G.time < 0.4 ? G.time / 0.4 : G.time > 1.8 ? Math.max(0, 1 - (G.time - 1.8) / 0.8) : 1;
+  if (a <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.globalCompositeOperation = 'lighter';
+  glow('255,212,96', W / 2, H * 0.22, 160, 0.22 * a);
+  ctx.globalCompositeOperation = 'source-over';
+  text('JAI HANUMAN', W / 2, H * 0.22, 20, '#ffe37e', 'center', 900);
+  ctx.restore();
+}
+
 function drawDeath() {
   const p = G.player;
   if (p.alive) return;
@@ -2135,6 +2203,7 @@ export function renderHUD() {
   drawWeaponPanel(hud);
   if (G.mode === 'train') drawTraining(hud);
   drawMessages();
+  drawBlessing();
   drawDeath();
   drawTouch();
   drawCrosshair();

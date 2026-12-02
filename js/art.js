@@ -426,27 +426,27 @@ export function backdrop(map) {
   const T = map.theme || {};
 
   if (T.jungle) {
-    // Far: hazy hills crowned by the silhouettes of a scrapyard: cranes, sheds, gears.
+    // Far: misty mountain ridges and lush Kishkindha forest hills.
     {
       const { c, g } = makeCanvas(W * HAZE_RES, H * HAZE_RES);
       g.scale(HAZE_RES, HAZE_RES);
-      const base = H - 120;
+      const base = H - 110;
       const p1 = r() * 6;
       const p2 = r() * 6;
       const col = T.far;
-      const rim = hexA(skyLow, 0.18);
-      const hill = (x) => base - 150 - 90 * Math.sin(x * 0.0021 + p1) - 45 * Math.sin(x * 0.0057 + p2);
-      g.fillStyle = col;
-      for (let i = 0; i < W / 700; i++) {
-        const x = r() * W;
-        drawCrane(g, x, hill(x) + 20, 230 + r() * 140, col, r);
+      // Distant peaks
+      g.fillStyle = hexA(col, 0.72);
+      g.beginPath();
+      g.moveTo(0, H);
+      for (let x = 0; x <= W; x += 40) {
+        const pk = base - 210 - Math.abs(Math.sin(x * 0.0018 + p1)) * 180 - Math.sin(x * 0.005 + p2) * 45;
+        g.lineTo(x, pk);
       }
-      for (let x = 60; x < W; x += 220 + r() * 320) {
-        const k = r();
-        if (k < 0.45) drawShed(g, x, hill(x) + 30, 90 + r() * 90, 50 + r() * 40, col, rim);
-        else if (k < 0.7) drawGear(g, x, hill(x) - 10, 30 + r() * 40, col, 9 + ((r() * 5) | 0));
-        else drawContainer(g, x, hill(x) + 20, 120, 46, (r() - 0.5) * 0.3, col, rim);
-      }
+      g.lineTo(W, H);
+      g.closePath();
+      g.fill();
+      // Rolling forested ridges
+      const hill = (x) => base - 130 - 75 * Math.sin(x * 0.0024 + p1) - 35 * Math.sin(x * 0.0063 + p2);
       g.fillStyle = col;
       g.beginPath();
       g.moveTo(0, H);
@@ -455,26 +455,31 @@ export function backdrop(map) {
       g.closePath();
       g.fill();
       const fog = g.createLinearGradient(0, base - 420, 0, H);
-      fog.addColorStop(0, hexA(skyLow, 0.06));
-      fog.addColorStop(1, hexA(skyLow, 0.32));
+      fog.addColorStop(0, hexA(skyLow, 0.08));
+      fog.addColorStop(1, hexA(skyLow, 0.36));
       g.fillStyle = fog;
       g.fillRect(0, 0, W, H);
       layers.push({ canvas: c, f: 0.22, baseRow: 120, hz: 0.5, fill: col, H, res: HAZE_RES });
     }
-    // Mid: scrap heaps of containers, wrecked cars, tires and girders, with a few
-    // weathered palms pushing through.
+    // Mid: lush tree canopy silhouettes and palms along misty hills.
     {
       const { c, g } = makeCanvas(W * HAZE_RES, H * HAZE_RES);
       g.scale(HAZE_RES, HAZE_RES);
       const base = H - 80;
       const col = T.mid;
-      const detail = hexA('#000000', 0.16);
-      const rim = hexA(skyLow, 0.16);
-      const pts = heapOutline(r, 0, W, base, 170, 90);
-      for (let i = 0; i < W / 520; i++) palmSilhouette(g, r() * W, base - 60, 180 + r() * 120, col, r);
-      for (let i = 0; i < W / 380; i++) {
+      const pts = heapOutline(r, 0, W, base, 145, 90);
+      for (let i = 0; i < W / 420; i++) palmSilhouette(g, r() * W, base - 65, 170 + r() * 110, col, r);
+      // Broadleaf forest trees
+      g.fillStyle = col;
+      for (let i = 0; i < W / 160; i++) {
         const [px, py] = pts[(r() * pts.length) | 0];
-        drawContainer(g, px, py + 18, 110 + r() * 40, 44, (r() - 0.5) * 0.5, col, rim);
+        const th = 50 + r() * 55;
+        g.fillRect(px - 5, py - th, 10, th + 20);
+        for (const [ox, oy, rad] of [[0, -th - 8, 28], [-20, -th + 6, 22], [20, -th + 8, 22]]) {
+          g.beginPath();
+          g.arc(px + ox, py + oy, rad * (0.8 + r() * 0.4), 0, Math.PI * 2);
+          g.fill();
+        }
       }
       g.fillStyle = col;
       g.beginPath();
@@ -483,45 +488,85 @@ export function backdrop(map) {
       g.lineTo(W, H);
       g.closePath();
       g.fill();
-      g.save();
-      g.clip();
-      for (let i = 0; i < W / 80; i++) {
-        const px = r() * W;
-        const py = base - r() * 160;
-        const k = r();
-        if (k < 0.35) drawCar(g, px, py, 0.8 + r() * 0.7, (r() - 0.5) * 0.9, detail);
-        else if (k < 0.65) drawTire(g, px, py, 8 + r() * 12, detail);
-        else if (k < 0.8) drawGear(g, px, py, 10 + r() * 14, detail, 8);
-        else {
-          g.save();
-          g.translate(px, py);
-          g.rotate((r() - 0.5) * 2);
-          g.fillStyle = detail;
-          g.fillRect(-60, -4, 120, 8);
-          g.restore();
-        }
-      }
-      g.restore();
-      g.fillStyle = col;
-      for (let i = 0; i < W / 420; i++) {
-        const [px, py] = pts[(r() * pts.length) | 0];
-        g.save();
-        g.translate(px, py + 10);
-        g.rotate(-0.4 - r() * 0.9);
-        g.fillRect(0, -3, 50 + r() * 70, 6);
-        g.restore();
-      }
-      g.strokeStyle = hexA(skyLow, 0.3);
-      g.lineWidth = 3;
-      g.beginPath();
-      pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
-      g.stroke();
-      const haze = g.createLinearGradient(0, base - 260, 0, H);
-      haze.addColorStop(0, hexA(skyLow, 0.04));
-      haze.addColorStop(1, hexA(skyLow, 0.16));
+      const haze = g.createLinearGradient(0, base - 240, 0, H);
+      haze.addColorStop(0, hexA(skyLow, 0.06));
+      haze.addColorStop(1, hexA(skyLow, 0.22));
       g.fillStyle = haze;
       g.fillRect(0, 0, W, H);
       layers.push({ canvas: c, f: 0.48, baseRow: 80, hz: 0.7, fill: col, H, res: HAZE_RES });
+    }
+  } else if (T.temple) {
+    // Sunset hills with stepped temple spires (shikhara) silhouettes.
+    const shikhara = (g, x, base, w, h, col) => {
+      g.fillStyle = col;
+      g.fillRect(x - w * 0.5, base - h * 0.45, w, h * 0.45 + 120);
+      const tiers = 5;
+      for (let i = 0; i < tiers; i++) {
+        const tw = w * (1 - i * 0.16);
+        const ty = base - h * 0.45 - (i + 1) * ((h * 0.5) / tiers);
+        g.fillRect(x - tw / 2, ty, tw, (h * 0.5) / tiers + 2);
+      }
+      g.beginPath();
+      g.arc(x, base - h - 6, 6, 0, Math.PI * 2);
+      g.fill();
+      g.fillRect(x - 1.5, base - h - 20, 3, 14);
+    };
+    {
+      const { c, g } = makeCanvas(W * RES, H * RES);
+      g.scale(RES, RES);
+      const base = H - 120;
+      const col = T.far;
+      const hill = (x) => base - 100 - 65 * Math.sin(x * 0.0025 + 1) - 30 * Math.sin(x * 0.007);
+      for (let x = 180; x < W; x += 320 + r() * 260) {
+        shikhara(g, x, hill(x) + 16, 65 + r() * 45, 130 + r() * 110, col);
+      }
+      g.fillStyle = col;
+      g.beginPath();
+      g.moveTo(0, H);
+      for (let x = 0; x <= W; x += 24) g.lineTo(x, hill(x));
+      g.lineTo(W, H);
+      g.closePath();
+      g.fill();
+      const fog = g.createLinearGradient(0, base - 360, 0, H);
+      fog.addColorStop(0, hexA(skyLow, 0.14));
+      fog.addColorStop(1, hexA(skyLow, 0.44));
+      g.fillStyle = fog;
+      g.fillRect(0, 0, W, H);
+      layers.push({ canvas: c, f: 0.22, baseRow: 120, hz: 0.56, fill: col, H });
+    }
+    {
+      const { c, g } = makeCanvas(W * RES, H * RES);
+      g.scale(RES, RES);
+      const base = H - 80;
+      const col = T.mid;
+      const pts = heapOutline(r, 0, W, base, 90, 90);
+      for (let x = 120; x < W; x += 320 + r() * 220) {
+        const py = base - 45;
+        if (r() < 0.65) shikhara(g, x, py, 75 + r() * 40, 120 + r() * 70, col);
+        else {
+          const th = 50 + r() * 40;
+          g.fillStyle = col;
+          g.fillRect(x - 4, py - th, 8, th + 50);
+          for (const [ox, oy, rad] of [[0, -th - 6, 26], [-18, -th + 6, 20], [18, -th + 8, 20]]) {
+            g.beginPath();
+            g.arc(x + ox, py + oy, rad, 0, Math.PI * 2);
+            g.fill();
+          }
+        }
+      }
+      g.fillStyle = col;
+      g.beginPath();
+      g.moveTo(0, H);
+      for (const [px, py] of pts) g.lineTo(px, py);
+      g.lineTo(W, H);
+      g.closePath();
+      g.fill();
+      const haze = g.createLinearGradient(0, base - 220, 0, H);
+      haze.addColorStop(0, hexA(skyLow, 0.12));
+      haze.addColorStop(1, hexA(skyLow, 0.3));
+      g.fillStyle = haze;
+      g.fillRect(0, 0, W, H);
+      layers.push({ canvas: c, f: 0.48, baseRow: 80, hz: 0.74, fill: col, H });
     }
   } else if (T.city) {
     // City at sunset: a far skyline of towers with lit windows, then closer blocks

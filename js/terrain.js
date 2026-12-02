@@ -5,6 +5,7 @@ import * as City from './city.js';
 import * as Factory from './factory.js';
 import * as Mine from './mine.js';
 import * as Jungle from './jungle.js';
+import * as Temple from './temple.js';
 
 export const CELL = 6;
 
@@ -241,8 +242,8 @@ export function prepareTerrain(map) {
   const shapes = map.shapes.map((s, i) => {
     const out = { ...s, normals: edgeNormals(T, s.pts), seed: 101 + i * 37 };
     const bb = bboxOf(s.pts);
-    // floating landmasses alternate between rusted plating and grass on top
-    out.crust = s.carve ? s.crust : s.crust || (bb[3] < map.h - 60 && i % 2 === 0 ? 'metal' : 'grass');
+    // Floating landmasses on jungle/temple maps stay natural grass/stone instead of rusted metal.
+    out.crust = s.carve ? s.crust : s.crust || ((map.style === 'jungle' || map.style === 'temple') ? 'grass' : bb[3] < map.h - 60 && i % 2 === 0 ? 'metal' : 'grass');
     return out;
   });
   // decor on upward-facing grassy edges
@@ -260,11 +261,16 @@ export function prepareTerrain(map) {
       if (!solidAt(T, ax + (bx - ax) * 0.5, ay + 8)) continue; // edge over a cut-away gap
       const roll = r();
       if (s.crust === 'metal' && roll < 0.11) continue;
+      if (map.style === 'temple') {
+        if (roll < 0.08) decor.push({ kind: 'fern', x: ax + (bx - ax) * 0.5, y: ay + 2, s: 0.7 + r() * 0.4 });
+        else if (roll < 0.14) decor.push({ kind: 'flowers', x: ax + (bx - ax) * 0.5, y: ay + 2, s: 0.8 + r() * 0.3 });
+        continue;
+      }
       if (roll < 0.035) decor.push({ kind: 'palm', x: ax, y: ay + 6, h: 110 + r() * 70 });
       else if (roll < 0.11 && map.style !== 'mine') decor.push({ kind: 'bush', x: ax, y: ay + 8, s: 0.7 + r() * 0.6 });
       else if (map.style === 'jungle' && roll < 0.3) decor.push({ kind: 'fern', x: ax + (bx - ax) * 0.5, y: ay + 3, s: 0.8 + r() * 0.5 });
       else if (map.style === 'jungle' && roll < 0.38) decor.push({ kind: 'flowers', x: ax + (bx - ax) * 0.5, y: ay + 2, s: 0.9 + r() * 0.4 });
-      else if (roll < 0.2) decor.push({ kind: ['tires', 'barrel', 'beam'][(r() * 3) | 0], x: ax + (bx - ax) * 0.5, y: ay + 4, s: 0.8 + r() * 0.4, a: (r() - 0.5) * 0.5 });
+      else if (map.style !== 'jungle' && roll < 0.2) decor.push({ kind: ['tires', 'barrel', 'beam'][(r() * 3) | 0], x: ax + (bx - ax) * 0.5, y: ay + 4, s: 0.8 + r() * 0.4, a: (r() - 0.5) * 0.5 });
     }
   }
   // tunnel floors follow the map's style: metal on built maps, grass on rocky ones
@@ -306,6 +312,21 @@ export function prepareTerrain(map) {
     }
     for (const hz of map.hazards || []) pits.push({ x0: hz.x - 6, x1: hz.x + hz.w + 6, top: groundY - 4, depth: 70 });
     for (const [x, kind] of map.props || []) decor.push({ fac: true, kind, x, y: top(x) + 1 });
+  }
+  if (map.style === 'jungle') {
+    map.waterfalls = (map.props || []).filter((p) => p[0] === 'waterfall').map(([, x, y, h]) => ({ x, y, h }));
+  }
+  if (map.style === 'temple') {
+    const diyas = [];
+    let shrine = null;
+    for (const [kind, x, probe] of map.props || []) {
+      const py = top(x, probe ?? 200);
+      if (kind === 'shrine') shrine = { x, y: py };
+      else if (kind === 'diya') diyas.push({ x, y: py });
+      else decor.push({ fac: true, kind, x, y: py + 1 });
+    }
+    map.shrine = shrine;
+    map.diyas = diyas;
   }
   map.smokers = smokers;
   map.render = { shapes, decor, chunks: new Map(), caveCrust, city, streetY, style: map.style, groundY, pits };
@@ -537,6 +558,7 @@ function renderChunk(map, cx, cy, makeCanvas) {
       if (R.style === 'city') City.interior(g, s, r0, r1);
       else if (R.style === 'factory') Factory.hallInside(g, s, r0, r1);
       else if (R.style === 'mine') Mine.tunnel(g, s, r0, r1);
+      else if (R.style === 'temple') Temple.interior(g, s, r0, r1);
       const cg = g.createLinearGradient(0, s.bb[1], 0, s.bb[3]);
       cg.addColorStop(0, '#3b4245');
       cg.addColorStop(0.6, CAVE);
@@ -621,6 +643,7 @@ function renderChunk(map, cx, cy, makeCanvas) {
               if (R.style === 'city') City.woodFloor(g, args[0], args[1], args[2], args[3]);
               else if (R.style === 'factory') Factory.grate(g, args[0], args[1], args[2], args[3]);
               else if (R.style === 'mine') Mine.floor(g, args[0], args[1], args[2], args[3]);
+              else if (R.style === 'temple') Temple.floor(g, args[0], args[1], args[2], args[3]);
               else if ((s.crust || R.caveCrust) === 'metal') crustMetal(g, ...args);
               else crustGrass(g, ...args);
             }
@@ -632,6 +655,7 @@ function renderChunk(map, cx, cy, makeCanvas) {
     }
     if (R.style === 'city') { cityShape(g, s, T, R, r, x0, y0); continue; }
     if (R.style === 'factory') { factoryShape(g, s, T, R, r); continue; }
+    if (R.style === 'temple') { templeShape(g, s, T, R, r); continue; }
     // layer 1: solid dark earth
     g.fillStyle = ROCK;
     g.fill();
@@ -779,6 +803,7 @@ function renderChunk(map, cx, cy, makeCanvas) {
     if (!(d.city || d.fac) || d.x < x0 - 60 || d.x > x0 + CHUNK + 60 || d.y < y0 - 90 || d.y > y0 + CHUNK + 40) continue;
     if (d.fac && ['drums', 'cylinders', 'crate'].includes(d.kind)) Factory.yardProp(g, d);
     else if (d.fac && ['cart', 'crates'].includes(d.kind)) Mine.mineProp(g, d);
+    else if (d.fac && ['broken_pillar', 'kalash_urn'].includes(d.kind)) Temple.prop(g, d);
     else City.roofProp(g, d);
   }
   // scrapyard props stand on the tops, in front of the trim
@@ -891,6 +916,43 @@ function factoryShape(g, s, T, R, r) {
     const b = s.pts[(i + 1) % s.pts.length];
     if (buried(T, a, b, s.normals[i])) continue;
     Factory.curb(g, Math.min(a[0], b[0]), a[0] < b[0] ? a[1] : b[1], Math.max(a[0], b[0]), a[0] < b[0] ? b[1] : a[1], r);
+  }
+}
+
+// One solid shape on the temple ruins map: carved sandstone walls, stone top caps and banyan roots.
+function templeShape(g, s, T, R, r) {
+  const INK = '#2e2f2e';
+  g.save();
+  pathOf(g, s.pts);
+  g.clip();
+  Temple.wall(g, s);
+  g.restore();
+  g.beginPath();
+  for (let i = 0; i < s.pts.length; i++) {
+    const a = s.pts[i];
+    const b = s.pts[(i + 1) % s.pts.length];
+    if (!s.over && buried(T, a, b, s.normals[i])) continue;
+    g.moveTo(a[0], a[1]);
+    g.lineTo(b[0], b[1]);
+  }
+  g.strokeStyle = INK;
+  g.lineWidth = 6;
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  g.stroke();
+  if (s.role !== 'courtyard') Temple.cap(g, s.bb[0], s.bb[2], s.bb[1]);
+  // Banyan roots draping down undersides and overhangs
+  for (let i = 0; i < s.pts.length; i++) {
+    if (s.normals[i][1] < 0.6) continue;
+    const [ax, ay] = s.pts[i];
+    const [bx, by] = s.pts[(i + 1) % s.pts.length];
+    if (buried(T, s.pts[i], s.pts[(i + 1) % s.pts.length], s.normals[i])) continue;
+    const len = Math.hypot(bx - ax, by - ay);
+    for (let k = 0; k < len / 85; k++) {
+      if (r() < 0.35) continue;
+      const t = r();
+      Temple.banyanRoot(g, ax + (bx - ax) * t, ay + (by - ay) * t, 22 + r() * 44, r);
+    }
   }
 }
 
