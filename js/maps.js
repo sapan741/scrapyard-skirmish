@@ -45,7 +45,7 @@ function build(raw) {
     respawn: kind === 'weapon' ? 20 : kind === 'health' ? 18 : 15,
   }));
   const map = {
-    name: def.name, w: def.w, h: def.h, sky: def.sky, theme: def.theme || {},
+    name: def.name, w: def.w, h: def.h, sky: def.sky, theme: def.theme || {}, style: def.style || null,
     terrain: T, shapes, solids, spawns, spots,
     // toxic sludge pools [x, y, w, h, dps] and jump pads [x, y, w, power]
     hazards: (def.hazards || []).map(([x, y, w, h, dps]) => ({ x, y, w, h, dps })),
@@ -198,13 +198,26 @@ const blockPair = (x0, x1, top) => [block(x0, x1, top), { ...block(RW - x1, RW -
 const room = (x0, x1, y0, y1, wall0, wall1) => ({ pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], carve: true, roof: [wall0, wall1] });
 const roomPair = (x0, x1, y0, y1, w0, w1) => [room(x0, x1, y0, y1, w0, w1), room(RW - x1, RW - x0, y0, y1, RW - w1, RW - w0)];
 
+// helipad: a flat concrete slab, broken off underneath
+function slabPoly(x0, x1, top, depth, seed) {
+  const r = rng(seed);
+  const pts = [[x0, top], [x1, top], [x1, top + 16]];
+  for (let x = x1 - 20; x > x0 + 10; x -= 20) {
+    const mid = 1 - Math.abs((x - (x0 + x1) / 2) / ((x1 - x0) / 2));
+    pts.push([x, top + 18 + mid * depth * (0.7 + r() * 0.3) + (r() - 0.5) * 10]);
+  }
+  pts.push([x0, top + 16]);
+  return pts;
+}
+
 const rooftops = build({
   name: 'Rooftops',
+  style: 'city',
   w: RW,
   h: RH,
   skyTop: 300,
-  sky: ['#c3ced4', '#d5dde0', '#e3e9ea'],
-  theme: { far: '#a7b2b8', mid: '#97a2a8', detail: '#87939a', windows: true, vignette: 0.08 },
+  sky: ['#8fa9c7', '#e9c7a6', '#f4dcc2'],
+  theme: { city: true, far: '#c2b6b4', mid: '#a5999c', detail: '#8f8488', windows: true, vignette: 0.08 },
   // roof heights stay within a short hop of each other (bots run on limited jet fuel)
   shapes: [
     { pts: groundPoly(0, RW, RH + 10, (x) => 980 + 4 * Math.sin(x / 70)), crust: 'metal' },
@@ -212,7 +225,7 @@ const rooftops = build({
     ...blockPair(380, 660, 860),
     ...blockPair(780, 940, 740),
     block(1060, 1340, 880),
-    { pts: island(1010, 1390, 640, 100, 151), crust: 'metal' },
+    { pts: slabPoly(1010, 1390, 640, 70, 151), crust: 'metal' },
     ...roomPair(60, 300, 700, 790, 0, 240),
     ...roomPair(340, 700, 888, 972, 380, 660),
     ...roomPair(740, 980, 790, 880, 780, 940),

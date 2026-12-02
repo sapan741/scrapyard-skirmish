@@ -523,6 +523,83 @@ export function backdrop(map) {
       g.fillRect(0, 0, W, H);
       layers.push({ canvas: c, f: 0.48, baseRow: 80, hz: 0.7, fill: col, H, res: HAZE_RES });
     }
+  } else if (T.city) {
+    // City at sunset: a far skyline of towers with lit windows, then closer blocks
+    // with water tanks, antennas and blank billboards.
+    const towers = (g, base, col, minW, maxW, minH, maxH, win, winLit, props) => {
+      let x = 0;
+      while (x < W) {
+        const w = minW + r() * (maxW - minW);
+        const h = minH + r() * (maxH - minH);
+        g.fillStyle = col;
+        g.fillRect(x, base - h, w, h + 300);
+        // stepped tops and spires on some towers
+        if (r() < 0.3) g.fillRect(x + w * 0.2, base - h - 26, w * 0.6, 26);
+        if (r() < 0.18) g.fillRect(x + w / 2 - 2, base - h - 26 - 60, 4, 60);
+        if (props && r() < 0.35) {
+          // water tank on legs
+          const tx = x + 10 + r() * (w - 40);
+          g.fillRect(tx, base - h - 34, 22, 22);
+          g.fillRect(tx + 2, base - h - 12, 3, 12);
+          g.fillRect(tx + 17, base - h - 12, 3, 12);
+          g.beginPath();
+          g.moveTo(tx - 2, base - h - 34);
+          g.lineTo(tx + 11, base - h - 44);
+          g.lineTo(tx + 24, base - h - 34);
+          g.fill();
+        }
+        if (props && r() < 0.2 && w > 90) {
+          // blank billboard on the roof
+          g.fillRect(x + 14, base - h - 8, 3, 8);
+          g.fillRect(x + w - 30, base - h - 8, 3, 8);
+          g.fillStyle = ['#c98b62', '#7aa6a0', '#d8c37a'][(r() * 3) | 0];
+          g.globalAlpha = 0.55;
+          g.fillRect(x + 8, base - h - 44, w - 30, 36);
+          g.globalAlpha = 1;
+        }
+        // sky rim on the sunlit side
+        g.fillStyle = hexA(skyLow, 0.3);
+        g.fillRect(x, base - h, w, 2);
+        g.fillRect(x, base - h, 2, h);
+        // window grid
+        const [ww, wh, sx, sy] = win;
+        for (let yy = base - h + 10; yy < base - 6; yy += sy) {
+          for (let xx = x + 6; xx < x + w - ww - 4; xx += sx) {
+            const k = r();
+            if (k < winLit) g.fillStyle = 'rgba(255,210,140,0.5)';
+            else if (k < winLit + 0.3) g.fillStyle = hexA(skyLow, 0.12);
+            else continue;
+            g.fillRect(xx, yy, ww, wh);
+          }
+        }
+        x += w + r() * 14;
+      }
+    };
+    {
+      const { c, g } = makeCanvas(W * RES, H * RES);
+      g.scale(RES, RES);
+      const base = H - 120;
+      towers(g, base, T.far, 50, 130, 160, 460, [3, 4, 8, 10], 0.12, false);
+      const fog = g.createLinearGradient(0, base - 460, 0, H);
+      fog.addColorStop(0, hexA(skyLow, 0.25));
+      fog.addColorStop(1, hexA(skyLow, 0.5));
+      g.fillStyle = fog;
+      g.fillRect(0, 0, W, H);
+      layers.push({ canvas: c, f: 0.22, baseRow: 120, hz: 0.56, fill: T.far, H });
+    }
+    {
+      const { c, g } = makeCanvas(W * RES, H * RES);
+      g.scale(RES, RES);
+      const base = H - 80;
+      towers(g, base, T.mid, 90, 200, 120, 300, [6, 8, 16, 20], 0.14, true);
+      // haze keeps the backdrop soft so the playable buildings stand out
+      const haze = g.createLinearGradient(0, base - 300, 0, H);
+      haze.addColorStop(0, hexA(skyLow, 0.18));
+      haze.addColorStop(1, hexA(skyLow, 0.38));
+      g.fillStyle = haze;
+      g.fillRect(0, 0, W, H);
+      layers.push({ canvas: c, f: 0.48, baseRow: 80, hz: 0.74, fill: T.mid, H });
+    }
   } else
   // Far: industrial skyline with cranes and lit windows.
   {
@@ -567,7 +644,7 @@ export function backdrop(map) {
   }
 
   // Mid: scrap heaps with cars, tires, barrels and girders, rim-lit from the sky.
-  if (!T.jungle) {
+  if (!T.jungle && !T.city) {
     const { c, g } = makeCanvas(W * RES, H * RES);
     g.scale(RES, RES);
     const base = H - 80;
