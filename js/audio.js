@@ -4,47 +4,31 @@ import { G, cam } from './state.js';
 // Procedural audio engine: layered synthesis, stereo panning, distance colouring and reverb.
 // No audio files are loaded, so nothing needs licensing and the game stays tiny.
 
-// Per-weapon voices. Each gun is a layered recipe:
-//   crack  [hp freq, vol, dur]        supersonic snap at the muzzle
-//   body   [lp freq, vol, dur, sweep] the main blast
-//   thump  [f0, f1, vol, dur]         low-end punch felt in the chest
-//   ring   [freq, vol, dur]           metallic resonance of the action
-//   tail   [bp freq, vol, dur]        outdoor slap-back
-//   echo   [[delay, vol], ...]        distant reflections off the terrain
-//   mech   [[delay, freq, vol, dur]]  bolt, slide or pump movement after the shot
+// Per-weapon voices: bowstring twangs, arrow whooshes, sling snaps and stone bursts.
 const GUNS = {
   pistol: {
-    crack: [4800, 0.42, 0.028], body: [2900, 0.55, 0.075, 900], thump: [240, 80, 0.32, 0.07],
-    ring: [3100, 0.05, 0.06], tail: [1000, 0.12, 0.3], echo: [[0.16, 0.05]],
-    mech: [[0.045, 3400, 0.07, 0.015], [0.075, 2600, 0.05, 0.012]],
+    crack: [2400, 0.25, 0.025], body: [1200, 0.35, 0.06, 500], thump: [240, 120, 0.25, 0.05],
+    ring: [900, 0.04, 0.04], tail: [900, 0.06, 0.14], echo: [], mech: [],
   },
   smg: {
-    crack: [6800, 0.3, 0.016], body: [3600, 0.42, 0.045, 1400], thump: [280, 110, 0.24, 0.04],
-    ring: [4200, 0.035, 0.03], tail: [1400, 0.05, 0.14], echo: [],
-    mech: [[0.022, 1900, 0.06, 0.012]],
+    crack: [3200, 0.2, 0.018], body: [1900, 0.28, 0.045, 700], thump: [320, 160, 0.18, 0.04],
+    ring: [1100, 0.05, 0.04], tail: [1100, 0.05, 0.12], echo: [], mech: [],
   },
   rifle: {
-    crack: [5600, 0.5, 0.022], body: [2100, 0.5, 0.09, 600], thump: [160, 50, 0.45, 0.1],
-    ring: [2300, 0.04, 0.05], tail: [750, 0.13, 0.45], echo: [[0.22, 0.05]],
-    mech: [[0.035, 2200, 0.05, 0.014]],
+    crack: [2900, 0.26, 0.025], body: [1600, 0.36, 0.075, 520], thump: [260, 110, 0.28, 0.07],
+    ring: [860, 0.07, 0.07], tail: [850, 0.09, 0.22], echo: [[0.18, 0.03]], mech: [],
   },
   shotgun: {
-    crack: [3600, 0.4, 0.045], body: [1100, 0.85, 0.24, 300], thump: [105, 36, 0.8, 0.24],
-    ring: [1600, 0.03, 0.08], tail: [520, 0.2, 0.8], echo: [[0.24, 0.08], [0.5, 0.04]],
-    // pump: back then forward
-    mech: [[0.36, 900, 0.18, 0.05], [0.37, 2600, 0.1, 0.03], [0.5, 1200, 0.2, 0.05], [0.51, 3000, 0.12, 0.03]],
+    crack: [2600, 0.35, 0.04], body: [950, 0.6, 0.16, 260], thump: [130, 50, 0.6, 0.16],
+    ring: [600, 0.04, 0.07], tail: [520, 0.14, 0.45], echo: [[0.2, 0.05]], mech: [],
   },
-  // AKM: a deeper, rougher bark than the rifle, with a heavier bolt
   akm: {
-    crack: [4600, 0.55, 0.026], body: [1700, 0.6, 0.11, 480], thump: [130, 42, 0.55, 0.12],
-    ring: [2000, 0.04, 0.06], tail: [640, 0.16, 0.55], echo: [[0.22, 0.06]],
-    mech: [[0.04, 1800, 0.07, 0.018]],
+    crack: [2700, 0.3, 0.028], body: [1400, 0.44, 0.09, 440], thump: [210, 85, 0.36, 0.09],
+    ring: [720, 0.08, 0.08], tail: [720, 0.11, 0.28], echo: [[0.2, 0.04]], mech: [],
   },
   sniper: {
-    crack: [7200, 0.75, 0.035], body: [1500, 0.9, 0.26, 250], thump: [90, 30, 0.9, 0.32],
-    ring: [1900, 0.04, 0.12], tail: [420, 0.3, 1.3], echo: [[0.3, 0.12], [0.62, 0.07], [1.0, 0.04]],
-    // bolt cycle: lift, pull back, push forward, lock
-    mech: [[0.55, 1500, 0.12, 0.03], [0.65, 800, 0.14, 0.06], [0.82, 1000, 0.14, 0.06], [0.9, 2400, 0.1, 0.025]],
+    crack: [4200, 0.42, 0.03], body: [1400, 0.52, 0.14, 340], thump: [160, 55, 0.55, 0.16],
+    ring: [1200, 0.12, 0.16], tail: [620, 0.18, 0.5], echo: [[0.26, 0.06]], mech: [],
   },
 };
 export const Snd = {
@@ -374,14 +358,24 @@ export const Snd = {
         case 'shotgun': this.gun(GUNS.shotgun, v, pan, far); break;
         case 'sniper': this.gun(GUNS.sniper, v, pan, far); break;
         case 'rocket': {
-          // launch: tube thump, ignition crack, then the motor hiss pulling away
+          // Agni Baan: bow twang + blazing fire arrow whoosh
           const o = this.out(pan, 0.45);
-          this.tone(o, 'sine', 95, 38, 0.8 * v, 0.3, t);
-          this.noiseHit(o, 'highpass', 3000, 0.3 * v * (1 - far), 0.04, t, 0.7);
-          this.noiseHit(o, 'lowpass', 900, 0.55 * v, 0.2, t, 0.8, 200);
-          this.noiseHit(o, 'bandpass', 1400, 0.4 * v, 0.9, t + 0.05, 0.9, 380);
-          this.noiseHit(o, 'highpass', 4500, 0.12 * v, 0.7, t + 0.08, 0.5);
-          this.tone(o, 'sawtooth', 180, 70, 0.06 * v, 0.8, t + 0.05);
+          this.tone(o, 'triangle', 260, 95, 0.45 * v, 0.18, t);
+          this.noiseHit(o, 'bandpass', 1400, 0.42 * v, 0.6, t + 0.02, 0.9, 420);
+          this.noiseHit(o, 'highpass', 3600, 0.14 * v, 0.45, t + 0.04, 0.6);
+          break;
+        }
+        case 'chakra': {
+          const o = this.out(pan, 0.35);
+          this.tone(o, 'triangle', 1200, 1650, 0.2 * v, 0.18, t);
+          this.tone(o, 'sine', 2400, 2100, 0.1 * v, 0.22, t + 0.03);
+          this.noiseHit(o, 'bandpass', 2400, 0.22 * v, 0.16, t, 2, 1100);
+          break;
+        }
+        case 'trishul': {
+          const o = this.out(pan, 0.35);
+          this.noiseHit(o, 'bandpass', 1800, 0.38 * v, 0.18, t, 1.4, 700);
+          this.tone(o, 'triangle', 520, 280, 0.22 * v, 0.2, t);
           break;
         }
         case 'flame': {
@@ -521,13 +515,11 @@ export const Snd = {
         case 'beep': { const o = this.out(pan, 0.2); this.tone(o, 'square', 1800, 1800, 0.12 * v, 0.07, t); this.tone(o, 'square', 1800, 1800, 0.12 * v, 0.07, t + 0.12); break; }
         case 'gas': { const o = this.out(pan, 0.4); this.noiseHit(o, 'highpass', 2200, 0.3 * v, 1.0, t, 0.5); break; }
         case 'punch': {
-          // fist connect: chest thump, skin slap, a little crunch
-          const o = this.out(pan, 0.2);
-          this.tone(o, 'sine', 130, 42, 0.7 * v, 0.17, t);
-          this.noiseHit(o, 'bandpass', 950, 0.55 * v, 0.07, t, 1.2);
-          this.noiseHit(o, 'lowpass', 1400, 0.45 * v, 0.1, t, 1);
-          this.noiseHit(o, 'highpass', 3500, 0.2 * v, 0.025, t + 0.004, 0.7);
-          this.noiseHit(o, 'bandpass', 2200, 0.12 * v, 0.04, t + 0.03, 3, 1200);
+          // Gada impact: heavy golden mace thud with bronze ring
+          const o = this.out(pan, 0.3);
+          this.tone(o, 'sine', 110, 36, 0.8 * v, 0.22, t);
+          this.tone(o, 'triangle', 480, 320, 0.22 * v, 0.26, t);
+          this.noiseHit(o, 'lowpass', 950, 0.5 * v, 0.12, t, 0.9);
           break;
         }
         case 'melee': { const o = this.out(pan, 0.1); this.noiseHit(o, 'bandpass', 2600, 0.3 * v, 0.09, t, 1.5, 900); this.tone(o, 'sine', 140, 70, 0.15 * v, 0.08, t + 0.05); break; }

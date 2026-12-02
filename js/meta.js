@@ -9,15 +9,15 @@ export const RANKS = [
 ];
 
 // Coins needed to unlock each primary weapon. 0 = available from the start.
-export const PRICES = { smg: 0, assault: 0, akm: 300, shotgun: 250, flamer: 400, sniper: 600, rail: 800, rocket: 1000 };
+export const PRICES = { smg: 0, assault: 0, chakra: 0, trishul: 0, akm: 300, shotgun: 250, flamer: 400, sniper: 600, rail: 800, rocket: 1000 };
 
 export const CATEGORIES = [
-  { id: 'handguns', name: 'Handguns', keys: ['pistol'] },
-  { id: 'smgs', name: 'SMGs', keys: ['smg'] },
-  { id: 'rifles', name: 'Rifles', keys: ['assault', 'akm'] },
-  { id: 'shotguns', name: 'Shotguns', keys: ['shotgun'] },
-  { id: 'snipers', name: 'Snipers', keys: ['sniper'] },
-  { id: 'special', name: 'Special', keys: ['rocket', 'flamer'] },
+  { id: 'slings', name: 'Slings', keys: ['pistol'] },
+  { id: 'light', name: 'Light Bows', keys: ['smg'] },
+  { id: 'rifles', name: 'War Bows', keys: ['assault', 'akm'] },
+  { id: 'shotguns', name: 'Stone Burst', keys: ['shotgun'] },
+  { id: 'snipers', name: 'Great Bows', keys: ['sniper', 'trishul'] },
+  { id: 'special', name: 'Astra & Fire', keys: ['rocket', 'flamer', 'chakra'] },
 ];
 
 const DAILY_COINS = 100;
@@ -33,7 +33,7 @@ const DEFAULT = {
   hits: 0,
   bestStreak: 0,
   survBest: 0,
-  unlocked: ['smg', 'assault'],
+  unlocked: ['smg', 'assault', 'chakra', 'trishul'],
   loadout: 'assault',
   lastDaily: '',
   passXp: 0,
