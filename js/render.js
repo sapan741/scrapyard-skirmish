@@ -534,8 +534,8 @@ function metalGrad(y0, y1, s, top, bottom) {
   return g;
 }
 
-export function drawGun(key, s = 1) {
-  drawGunSprite(ctx, key, s);
+export function drawGun(key, s = 1, empty = false) {
+  drawGunSprite(ctx, key, s, empty);
   if (key === 'flamer') {
     ctx.globalCompositeOperation = 'lighter';
     glow('110,170,255', (WEAPONS.flamer.len + 3) * s, 0, 7 * s, 0.6 + 0.4 * Math.sin(G.time * 18));
@@ -813,7 +813,7 @@ function drawSoldier(s) {
     ctx.translate(hx, hy);
     ctx.rotate(ga);
     if (Math.cos(ga) < 0) ctx.scale(1, -1);
-    if (w) drawGun(w.key, GUN_HELD);
+    if (w) drawGun(w.key, GUN_HELD, w.mag <= 0);
     ctx.restore();
     const reach = 7 + 19 * ext;
     const fx2 = sh.x + Math.cos(pa) * reach;
@@ -851,7 +851,7 @@ function drawSoldier(s) {
   ctx.translate(gx, gy2);
   ctx.rotate(a);
   if (dx < 0) ctx.scale(1, -1);
-  if (w) drawGun(w.key, GUN_HELD);
+  if (w) drawGun(w.key, GUN_HELD, w.mag <= 0);
   ctx.restore();
   spriteArm(skin, sh.x + f * 1, sh.y, gx, gy2);
   }
@@ -1178,17 +1178,31 @@ function drawProjectiles() {
     ctx.save();
     ctx.translate(v.x, v.y);
     ctx.rotate(Math.atan2(b.vy, b.vx));
-    ctx.fillStyle = '#c9cbb8';
-    ctx.fillRect(-9, -3, 14, 6);
-    ctx.fillStyle = '#d8442f';
+    // the same warhead that sits in the launcher: tail tube with fins, olive body, brass tip
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#07080a';
+    ctx.lineWidth = 1.2;
+    ctx.fillStyle = '#3a3f47';
     ctx.beginPath();
-    ctx.moveTo(5, -3);
-    ctx.lineTo(10, 0);
-    ctx.lineTo(5, 3);
+    ctx.moveTo(-15, -5); ctx.lineTo(-10, -1.6); ctx.lineTo(-10, 1.6); ctx.lineTo(-15, 5); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillRect(-13, -1.6, 9, 3.2);
+    ctx.strokeRect(-13, -1.6, 9, 3.2);
+    ctx.fillStyle = '#6b7a3c';
+    ctx.beginPath();
+    ctx.moveTo(-5, 0);
+    ctx.quadraticCurveTo(-5, -5.5, 1, -5.5);
+    ctx.lineTo(11, -1.4); ctx.lineTo(11, 1.4);
+    ctx.lineTo(1, 5.5);
+    ctx.quadraticCurveTo(-5, 5.5, -5, 0);
     ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#5b5f52';
-    ctx.fillRect(-11, -5, 4, 10);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#c8a24a';
+    ctx.fillRect(-1.5, -5.2, 2.4, 10.4);
+    ctx.fillStyle = '#e0c070';
+    ctx.beginPath();
+    ctx.moveTo(11, -1.4); ctx.lineTo(15, 0); ctx.lineTo(11, 1.4); ctx.closePath();
+    ctx.fill(); ctx.stroke();
     ctx.restore();
   }
 
