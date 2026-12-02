@@ -534,8 +534,8 @@ function metalGrad(y0, y1, s, top, bottom) {
   return g;
 }
 
-export function drawGun(key, s = 1, empty = false) {
-  drawGunSprite(ctx, key, s, empty);
+export function drawGun(key, s = 1) {
+  drawGunSprite(ctx, key, s);
   if (key === 'flamer') {
     ctx.globalCompositeOperation = 'lighter';
     glow('110,170,255', (WEAPONS.flamer.len + 3) * s, 0, 7 * s, 0.6 + 0.4 * Math.sin(G.time * 18));
@@ -813,7 +813,7 @@ function drawSoldier(s) {
     ctx.translate(hx, hy);
     ctx.rotate(ga);
     if (Math.cos(ga) < 0) ctx.scale(1, -1);
-    if (w) drawGun(w.key, GUN_HELD, w.mag <= 0);
+    if (w) drawGun(w.key, GUN_HELD);
     ctx.restore();
     const reach = 7 + 19 * ext;
     const fx2 = sh.x + Math.cos(pa) * reach;
@@ -851,7 +851,7 @@ function drawSoldier(s) {
   ctx.translate(gx, gy2);
   ctx.rotate(a);
   if (dx < 0) ctx.scale(1, -1);
-  if (w) drawGun(w.key, GUN_HELD, w.mag <= 0);
+  if (w) drawGun(w.key, GUN_HELD);
   ctx.restore();
   spriteArm(skin, sh.x + f * 1, sh.y, gx, gy2);
   }
