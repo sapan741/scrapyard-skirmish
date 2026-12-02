@@ -1,11 +1,11 @@
-# Google Play store listing: Scrapyard Skirmish
+# Google Play store listing: Thrust Squad
 
 Copy each field into Play Console exactly as written. Character limits are noted.
 
 ## App details
 
 **App name** (30 max)
-Scrapyard Skirmish
+Thrust Squad
 
 **Short description** (80 max)
 Jetpack arena shooter. Fly, fight and outgun bots in fast 2D battles.
@@ -13,7 +13,7 @@ Jetpack arena shooter. Fly, fight and outgun bots in fast 2D battles.
 **Full description** (4000 max)
 Strap on a jetpack and drop into Jungle Ridge, a battlefield of floating rock islands, cliffs, tunnels and open sky.
 
-Scrapyard Skirmish is a fast 2D arena shooter built for one-thumb movement and one-thumb aiming. Fly, crouch, take cover, throw grenades and outplay smart bots that hunt for weapons and fight back.
+Thrust Squad is a fast 2D arena shooter built for one-thumb movement and one-thumb aiming. Fly, crouch, take cover, throw grenades and outplay smart bots that hunt for weapons and fight back.
 
 GAME MODES
 - Quick Play: deathmatch against 3 bots. First to 20 kills wins.

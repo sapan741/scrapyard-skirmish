@@ -1,4 +1,4 @@
-// Scrapyard Skirmish room server.
+// Thrust Squad room server.
 // Players create a room (4-letter code), friends join with the code, the host picks
 // the mode and bot count and starts. Each running match is simulated in its own worker
 // thread; this process only relays inputs in and snapshots out.
@@ -22,7 +22,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   res.writeHead(200, { 'content-type': 'text/plain' });
-  res.end('Scrapyard Skirmish game server\n');
+  res.end('Thrust Squad game server\n');
 });
 
 // ---------- abuse limits ----------
@@ -256,4 +256,4 @@ setInterval(() => {
   }
 }, 15000);
 
-server.listen(PORT, () => console.log(`Scrapyard Skirmish server on :${PORT}`));
+server.listen(PORT, () => console.log(`Thrust Squad server on :${PORT}`));
