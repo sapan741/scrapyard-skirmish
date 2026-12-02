@@ -219,7 +219,7 @@ function onSnap(m) {
   G.clock = m.clock;
   G.ending = m.ending;
   G.teamScore = { A: m.ts[0], B: m.ts[1] };
-  G.bullets = m.B.map((b) => ({ x: b[0], y: b[1], vx: b[2], vy: b[3], kind: b[4], key: b[5], life: b[6] }));
+  G.bullets = m.B.map((b) => ({ x: b[0], y: b[1], vx: b[2], vy: b[3], kind: b[4], key: b[5], life: b[6], mx: b[7] ?? undefined, my: b[8] ?? undefined }));
   G.nades = m.N.map((n) => ({ x: n[0], y: n[1], vx: n[2], vy: n[3], type: n[4], spin: n[5], stuck: !!n[6], fuse: n[7] }));
   G.drops = m.D.map((d) => ({ key: d[0], x: d[1], y: d[2], vx: d[3], vy: d[4], life: 20 }));
   G.clouds = m.C.map((c) => ({ x: c[0], y: c[1], r: c[2], t: c[3], max: c[4] }));

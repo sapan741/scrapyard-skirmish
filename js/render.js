@@ -495,7 +495,7 @@ const GUN_HELD = GUN_VIEW.scale;
 
 // Player is always the soldier; bots get one of the other characters, fixed by name.
 function skinOf(s) {
-  if (!s.bot) return 'soldier';
+  if (!s.bot) return SKINS[0];
   let h = 0;
   for (const ch of s.name || '') h = (h * 31 + ch.charCodeAt(0)) | 0;
   return SKINS[1 + (Math.abs(h) % (SKINS.length - 1))];
@@ -520,6 +520,7 @@ function spriteArm(skin, x0, y0, x1, y1, fist = 1) {
 // Twin-tank jetpack on the back, in rig pixels.
 function drawJetpack(s, lift) {
   const top = -44 + lift;
+  if (!s.bot) return; // the player's jets are in the boots (see jetNozzles)
   for (const x of [-30, -21]) {
     const jg = ctx.createLinearGradient(x, 0, x + 9, 0);
     jg.addColorStop(0, '#5d6874');
@@ -560,6 +561,10 @@ function drawThrusters(s) {
       ctx.globalCompositeOperation = 'source-over';
     }
   }
+  if (!s.bot) {
+    bootFlames(s, nz, a, k);
+    return;
+  }
   for (let i = 0; i < 2; i++) {
     const n = nz[i];
     ctx.save();
@@ -595,6 +600,40 @@ function drawThrusters(s) {
     } else if (!s.onGround) {
       // pilot light while gliding
       glow('110,170,255', 0, 4.5, 9, 0.7);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.restore();
+  }
+}
+
+// Jet-boot exhaust: a short, sharp layered cone from each heel nozzle (the bell is in the leg art).
+function bootFlames(s, nz, a, k) {
+  for (let i = 0; i < 2; i++) {
+    const n = nz[i];
+    ctx.save();
+    ctx.translate(n.x, n.y);
+    ctx.rotate(-a);
+    if (k > 0.03) {
+      const flick = 0.9 + Math.random() * 0.2;
+      const L = (8 + i * 0.8) * (0.55 + 0.45 * k) * flick;
+      const w = 1.9;
+      const cone = (len, wid, col) => {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(-wid, 0);
+        ctx.quadraticCurveTo(-wid * 0.9, len * 0.45, 0, len);
+        ctx.quadraticCurveTo(wid * 0.9, len * 0.45, wid, 0);
+        ctx.closePath();
+        ctx.fill();
+      };
+      cone(L, w, 'rgba(240,90,20,0.95)');
+      cone(L * 0.72, w * 0.68, 'rgba(255,190,50,1)');
+      cone(L * 0.42, w * 0.38, 'rgba(255,250,225,1)');
+      ctx.globalCompositeOperation = 'lighter';
+      glow('255,140,50', 0, 2, 10 * k, 0.35);
+    } else if (!s.onGround) {
+      ctx.globalCompositeOperation = 'lighter';
+      glow('110,170,255', 0, 1, 5, 0.6);
     }
     ctx.globalCompositeOperation = 'source-over';
     ctx.restore();
@@ -898,18 +937,37 @@ function spriteAt(im, x, y, a, len, thick, ax = 0.5) {
   ctx.drawImage(im, -len * ax, -thick / 2, len, thick);
   ctx.restore();
 }
+// Where to draw a projectile so it visibly leaves the gun: hidden until it passes the muzzle,
+// then eased from the barrel line onto its true path. Returns null while still inside the gun.
+const EASE = 160;
+function seen(b) {
+  const sp = Math.hypot(b.vx, b.vy) || 1;
+  const ux = b.vx / sp;
+  const uy = b.vy / sp;
+  if (b.mx == null) return { x: b.x, y: b.y, ux, uy, out: Infinity };
+  const rx = b.mx - b.x;
+  const ry = b.my - b.y;
+  const out = -(rx * ux + ry * uy); // distance travelled past the muzzle
+  if (out <= 0) return null;
+  const side = rx * -uy + ry * ux; // barrel line offset from the true path
+  const k = Math.max(0, 1 - out / EASE) * side;
+  return { x: b.x - uy * k, y: b.y + ux * k, ux, uy, out };
+}
 function drawProjectiles() {
   ctx.globalCompositeOperation = 'lighter';
-  for (const b of G.bullets) {
+  for (const b0 of G.bullets) {
+    const v = seen(b0);
+    if (!v) continue;
+    const b = { ...b0, x: v.x, y: v.y };
     if (b.kind === 'flame') {
       const k = b.life / WEAPONS.flamer.life;
       glow(k > 0.5 ? '255,200,90' : '255,110,40', b.x, b.y, 14 + (1 - k) * 34, 0.6 + 0.3 * k);
     } else if (b.kind === 'rocket') {
       glow('255,170,70', b.x, b.y, 40, 0.8);
     } else {
-      const len = TRACER_LEN[b.key] || 40;
-      const ux = b.vx / (Math.hypot(b.vx, b.vy) || 1);
-      const uy = b.vy / (Math.hypot(b.vx, b.vy) || 1);
+      const len = Math.min(TRACER_LEN[b.key] || 40, v.out);
+      const ux = v.ux;
+      const uy = v.uy;
       const tx = b.x - ux * len;
       const ty = b.y - uy * len;
       const heavy = b.key === 'sniper';
@@ -955,8 +1013,10 @@ function drawProjectiles() {
 
   for (const b of G.bullets) {
     if (b.kind !== 'rocket') continue;
+    const v = seen(b);
+    if (!v) continue;
     ctx.save();
-    ctx.translate(b.x, b.y);
+    ctx.translate(v.x, v.y);
     ctx.rotate(Math.atan2(b.vy, b.vx));
     ctx.fillStyle = '#c9cbb8';
     ctx.fillRect(-9, -3, 14, 6);

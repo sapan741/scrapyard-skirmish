@@ -67,7 +67,7 @@ function snapshot() {
     [s.nades.frag, s.nades.prox, s.nades.gas], NADE_TYPES.indexOf(s.nadeType), Number.isFinite(s.respawnT) ? r1(Math.max(0, s.respawnT)) : -1,
     r2(s.reloadDur || 1), r2(s.reloadDur2 || 1),
   ]);
-  const B = G.bullets.map((b) => [r(b.x), r(b.y), r(b.vx), r(b.vy), b.kind, b.key, r2(b.life)]);
+  const B = G.bullets.map((b) => [r(b.x), r(b.y), r(b.vx), r(b.vy), b.kind, b.key, r2(b.life), b.mx == null ? null : r(b.mx), b.my == null ? null : r(b.my)]);
   const N = G.nades.map((n) => [r(n.x), r(n.y), r(n.vx), r(n.vy), n.type, r2(n.spin), n.stuck ? 1 : 0, r2(n.fuse)]);
   const D = G.drops.map((d) => [d.key, r(d.x), r(d.y), r(d.vx), r(d.vy)]);
   const C = G.clouds.map((c) => [r(c.x), r(c.y), c.r, r1(c.t), c.max]);

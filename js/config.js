@@ -1,4 +1,4 @@
-export const VERSION = '3.27.0';
+export const VERSION = '3.28.0';
 
 export const PHYS = {
   GRAV: 1375,
@@ -62,7 +62,12 @@ export const BOT_PACE = 0.7;
 // bots get a quarter of the jetpack: a quarter of the fuel, refilled at a quarter of the rate
 export const BOT_JET = 0.25;
 // how a gun is drawn in the hands: arm pivot below the gameplay shoulder, and size
-export const GUN_VIEW = { drop: 6, scale: 0.8 };
+export const GUN_VIEW = {
+  drop: 6,
+  scale: 0.8,
+  // how far the barrel sits above the hand, per gun, so shots leave the drawn muzzle
+  lift: { pistol: 3.8, smg: 3.8, assault: 2.7, shotgun: 2.6, sniper: 2.9, rocket: 4.7, flamer: 1.1, rail: 3 },
+};
 
 // Melee: an instant jab that kills any enemy in reach in one hit.
 // lunge: forward speed the punch throws the body to; dash: how long that speed is held

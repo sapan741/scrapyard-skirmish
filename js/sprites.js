@@ -2,7 +2,10 @@
 // Outside a browser (headless tests, game server) every entry is a blank stand-in.
 const BASE = 'assets/sprites/';
 
-export const SKINS = ['soldier', 'player', 'adventurer', 'female', 'zombie'];
+export const SKINS = ['trooper', 'player', 'adventurer', 'female', 'zombie'];
+// Skins drawn as our own vector art, rendered at 4x; their images report their rig size.
+const HD_SKINS = ['trooper'];
+const HD = 4;
 const PARTS = ['head', 'head_hurt', 'head_focus', 'body_front', 'arm', 'hand', 'leg'];
 
 const LIST = {
@@ -47,7 +50,13 @@ export function loadSprites() {
   }
   return Promise.all(keys.map((k) => new Promise((resolve) => {
     const im = new Image();
-    im.onload = () => resolve();
+    im.onload = () => {
+      if (HD_SKINS.some((s) => k.startsWith(s + '.'))) {
+        im.width = im.naturalWidth / HD;
+        im.height = im.naturalHeight / HD;
+      }
+      resolve();
+    };
     im.onerror = () => resolve();
     im.src = BASE + LIST[k];
     IMG[k] = im;

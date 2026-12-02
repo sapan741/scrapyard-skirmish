@@ -47,11 +47,11 @@ export function thrusterFx(s) {
   if (G.headless) { s.wasJetting = s.jetting; return; }
   if (s.jetting && !s.wasJetting) {
     const n = jetNozzles(s);
-    ignitionFx((n[0].x + n[1].x) / 2, (n[0].y + n[1].y) / 2);
+    if (s.bot) ignitionFx((n[0].x + n[1].x) / 2, (n[0].y + n[1].y) / 2);
     Snd.play('ignite', s === G.player ? 0.8 : volAt(s.x, s.y) * 0.4, s.x);
   }
   s.wasJetting = s.jetting;
-  if (s.thrust > 0.25) {
+  if (s.thrust > 0.25 && s.bot) {
     const ex = Math.sin(s.thrustAng);
     const ey = Math.cos(s.thrustAng);
     const nz = jetNozzles(s);
