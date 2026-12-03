@@ -1,4 +1,5 @@
 import { G, cam, view, resetWorld, message } from './state.js';
+import { loadMapArt } from './terrain.js';
 import { SPEEDS, ONLINE_SPEED, PHYS, BODY, MATCH, WEAPONS, BOT_NAMES, FFA_COLORS, TEAM_COLORS, SURV_COLOR, WAVES, NADES, NADE_TYPES, BOT_PACE, BOT_JET, RETIRED, zoomOf } from './config.js';
 import { MAPS, TRAINING } from './maps.js';
 import { startTraining, updateTraining } from './training.js';
@@ -191,6 +192,7 @@ export function startMatch(settings) {
   G.settings = settings;
   G.mode = ['ffa', 'tdm', 'surv', 'train'].includes(settings.mode) ? settings.mode : 'ffa';
   G.map = G.mode === 'train' ? TRAINING : MAPS[+settings.map] || MAPS[0];
+  loadMapArt(G.map);
   G.solids = G.map.solids;
   G.spots = G.map.spots.map((s) => ({ ...s, active: true, timer: 0 }));
   G.clock = MATCH.time;
@@ -283,6 +285,7 @@ export function startNetMatch(cfg) {
   G.settings = { mode: cfg.mode, map: String(mi), speed: 'fast', skill: String(cfg.skill ?? 1) };
   G.mode = cfg.mode === 'tdm' ? 'tdm' : 'ffa';
   G.map = MAPS[mi];
+  loadMapArt(G.map);
   G.solids = G.map.solids;
   G.spots = G.map.spots.map((s) => ({ ...s, active: true, timer: 0 }));
   G.clock = cfg.time || MATCH.time;

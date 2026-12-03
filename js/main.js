@@ -8,7 +8,7 @@ import { setContext, renderWorld, renderHUD, renderMenuScene, drawControlsEditor
 import { initUI, showScreen, hideScreens, tickUI, runLoading, renderRewards, currentScreen, editorState, ensureControls } from './ui.js';
 import { profile, applyMatch } from './meta.js';
 import { metalPattern, cratePattern, sandbagPattern, trussPattern, hazardPattern, backdrop, glowSprite, scorchSprite } from './art.js';
-import { warmTerrain, loadMapArt } from './terrain.js';
+import { loadMapArt } from './terrain.js';
 import { loadSprites, spritesReady } from './sprites.js';
 import * as Cloud from './cloud.js';
 import { Music } from './music.js';
@@ -221,7 +221,7 @@ function frame(now) {
 }
 
 function drawMenuBackdrop(t) {
-  if (spritesReady()) renderMenuScene(t, MAPS[0]);
+  if (spritesReady()) renderMenuScene(t, MAPS[+settings.map] || MAPS[0]);
   tickUI(t);
   if (currentScreen() === 'editor' && editorState().work) {
     ctx.setTransform(view.DPR, 0, 0, view.DPR, 0, 0);
@@ -328,9 +328,8 @@ runLoading([
   () => sandbagPattern(ctx),
   () => trussPattern(ctx),
   () => hazardPattern(ctx),
-  () => { MAPS.forEach(loadMapArt); },
+  () => { loadMapArt(MAPS[+settings.map] || MAPS[0]); },
   () => backdrop(MAPS[0]),
-  () => warmTerrain(MAPS[0], (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }),
   () => { ['255,190,110', '255,150,60', '255,230,190', '120,240,255', '255,200,140'].forEach(glowSprite); },
   () => scorchSprite(),
 ], () => { showScreen('menu'); Music.play('lobby'); });

@@ -68,7 +68,7 @@ export function overlapSolid(x, y, w, h) {
   const t = T();
   if (x < 0 || x + w > t.w) return true;
   // below the map is solid, except straight down a pit
-  if (y + h > t.h && !(t.pits && t.pits.some((q) => x >= q[0] && x + w <= q[1]))) return true;
+  if (y + h > t.h && !(t.pits && t.pits.some((q) => x + w / 2 >= q[0] && x + w / 2 <= q[1]))) return true;
   const cs = t.cs;
   const c0 = Math.floor(x / cs);
   const c1 = Math.floor((x + w - 0.001) / cs);
