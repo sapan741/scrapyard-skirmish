@@ -1,6 +1,6 @@
-// Maps are built from natural terrain shapes rasterised into a collision mask.
-// Shapes: { pts, carve? }  planks: [x, y, w, h]  spawns/spots: [x, probeY, ...] placed on the first surface below probeY.
-import { makeMask, rasterPoly, solidAt, island, groundPoly, pillar, mirrorPts, prepareTerrain, bboxOf } from './terrain.js';
+// Ramayana-period maps at Mini Militia scale, rasterised into a collision mask.
+// Shapes: { pts, carve?, roof?, hanging? }  planks: [x, y, w, h]  spawns/spots: [x, probeY, ...]
+import { makeMask, rasterPoly, solidAt, island, groundPoly, mirrorPts, prepareTerrain, bboxOf } from './terrain.js';
 import { rng } from './art.js';
 
 function surfaceAt(T, x, fromY) {
@@ -16,9 +16,9 @@ function surfaceBelow(T, x, fromY, hw = 13) {
 }
 
 function build(raw) {
-  // squash everything vertically by yScale: shapes, planks, spawns, pickups and the map height
   const k = raw.yScale || 1;
   const sy = (y) => Math.round(y * k);
+  const scalePool = (p) => ({ ...p, y: sy(p.y) });
   const def = {
     ...raw,
     h: sy(raw.h),
@@ -32,7 +32,6 @@ function build(raw) {
   const shapes = def.shapes.map((s) => ({ ...s, bb: bboxOf(s.pts) }));
   for (const s of shapes) if (!s.carve && !s.over) rasterPoly(T, s.pts, 1);
   for (const s of shapes) if (s.carve) rasterPoly(T, s.pts, 0);
-  // 'over' shapes stand inside carved spaces (machines in a hall), so they go in last
   for (const s of shapes) if (s.over) rasterPoly(T, s.pts, 1);
   const solids = (def.planks || []).map(([x, y, w, h]) => ({ x, y, w, h, s: 6 }));
   for (const p of solids) rasterPoly(T, [[p.x, p.y], [p.x + p.w, p.y], [p.x + p.w, p.y + p.h], [p.x, p.y + p.h]], 1);
@@ -47,9 +46,10 @@ function build(raw) {
   const map = {
     name: def.name, w: def.w, h: def.h, sky: def.sky, theme: def.theme || {}, style: def.style || null, props: def.props || [],
     terrain: T, shapes, solids, spawns, spots,
-    // toxic sludge pools [x, y, w, h, dps] and jump pads [x, y, w, power]
-    hazards: (def.hazards || []).map(([x, y, w, h, dps]) => ({ x, y, w, h, dps })),
-    pads: (def.pads || []).map(([x, y, w, power]) => ({ x, y, w, power })),
+    seaY: def.seaY ? sy(def.seaY) : 0,
+    pool: Array.isArray(def.pool) ? def.pool.map(scalePool) : def.pool ? scalePool(def.pool) : null,
+    hazards: (def.hazards || []).map(([x, y, w, h, dps]) => ({ x, y: sy(y), w, h: sy(h), dps })),
+    pads: (def.pads || []).map(([x, y, w, power]) => ({ x, y: sy(y), w, power })),
     skyTop: def.skyTop || 0,
     structureTop: Math.min(...shapes.filter((s) => !s.carve).map((s) => s.bb[1])),
   };
@@ -57,331 +57,362 @@ function build(raw) {
   return map;
 }
 
-// ---------- Jungle Ridge: mirrored, central mountain with a tunnel ----------
-const W = 3600;
-const H = 2000;
-const mid = W / 2;
-
-// symmetric rolling ground that rises into cliffs at both edges
-const groundY = (x) => {
-  const d = Math.abs(x - mid);
-  return 1790 - 55 * Math.cos(d / 210) - 30 * Math.sin(d / 95 + 0.8) - (d > 1500 ? (d - 1500) * 0.72 : 0);
-};
-
-function both(pts) {
+function mirrorAll(pts, W) {
   return [{ pts }, { pts: mirrorPts(pts, W) }];
 }
 
-// terrain heights scaled from their base line
-const scaleH = (pts, base, k) => pts.map(([x, y]) => [x, Math.round(base - (base - y) * k)]);
-const HILL = 0.8;
-const mountainLeft = scaleH([
-  [1230, 1830], [1290, 1720], [1350, 1640], [1410, 1560], [1460, 1470], [1520, 1380],
-  [1570, 1300], [1630, 1230], [1690, 1170], [1745, 1135], [1800, 1125],
-], 1830, HILL);
-const mountain = mountainLeft.concat(mountainLeft.slice(0, -1).map(([x, y]) => [W - x, y]).reverse());
-// tunnel through the hill: floor meets the slopes, and each mouth is cut back to a
-// solid vertical face so the roof never thins to a sliver
-const MOUTH = 1640;
-const tunnel = [[1380, 1250], [MOUTH, 1250]];
-for (let x = MOUTH; x <= W - MOUTH; x += 30) tunnel.push([x, 1415 - Math.sin(((x - MOUTH) / (W - 2 * MOUTH)) * Math.PI) * 30]);
-tunnel.push([W - MOUTH, 1250], [W - 1380, 1250]);
-for (let x = W - 1380; x >= 1380; x -= 30) tunnel.push([x, 1655 - Math.abs(x - mid) * 0.04]);
+function mirrorHanging(pts, W) {
+  return [{ pts, hanging: true }, { pts: mirrorPts(pts, W), hanging: true }];
+}
 
-const kishkindha = build({
-  name: 'Kishkindha Forest',
-  style: 'jungle',
-  w: W,
-  h: H,
-  yScale: 0.5,
-  skyTop: 400,
-  sky: ['#b4ccd4', '#cadad9', '#dde8e4'],
-  theme: { jungle: true, far: '#8ea8a6', mid: '#6e9664', detail: '#54784a', windows: false, vignette: 0.08 },
-  props: [
-    ['waterfall', 260, 560, 290],
-    ['waterfall', W - 260, 560, 290],
-  ],
-  shapes: [
-    { pts: groundPoly(0, W, H + 10, groundY) },
-    { pts: mountain },
-    { pts: tunnel, carve: true, roof: [MOUTH, W - MOUTH] },
-    ...both(scaleH([[0, 1100], [150, 1090], [250, 1120], [290, 1240], [270, 1400], [300, 1560], [280, 1700], [0, 1760]], 1760, HILL)),
-    ...both(island(380, 900, 1180, 190, 11)),
-    ...both(island(820, 1220, 860, 160, 23)),
-    ...both(pillar(660, 1536, 1800, 90, 31)),
-    ...both(island(1180, 1440, 560, 110, 47)),
-    { pts: island(1640, 1960, 680, 140, 59) },
-  ],
-  planks: [
-    [915, 1196, 250, 14], [W - 1165, 1196, 250, 14],
-  ],
-  spawns: [
-    [mid, 1000], [1560, 1570], [W - 1560, 1570],
-    ...[[150, 1200], [460, 1400], [960, 1400], [640, 1100], [1020, 800], [1300, 500]].flatMap(([x, y]) => [[x, y], [W - x, y]]),
-  ],
-  spots: [
-    [mid, 600, 'weapon', 'sniper'], [mid, 1570, 'weapon', 'rocket'], [mid - 120, 1000, 'health'],
-    [560, 1100, 'weapon', 'shotgun'], [W - 560, 1100, 'weapon', 'smg'],
-    [980, 800, 'weapon', 'assault'], [W - 980, 800, 'weapon', 'chakra'],
-    [1300, 500, 'weapon', 'trishul'], [W - 1300, 500, 'weapon', 'flamer'],
-    ...[[180, 1200, 'health']].flatMap(([x, y, k]) => [[x, y, k], [W - x, y, k]]),
-  ],
-});
+function rectBlock(x0, x1, top, bottom) {
+  const pts = [[x0, bottom]];
+  for (let x = x0; x < x1; x += 40) pts.push([x, top]);
+  pts.push([x1, top], [x1, bottom]);
+  return { pts };
+}
 
-// ---------- Scrap Canyon: compact tunnel warren ----------
-// One rock mass under a thin strip of sky, cut through by three levels of tunnels joined
-// by shafts. Small and mirrored, so fights are close and there is always cover.
-const CW = 1200;
-const CH = 780;
-const cm = CW / 2;
-const crust = (x) => 150 + 12 * Math.sin(x / 85) + 8 * Math.sin(x / 37 + 1.3) - (x < 90 || x > CW - 90 ? 30 : 0);
-// soft-edged rectangle for carving tunnels and shafts
+function archCut(x0, x1, y0, y1, w0, w1) {
+  return { pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], carve: true, roof: [w0, w1] };
+}
+
+function archPair(W, x0, x1, y0, y1, w0, w1) {
+  return [archCut(x0, x1, y0, y1, w0, w1), archCut(W - x1, W - x0, y0, y1, W - w1, W - w0)];
+}
+
 function hole(x0, x1, y0, y1, seed) {
   const r = rng(seed);
-  const j = () => (r() - 0.5) * 10;
+  const j = () => (r() - 0.5) * 8;
   const pts = [];
-  for (let x = x0; x < x1; x += 40) pts.push([x, y0 + j()]);
-  for (let y = y0; y < y1; y += 40) pts.push([x1 + j() * 0.6, y]);
-  for (let x = x1; x > x0; x -= 40) pts.push([x, y1 + j()]);
-  for (let y = y1; y > y0; y -= 40) pts.push([x0 + j() * 0.6, y]);
-  return pts;
-}
-const cut = (x0, x1, y0, y1, seed) => ({ pts: hole(x0, x1, y0, y1, seed), carve: true });
-const cutPair = (x0, x1, y0, y1, seed) => [cut(x0, x1, y0, y1, seed), { pts: mirrorPts(hole(x0, x1, y0, y1, seed), CW), carve: true }];
-
-const canyon = build({
-  name: 'Scrap Canyon',
-  style: 'mine',
-  w: CW,
-  h: CH,
-  skyTop: 60,
-  sky: ['#8fbcd9', '#e2cfae', '#f0e0c6'],
-  theme: { desert: true, far: '#d2ae8a', mid: '#bf9673', detail: '#a87e5e', windows: false, vignette: 0.08 },
-  // mine carts on the tunnel rails and crates [x, kind, probeY]
-  props: [[300, 'cart', 600], [CW - 300, 'cart', 600], [470, 'crates', 410], [CW - 470, 'crates', 410], [230, 'crates', 210], [CW - 230, 'crates', 210]],
-  shapes: [
-    { pts: groundPoly(0, CW, CH + 10, crust) },
-    // three tunnel levels
-    cut(120, CW - 120, 230, 316, 3),
-    cut(40, CW - 40, 426, 512, 5),
-    cut(120, CW - 120, 622, 708, 7),
-    // central chamber on the middle level, reached from the sky through a drop shaft
-    cut(460, 740, 392, 540, 9),
-    cut(560, 640, 40, 400, 11),
-    // shafts: open-topped at the sides, inner ones between the levels; the mouths through
-    // the crust are cut clean to the sky (roof [-1, -1] = no roof anywhere)
-    ...cutPair(118, 200, 40, 708, 15),
-    ...[[118, 200], [CW - 200, CW - 118], [560, 640]].map(([a, b]) => ({ pts: [[a, 0], [b, 0], [b, 196], [a, 196]], carve: true, roof: [-1, -1] })),
-    ...cutPair(340, 410, 300, 440, 17),
-    ...cutPair(268, 338, 500, 636, 19),
-  ],
-  planks: [],
-  spawns: [
-    [cm - 250, 0], [cm + 250, 0], [cm, 450],
-    ...[[250, 250], [480, 250], [80, 450], [250, 450], [400, 450], [250, 650], [480, 650]].flatMap(([x, y]) => [[x, y], [CW - x, y]]),
-  ],
-  spots: [
-    [cm - 140, 0, 'weapon', 'sniper'], [cm, 650, 'weapon', 'rocket'],
-    [300, 250, 'weapon', 'shotgun'], [CW - 300, 250, 'weapon', 'smg'],
-    [420, 650, 'weapon', 'assault'], [CW - 420, 650, 'weapon', 'flamer'],
-    [70, 450, 'health'], [CW - 70, 450, 'health'],
-  ],
-});
-
-// ---------- Rooftops: city blocks with rooms, bridges and a helipad ----------
-// Medium, mirrored. Buildings of different heights with rooms you can fly through,
-// floating plank platforms between them, and a helipad high over the centre.
-const RW = 2400;
-const RH = 1000;
-const rm = RW / 2;
-// building block: straight walls, a flat roof split into short edges so rooftop props can sit on it
-function block(x0, x1, top) {
-  const pts = [[x0, RH + 10]];
-  for (let x = x0; x < x1; x += 40) pts.push([x, top]);
-  pts.push([x1, top], [x1, RH + 10]);
-  return { pts, crust: 'metal' };
-}
-const blockPair = (x0, x1, top) => [block(x0, x1, top), { ...block(RW - x1, RW - x0, top) }];
-// a room through a building: a doorway in each wall, dark inside, open air outside the walls
-const room = (x0, x1, y0, y1, wall0, wall1) => ({ pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], carve: true, roof: [wall0, wall1] });
-const roomPair = (x0, x1, y0, y1, w0, w1) => [room(x0, x1, y0, y1, w0, w1), room(RW - x1, RW - x0, y0, y1, RW - w1, RW - w0)];
-
-// helipad: a flat concrete slab, broken off underneath
-function slabPoly(x0, x1, top, depth, seed) {
-  const r = rng(seed);
-  const pts = [[x0, top], [x1, top], [x1, top + 16]];
-  for (let x = x1 - 20; x > x0 + 10; x -= 20) {
-    const mid = 1 - Math.abs((x - (x0 + x1) / 2) / ((x1 - x0) / 2));
-    pts.push([x, top + 18 + mid * depth * (0.7 + r() * 0.3) + (r() - 0.5) * 10]);
-  }
-  pts.push([x0, top + 16]);
+  for (let x = x0; x < x1; x += 36) pts.push([x, y0 + j()]);
+  for (let y = y0; y < y1; y += 36) pts.push([x1 + j() * 0.6, y]);
+  for (let x = x1; x > x0; x -= 36) pts.push([x, y1 + j()]);
+  for (let y = y1; y > y0; y -= 36) pts.push([x0 + j() * 0.6, y]);
   return pts;
 }
 
-const rooftops = build({
-  name: 'Rooftops',
-  style: 'city',
-  w: RW,
-  h: RH,
-  skyTop: 300,
-  sky: ['#8fa9c7', '#e9c7a6', '#f4dcc2'],
-  theme: { city: true, far: '#c2b6b4', mid: '#a5999c', detail: '#8f8488', windows: true, vignette: 0.08 },
-  // roof heights stay within a short hop of each other (bots run on limited jet fuel)
-  shapes: [
-    { pts: groundPoly(0, RW, RH + 10, (x) => 980 + 4 * Math.sin(x / 70)), crust: 'metal' },
-    ...blockPair(0, 240, 620),
-    ...blockPair(380, 660, 860),
-    ...blockPair(780, 940, 740),
-    block(1060, 1340, 880),
-    { pts: slabPoly(1010, 1390, 640, 70, 151), crust: 'metal' },
-    ...roomPair(60, 300, 700, 790, 0, 240),
-    ...roomPair(340, 700, 888, 972, 380, 660),
-    ...roomPair(740, 980, 790, 880, 780, 940),
-    room(1020, 1380, 904, 974, 1060, 1340),
-  ],
-  // free-standing steps in the middle of the wide gaps; nothing overhangs a wall, so
-  // climbing bots never get pinned under a ledge
-  planks: [
-    [292, 840, 50, 14], [RW - 342, 840, 50, 14],
-    [470, 760, 110, 14], [RW - 580, 760, 110, 14],
-  ],
-  spawns: [
-    [rm, 560], [rm, 860], [rm, 940],
-    ...[[120, 560], [150, 740], [520, 800], [520, 930], [860, 680], [860, 840], [300, 940], [1000, 940]].flatMap(([x, y]) => [[x, y], [RW - x, y]]),
-  ],
-  spots: [
-    [rm, 560, 'weapon', 'sniper'], [rm, 940, 'weapon', 'rocket'],
-    [520, 930, 'weapon', 'shotgun'], [RW - 520, 930, 'weapon', 'smg'],
-    [860, 680, 'weapon', 'assault'], [RW - 860, 680, 'weapon', 'flamer'],
-    [140, 740, 'health'], [RW - 140, 740, 'health'],
-  ],
-});
+// =====================================================================
+// 1. Dandaka Dawn: Morning Ramayana forest with hanging rocks & tunnels
+// =====================================================================
+const DW = 3600;
+const DH = 1440;
+const dm = DW / 2;
 
-// ---------- Chem Factory: a big hall between two yards with sludge pits ----------
-// Medium, mirrored. Inside: a dark hall with catwalks and a press machine for cover.
-// Outside: yards with watchtowers, sludge pits and jump pads up to the roof.
-const FW = 2600;
-const FH = 1100;
-const fm = FW / 2;
-const yardY = (x) => {
-  const d = Math.abs(x - fm);
-  const pit = d > 820 && d < 1000 ? 70 : 0; // sludge pit dug into each yard
-  return 960 + pit + 4 * Math.sin(x / 60);
+const forestGroundY = (x) => {
+  const d = Math.abs(x - dm);
+  return 1285 - 38 * Math.cos(d / 240) - 20 * Math.sin(d / 110 + 0.7) - (d > 1520 ? (d - 1520) * 0.55 : 0);
 };
-const fblock = (x0, x1, top, bottom = FH + 10) => ({ pts: [[x0, bottom], [x0, top], [x1, top], [x1, bottom]], crust: 'metal' });
-const fpair = (x0, x1, top, bottom) => [fblock(x0, x1, top, bottom), fblock(FW - x1, FW - x0, top, bottom)];
-const fcut = (x0, x1, y0, y1, roof) => ({ pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], carve: true, roof });
 
-const factory = build({
-  name: 'Chem Factory',
-  style: 'factory',
-  w: FW,
-  h: FH,
-  skyTop: 260,
-  sky: ['#c9b9a6', '#dccdb9', '#eae0d1'],
-  theme: { industrial: true, far: '#b9ab9b', mid: '#a59787', detail: '#91857a', windows: true, vignette: 0.1 },
-  // yard clutter [x, kind] (mirrored) and roof vents on the hall
-  props: [[250, 'drums'], [530, 'crate'], [FW - 250, 'drums'], [FW - 530, 'crate'], [40, 'cylinders'], [FW - 40, 'cylinders'],
-    [770, 'vent'], [1060, 'ac'], [1170, 'vent'], [FW - 770, 'vent'], [FW - 1060, 'ac'], [FW - 1170, 'vent']],
+// Central forest mountain extends below DH so it blends seamlessly with the valley floor
+const dHillLeft = [
+  [1120, DH + 20], [1160, 1290], [1220, 1200], [1290, 1080], [1360, 960], [1440, 860],
+  [1540, 790], [1660, 760], [1800, 755],
+];
+const dHill = dHillLeft.concat(dHillLeft.slice(0, -1).map(([x, y]) => [DW - x, y]).reverse());
+
+// Side forested cliff ridges with carved side tunnels
+const dCliffLeft = [[0, 660], [220, 660], [420, 680], [580, 730], [630, 860], [620, 1040], [650, 1260], [650, DH + 20], [0, DH + 20]];
+
+const dandaka = build({
+  name: 'Dandaka Dawn',
+  style: 'jungle',
+  w: DW,
+  h: DH,
+  skyTop: 280,
+  sky: ['#5f84b4', '#f2b885', '#fde2b4'],
+  theme: { jungle: true, morning: true, far: '#7f9b9d', mid: '#567f54', detail: '#40623e', windows: false, vignette: 0.06 },
+  props: [
+    ['waterfall', 640, 730, 530],
+    ['waterfall', DW - 640, 730, 530],
+  ],
   shapes: [
-    { pts: groundPoly(0, FW, FH + 10, yardY), crust: 'metal', role: 'yard' },
-    // the hall: one block, hollowed out, with a doorway at each end and a skylight in the roof
-    { ...fblock(700, 1900, 520), role: 'hall' },
-    fcut(760, 1840, 580, 900, [700, 1900]),
-    fcut(660, 800, 800, 900, [700, 1900]),
-    fcut(1800, 1940, 800, 900, [700, 1900]),
-    fcut(1250, 1350, 500, 600, [-1, -1]),
-    // big windows in both end walls: sight lines (and a way in) between the yards and the hall
-    fcut(660, 800, 630, 720, [700, 1900]),
-    fcut(1800, 1940, 630, 720, [700, 1900]),
-    // press machine in the middle of the hall floor
-    { ...fblock(1230, 1370, 820, 905), over: true, role: 'machine' },
-    // smokestacks on the roof and watchtowers in the yards
-    ...fpair(880, 940, 330, 530).map((s) => ({ ...s, role: 'stack' })),
-    ...fpair(130, 210, 770).map((s) => ({ ...s, role: 'tower' })),
+    { pts: groundPoly(0, DW, DH + 20, forestGroundY) },
+    { pts: dHill },
+    // Connected two-level forest mountain cavern (single continuous carve polygon, no internal seam)
+    {
+      pts: [
+        [1130, 1030], [1745, 1030], [1745, 965], [1470, 965], [1470, 845], [DW - 1470, 845],
+        [DW - 1470, 965], [1855, 965], [1855, 1030], [DW - 1130, 1030],
+        [DW - 1130, 1180], [1130, 1180],
+      ],
+      carve: true,
+      roof: [1295, DW - 1295],
+    },
+    // Open sky mouth at the mountain crest meeting the upper cave ceiling cleanly
+    { pts: [[1745, 710], [1855, 710], [1855, 848], [1745, 848]], carve: true, roof: [-1, -1] },
+    // Side cliff ridges with carved tunnels and clean sky drop shafts stopping at the tunnel ceiling
+    ...mirrorAll(dCliffLeft, DW),
+    { pts: hole(110, 680, 1035, 1185, 51), carve: true, roof: [150, 560] },
+    { pts: mirrorPts(hole(110, 680, 1035, 1185, 51), DW), carve: true, roof: [DW - 560, DW - 150] },
+    { pts: [[240, 620], [340, 620], [340, 1045], [240, 1045]], carve: true, roof: [-1, -1] },
+    { pts: [[DW - 340, 620], [DW - 240, 620], [DW - 240, 1045], [DW - 340, 1045]], carve: true, roof: [-1, -1] },
+    // Hanging rocks across the morning forest canopy
+    ...mirrorHanging(island(480, 820, 440, 175, 11), DW),
+    ...mirrorHanging(island(880, 1220, 580, 195, 23), DW),
+    ...mirrorHanging(island(740, 1020, 880, 150, 31), DW),
+    ...mirrorHanging(island(1220, 1480, 520, 140, 59), DW),
+    { pts: island(1580, 2020, 430, 165, 47), hanging: true },
   ],
   planks: [
-    [800, 760, 280, 14], [FW - 1080, 760, 280, 14],
-    [1150, 670, 300, 14],
-    [430, 840, 120, 14], [FW - 550, 840, 120, 14],
+    [630, 680, 130, 14], [DW - 760, 680, 130, 14],
+    [1020, 740, 170, 14], [DW - 1190, 740, 170, 14],
+    [1440, 610, 120, 14], [DW - 1560, 610, 120, 14],
+    [680, 1070, 170, 14], [DW - 850, 1070, 170, 14],
+  ],
+  spawns: [
+    [dm, 380], [dm - 220, 720], [dm + 220, 720], [dm - 220, 1100], [dm + 220, 1100],
+    ...[[120, 620], [450, 620], [650, 390], [1050, 530], [880, 830], [380, 1100], [920, 1210]].flatMap(([x, y]) => [[x, y], [DW - x, y]]),
+  ],
+  spots: [
+    [dm, 380, 'weapon', 'sniper'], [dm, 1100, 'weapon', 'rocket'],
+    [dm - 190, 890, 'weapon', 'chakra'], [dm + 190, 890, 'weapon', 'trishul'],
+    [1050, 530, 'weapon', 'assault'], [DW - 1050, 530, 'weapon', 'akm'],
+    [880, 830, 'weapon', 'shotgun'], [DW - 880, 830, 'weapon', 'smg'],
+    [410, 1100, 'weapon', 'flamer'], [DW - 410, 1100, 'health'],
+    [650, 390, 'health'], [DW - 650, 390, 'health'],
+  ],
+});
+
+// =====================================================================
+// 2. Surya Baoli: Long downward-narrowing open-air sandstone stepwell (Kua)
+// =====================================================================
+const BW = 2800;
+const BH = 1760;
+const bm = BW / 2;
+
+// Left stepped wall descending inward toward the narrow bottom well
+const baoliLeftWall = [
+  [0, 320], [420, 320], [420, 600],
+  [640, 600], [640, 880],
+  [840, 880], [840, 1160],
+  [1020, 1160], [1020, 1440],
+  [1180, 1440], [1180, BH + 20],
+  [0, BH + 20],
+];
+
+const baoli = build({
+  name: 'Surya Baoli',
+  style: 'baoli',
+  w: BW,
+  h: BH,
+  skyTop: 180,
+  sky: ['#5c96cc', '#aed5ea', '#e8f1f6'],
+  theme: { baoli: true, far: '#b9936c', mid: '#9c724d', detail: '#7a5434', windows: false, vignette: 0.06 },
+  pool: [
+    { x: 1180, y: 1612, w: 140, h: 36 },
+    { x: 1480, y: 1612, w: 140, h: 36 },
+  ],
+  props: [
+    ['chhatri', 165, 290], ['chhatri', BW - 165, 290],
+    ['step_pillar', 310, 290], ['step_pillar', BW - 310, 290],
+    ['diya', 400, 290], ['diya', BW - 400, 290],
+    ['diya', 620, 570], ['diya', BW - 620, 570],
+    ['diya', 820, 850], ['diya', BW - 820, 850],
+    ['diya', 1000, 1130], ['diya', BW - 1000, 1130],
+    ['diya', 1160, 1410], ['diya', BW - 1160, 1410],
+    ['kalash_urn', 530, 570], ['kalash_urn', BW - 530, 570],
+    ['kalash_urn', 1345, 1550], ['kalash_urn', 1455, 1550],
+  ],
+  shapes: [
+    { pts: groundPoly(0, BW, BH + 20, () => 1640), role: 'courtyard' },
+    // Narrow central stone altar/plinth rising above the shallow well water
+    rectBlock(1320, 1480, 1580, BH + 20),
+    ...mirrorAll(baoliLeftWall, BW),
+    // Carved sandstone galleries inside the stepped walls
+    ...archPair(BW, 120, 460, 390, 535, 120, 420),
+    ...archPair(BW, 350, 680, 670, 815, 350, 640),
+    ...archPair(BW, 560, 880, 950, 1095, 560, 840),
+  ],
+  // Open-air stone bridges spanning across the narrowing well shaft (short vertical hops)
+  planks: [
+    [590, 450, 210, 16], [BW - 800, 450, 210, 16],
+    [1230, 430, 340, 16],
+    [800, 730, 200, 16], [BW - 1000, 730, 200, 16],
+    [1270, 710, 260, 16],
+    [980, 1010, 180, 16], [BW - 1160, 1010, 180, 16],
+    [1290, 990, 220, 16],
+    [1210, 1290, 380, 16],
+    [1280, 1480, 240, 16],
+  ],
+  spawns: [
+    [bm, 390], [bm, 670], [bm, 950], [bm, 1240], [bm, 1430], [bm - 45, 1530],
+    ...[[200, 280], [280, 480], [520, 560], [500, 760], [740, 840], [710, 1040], [930, 1120], [1100, 1400]].flatMap(([x, y]) => [[x, y], [BW - x, y]]),
+  ],
+  spots: [
+    [bm, 390, 'weapon', 'sniper'], [bm, 950, 'weapon', 'rocket'], [bm, 1530, 'weapon', 'chakra'],
+    [280, 480, 'weapon', 'assault'], [BW - 280, 480, 'weapon', 'trishul'],
+    [520, 560, 'weapon', 'shotgun'], [BW - 520, 560, 'weapon', 'smg'],
+    [710, 1040, 'weapon', 'akm'], [BW - 710, 1040, 'weapon', 'flamer'],
+    [930, 1120, 'health'], [BW - 930, 1120, 'health'],
+    [bm, 670, 'health'],
+  ],
+});
+
+// =====================================================================
+// 3. Setu Sagar: Ocean, Rameshwaram cliffs, islands & Setu sea stones
+// =====================================================================
+const OW = 3800;
+const OH = 1360;
+const om = OW / 2;
+const SEA_Y = 1200;
+
+const headlandY = (x) => {
+  if (x <= 560) return 850 + 22 * Math.sin(x / 85) + (x > 460 ? (x - 460) * 2.4 : 0);
+  if (x >= OW - 560) return headlandY(OW - x);
+  return OH + 40;
+};
+
+const centerIslandY = (x) => {
+  const d = Math.abs(x - om);
+  if (d > 430) return OH + 40;
+  return 760 + 18 * Math.cos(d / 90) + (d > 280 ? (d - 280) * 2.9 : 0);
+};
+
+const seaMoundPts = (cx, topY, halfW, wob = 12) => {
+  const pts = [[cx - halfW - 60, OH + 30], [cx - halfW, topY + 60]];
+  for (let x = cx - halfW + 28; x <= cx + halfW - 28; x += 28) {
+    pts.push([x, topY + wob * Math.sin((x - cx) / 48)]);
+  }
+  pts.push([cx + halfW, topY + 60], [cx + halfW + 60, OH + 30]);
+  return pts;
+};
+
+const ocean = build({
+  name: 'Setu Sagar',
+  style: 'ocean',
+  w: OW,
+  h: OH,
+  skyTop: 240,
+  sky: ['#4a8cc2', '#89c7e6', '#dbf1fa'],
+  theme: { ocean: true, far: '#7ea8ba', mid: '#598d84', detail: '#426e66', windows: false, vignette: 0.05 },
+  seaY: SEA_Y,
+  props: [
+    ['sea_pillar', 320, 800], ['sea_pillar', OW - 320, 800],
+    ['sea_pillar', om, 720],
+    ['coral', 940, 900], ['coral', OW - 940, 900],
+    ['coral', 1395, 1020], ['coral', OW - 1395, 1020],
+  ],
+  shapes: [
+    // Left and right coastal headlands with sea caves
+    { pts: groundPoly(0, 620, OH + 30, headlandY) },
+    { pts: groundPoly(OW - 620, OW, OH + 30, headlandY) },
+    ...archPair(OW, 150, 620, 1010, 1145, 190, 505),
+    // Near-shore coral islets
+    ...mirrorAll(seaMoundPts(1060, 940, 210, 14), OW),
+    // Sturdy Setu coral-stone sea stacks rising directly out of the ocean
+    ...mirrorAll(seaMoundPts(740, 1085, 85, 8), OW),
+    ...mirrorAll(seaMoundPts(1395, 1065, 90, 8), OW),
+    // Grand central rocky island with smooth beach shelves outside the sea-grotto (cut clears past base so zero spikes remain)
+    { pts: groundPoly(1460, 2340, OH + 30, centerIslandY) },
+    archCut(1430, 2370, 960, 1115, 1660, 2140),
+    // Upper floating sky-islands
+    ...mirrorAll(island(460, 740, 660, 120, 41), OW),
+    ...mirrorAll(island(950, 1240, 590, 115, 53), OW),
+    { pts: island(1720, 2080, 510, 115, 67) },
+  ],
+  planks: [
+    [600, 880, 220, 14], [OW - 820, 880, 220, 14],
+    [1280, 850, 230, 14], [OW - 1510, 850, 230, 14],
+    [1490, 640, 190, 14], [OW - 1680, 640, 190, 14],
+    [670, 995, 130, 14], [OW - 800, 995, 130, 14],
+    [1335, 975, 130, 14], [OW - 1465, 975, 130, 14],
   ],
   hazards: [
-    [FW / 2 - 1000 + 6, 990, 168, 50, 70], [FW / 2 + 820 + 6, 990, 168, 50, 70],
-  ],
-  pads: [
-    [590, 960, 60, 1150], [FW - 650, 960, 60, 1150],
+    [590, 1265, 250, 100, 28],
+    [1265, 1265, 250, 100, 28],
+    [OW - 1515, 1265, 250, 100, 28],
+    [OW - 840, 1265, 250, 100, 28],
   ],
   spawns: [
-    [fm, 480], [fm - 300, 860], [fm + 300, 860], [fm, 620],
-    ...[[80, 900], [470, 800], [170, 720], [1000, 480], [930, 720]].flatMap(([x, y]) => [[x, y], [FW - x, y]]),
+    [om - 90, 460], [om, 710], [om - 140, 1040], [om + 140, 1040],
+    ...[[180, 800], [380, 1050], [600, 610], [740, 1030], [1060, 890], [1090, 540], [1395, 1010]].flatMap(([x, y]) => [[x, y], [OW - x, y]]),
   ],
   spots: [
-    [fm - 160, 480, 'weapon', 'sniper'], [fm, 780, 'weapon', 'rocket'],
-    [900, 860, 'weapon', 'shotgun'], [FW - 900, 860, 'weapon', 'smg'],
-    [170, 720, 'weapon', 'assault'], [FW - 170, 720, 'weapon', 'flamer'],
-    [60, 900, 'health'], [FW - 60, 900, 'health'],
+    [om, 460, 'weapon', 'sniper'], [om, 1040, 'weapon', 'rocket'],
+    [1090, 540, 'weapon', 'trishul'], [OW - 1090, 540, 'weapon', 'chakra'],
+    [1060, 890, 'weapon', 'assault'], [OW - 1060, 890, 'weapon', 'akm'],
+    [380, 1050, 'weapon', 'shotgun'], [OW - 380, 1050, 'weapon', 'smg'],
+    [600, 610, 'weapon', 'flamer'], [OW - 600, 610, 'health'],
+    [180, 800, 'health'], [OW - 180, 800, 'health'],
   ],
 });
 
-// ---------- Temple Ruins: carved sandstone shrines, arches, bells and sunset spires ----------
-const TW = 2400;
-const TH = 1000;
-const tm = TW / 2;
-const tblock = (x0, x1, top, bottom = TH + 10) => ({ pts: [[x0, bottom], [x0, top], [x1, top], [x1, bottom]] });
-const tpair = (x0, x1, top) => [tblock(x0, x1, top), tblock(TW - x1, TW - x0, top)];
-const tarch = (x0, x1, y0, y1, w0, w1) => ({ pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], carve: true, roof: [w0, w1] });
-const tarchPair = (x0, x1, y0, y1, w0, w1) => [tarch(x0, x1, y0, y1, w0, w1), tarch(TW - x1, TW - x0, y0, y1, TW - w1, TW - w0)];
+// =====================================================================
+// 4. Sone ki Lanka: Golden fortress towers, ramparts, halls & bridges
+// =====================================================================
+const LW = 3600;
+const LH = 1440;
+const lm = LW / 2;
 
-const temple = build({
-  name: 'Temple Ruins',
-  style: 'temple',
-  w: TW,
-  h: TH,
+const lanka = build({
+  name: 'Sone ki Lanka',
+  style: 'lanka',
+  w: LW,
+  h: LH,
   skyTop: 240,
-  sky: ['#744e78', '#d67852', '#f4bc78'],
-  theme: { temple: true, far: '#9c686e', mid: '#784a4c', detail: '#5a3436', windows: false, vignette: 0.08 },
+  sky: ['#3c244a', '#9c4545', '#eab162'],
+  theme: { lanka: true, far: '#6d3e54', mid: '#562d3c', detail: '#3f1e29', windows: false, vignette: 0.08 },
   props: [
-    ['shrine', tm, 640],
-    ['diya', 1020, 640], ['diya', 1380, 640],
-    ['diya', 1030, 860], ['diya', 1370, 860],
-    ['diya', 520, 760], ['diya', TW - 520, 760],
-    ['broken_pillar', 340, 900], ['broken_pillar', TW - 340, 900],
-    ['kalash_urn', 840, 900], ['kalash_urn', TW - 840, 900],
+    ['kalash_spire', lm - 225, 510], ['kalash_spire', lm + 225, 510],
+    ['kalash_spire', 240, 630], ['kalash_spire', LW - 240, 630],
+    ['brazier', lm - 390, 690], ['brazier', lm + 390, 690],
+    ['brazier', 740, 870], ['brazier', LW - 740, 870],
+    ['brazier', 100, 630], ['brazier', LW - 100, 630],
+    ['brazier', lm - 72, 690], ['brazier', lm + 72, 690],
+    ['banner', 510, 1220], ['banner', LW - 510, 1220],
+    ['banner', 1240, 1220], ['banner', LW - 1240, 1220],
   ],
   shapes: [
-    { pts: groundPoly(0, TW, TH + 10, (x) => 960 + 3 * Math.sin(x / 80)), role: 'courtyard' },
-    // Outer towers, inner colonnades and central sanctum
-    ...tpair(0, 260, 660),
-    ...tpair(470, 730, 820),
-    tblock(980, 1420, 720),
-    // Carved arched rooms inside each pavilion
-    ...tarchPair(0, 300, 750, 875, 0, 260),
-    ...tarchPair(430, 770, 865, 950, 470, 730),
-    tarch(940, 1460, 800, 950, 980, 1420),
+    { pts: groundPoly(0, LW, LH + 20, (x) => 1280 + 3 * Math.sin(x / 90)), role: 'courtyard' },
+    // Outer golden bastion towers
+    rectBlock(0, 340, 680, LH + 20),
+    rectBlock(LW - 340, LW, 680, LH + 20),
+    ...archPair(LW, 0, 380, 845, 1005, 0, 340),
+    ...archPair(LW, 0, 380, 1095, 1255, 0, 340),
+    // Mid courtyard pillared gatehouses
+    rectBlock(620, 1080, 920, LH + 20),
+    rectBlock(LW - 1080, LW - 620, 920, LH + 20),
+    ...archPair(LW, 580, 1120, 1020, 1245, 620, 1080),
+    // Central Golden Citadel: twin royal palace towers over one unified two-tier palace interior
+    rectBlock(1380, 2220, 740, LH + 20),
+    rectBlock(1440, 1710, 560, 760),
+    rectBlock(1890, 2160, 560, 760),
+    {
+      pts: [
+        [1340, 780], [2260, 780], [2260, 955], [1850, 955], [1850, 1030],
+        [2260, 1030], [2260, 1245], [1340, 1245], [1340, 1030],
+        [1750, 1030], [1750, 955], [1340, 955],
+      ],
+      carve: true,
+      roof: [1380, 2220],
+    },
+    // Open sky stairwell down to upper palace gallery
+    archCut(1750, 1850, 720, 784, -1, -1),
   ],
   planks: [
-    [310, 770, 110, 14], [TW - 420, 770, 110, 14],
-    [790, 735, 130, 14], [TW - 920, 735, 130, 14],
-    [520, 660, 160, 14], [TW - 680, 660, 160, 14],
+    [370, 810, 210, 16], [LW - 580, 810, 210, 16],
+    [450, 1080, 140, 16], [LW - 590, 1080, 140, 16],
+    [1120, 840, 220, 16], [LW - 1340, 840, 220, 16],
+    [1180, 650, 180, 16], [LW - 1360, 650, 180, 16],
+    [760, 720, 180, 16], [LW - 940, 720, 180, 16],
   ],
   spawns: [
-    [tm, 640], [tm, 860],
-    ...[[140, 600], [140, 800], [600, 760], [600, 890], [360, 900], [860, 900]].flatMap(([x, y]) => [[x, y], [TW - x, y]]),
+    [lm - 180, 510], [lm + 180, 510], [lm - 240, 890], [lm + 240, 890], [lm - 130, 1180], [lm + 130, 1180],
+    ...[[160, 630], [180, 940], [180, 1180], [490, 1220], [850, 870], [850, 1180], [1250, 1220]].flatMap(([x, y]) => [[x, y], [LW - x, y]]),
   ],
   spots: [
-    [tm, 860, 'weapon', 'rocket'],
-    [600, 600, 'weapon', 'sniper'], [TW - 600, 600, 'weapon', 'trishul'],
-    [600, 890, 'weapon', 'shotgun'], [TW - 600, 890, 'weapon', 'smg'],
-    [140, 600, 'weapon', 'assault'], [TW - 140, 600, 'weapon', 'chakra'],
-    [855, 680, 'weapon', 'flamer'], [TW - 855, 680, 'health'],
-    [140, 800, 'health'], [TW - 140, 800, 'health'],
+    [lm, 690, 'weapon', 'sniper'], [lm, 1180, 'weapon', 'rocket'],
+    [lm - 220, 890, 'weapon', 'chakra'], [lm + 220, 890, 'weapon', 'trishul'],
+    [850, 870, 'weapon', 'assault'], [LW - 850, 870, 'weapon', 'akm'],
+    [850, 1180, 'weapon', 'shotgun'], [LW - 850, 1180, 'weapon', 'smg'],
+    [160, 630, 'weapon', 'flamer'], [LW - 160, 630, 'health'],
+    [490, 1220, 'health'], [LW - 490, 1220, 'health'],
   ],
 });
 
-export const MAPS = [kishkindha, temple];
+export const MAPS = [dandaka, baoli, ocean, lanka];
 
 // ---------- Training ground: one flat lane, left to right, one lesson per stop ----------
-// Not in the map picker; the training mode loads it directly.
 export const TRAIN = { w: 2400, h: 1000, ground: 860, tower: [700, 860, 730], wall: [1560, 1600, 770], gun: 1390 };
 export const TRAINING = build({
   name: 'Training Ground',

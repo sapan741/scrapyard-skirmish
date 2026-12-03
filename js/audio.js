@@ -7,28 +7,34 @@ import { G, cam } from './state.js';
 // Per-weapon voices: bowstring twangs, arrow whooshes, sling snaps and stone bursts.
 const GUNS = {
   pistol: {
-    crack: [2400, 0.25, 0.025], body: [1200, 0.35, 0.06, 500], thump: [240, 120, 0.25, 0.05],
-    ring: [900, 0.04, 0.04], tail: [900, 0.06, 0.14], echo: [], mech: [],
+    // Gulel: elastic leather snap + pebble zip
+    snap: [1600, 0.24, 0.03, 700], twang: ['triangle', 460, 210, 0.3, 0.09],
+    whoosh: [2200, 0.22, 0.08, 900], thump: [180, 95, 0.18, 0.045], echo: [],
   },
   smg: {
-    crack: [3200, 0.2, 0.018], body: [1900, 0.28, 0.045, 700], thump: [320, 160, 0.18, 0.04],
-    ring: [1100, 0.05, 0.04], tail: [1100, 0.05, 0.12], echo: [], mech: [],
+    // Baan Varsha: crisp rapid shortbow thwip
+    snap: [2400, 0.18, 0.02, 1100], twang: ['triangle', 340, 180, 0.28, 0.07],
+    whoosh: [2600, 0.26, 0.09, 1200], thump: [210, 120, 0.16, 0.04], echo: [],
   },
   rifle: {
-    crack: [2900, 0.26, 0.025], body: [1600, 0.36, 0.075, 520], thump: [260, 110, 0.28, 0.07],
-    ring: [860, 0.07, 0.07], tail: [850, 0.09, 0.22], echo: [[0.18, 0.03]], mech: [],
+    // Dhanush: taut war-bow twang + clean arrow whoosh
+    snap: [2000, 0.24, 0.03, 950], twang: ['triangle', 260, 130, 0.42, 0.15],
+    whoosh: [2000, 0.36, 0.14, 750], thump: [190, 82, 0.3, 0.08], echo: [[0.14, 0.04]],
   },
   shotgun: {
-    crack: [2600, 0.35, 0.04], body: [950, 0.6, 0.16, 260], thump: [130, 50, 0.6, 0.16],
-    ring: [600, 0.04, 0.07], tail: [520, 0.14, 0.45], echo: [[0.2, 0.05]], mech: [],
+    // Shila Varsha: heavy timber crack + roaring stone-scatter burst
+    snap: [1400, 0.42, 0.045, 500], twang: ['sawtooth', 165, 62, 0.38, 0.16],
+    whoosh: [1100, 0.62, 0.24, 340], thump: [130, 46, 0.68, 0.18], echo: [[0.18, 0.07]],
   },
   akm: {
-    crack: [2700, 0.3, 0.028], body: [1400, 0.44, 0.09, 440], thump: [210, 85, 0.36, 0.09],
-    ring: [720, 0.08, 0.08], tail: [720, 0.11, 0.28], echo: [[0.2, 0.04]], mech: [],
+    // Vajra Dhanush: heavy steel-limb twack + deep arrow punch
+    snap: [2200, 0.28, 0.035, 850], twang: ['sawtooth', 220, 98, 0.26, 0.16],
+    whoosh: [1800, 0.42, 0.16, 620], thump: [175, 68, 0.42, 0.1], echo: [[0.16, 0.05]],
   },
   sniper: {
-    crack: [4200, 0.42, 0.03], body: [1400, 0.52, 0.14, 340], thump: [160, 55, 0.55, 0.16],
-    ring: [1200, 0.12, 0.16], tail: [620, 0.18, 0.5], echo: [[0.26, 0.06]], mech: [],
+    // Maha Dhanush: massive deep great-bow boom-twang + supersonic arrow whistle
+    snap: [3200, 0.35, 0.04, 1200], twang: ['triangle', 290, 92, 0.55, 0.26],
+    whoosh: [3400, 0.48, 0.28, 900], thump: [145, 42, 0.72, 0.22], echo: [[0.22, 0.09]],
   },
 };
 export const Snd = {
@@ -235,61 +241,60 @@ export const Snd = {
 
   gun(def, v, pan, far) {
     const t = this.ac.currentTime;
-    const p = 1 + (Math.random() - 0.5) * 0.1;
-    const out = this.out(pan, 0.3 + far * 0.6);
-    const near = 1 - far * 0.8;
-    const c = def.crack;
-    if (c[1] * v * near > 0.01) this.noiseHit(out, 'highpass', c[0] * p, c[1] * v * near, c[2], t, 0.7);
-    const b = def.body;
-    this.noiseHit(out, 'lowpass', b[0] * p * (1 - far * 0.55), b[1] * v, b[2], t, 0.9, b[3]);
+    const p = 1 + (Math.random() - 0.5) * 0.08;
+    const out = this.out(pan, 0.3 + far * 0.55);
+    const near = 1 - far * 0.75;
+    const sn = def.snap;
+    if (sn[1] * v * near > 0.01) this.noiseHit(out, 'bandpass', sn[0] * p, sn[1] * v * near, sn[2], t, 1.3, sn[3]);
+    const tw = def.twang;
+    this.tone(out, tw[0], tw[1] * p, tw[2], tw[3] * v, tw[4], t);
+    const wh = def.whoosh;
+    this.noiseHit(out, 'bandpass', wh[0] * p * (1 - far * 0.45), wh[1] * v, wh[2], t + 0.008, 1.1, wh[3]);
     const th = def.thump;
     this.tone(out, 'sine', th[0] * p, th[1], th[2] * v, th[3], t);
-    this.tone(out, 'triangle', th[0] * p * 0.5, th[1] * 0.5, th[2] * v * 0.4, th[3] * 1.2, t);
-    const r = def.ring;
-    if (r && near > 0.3) this.tone(out, 'triangle', r[0] * p, r[0] * p * 0.97, r[1] * v, r[2], t + 0.004);
-    const tl = def.tail;
-    this.noiseHit(out, 'bandpass', tl[0] * p, tl[1] * v * (1 + far), tl[2], t + 0.012, 0.6);
-    for (const [d, ev] of def.echo) this.noiseHit(out, 'bandpass', tl[0] * 0.8, ev * v * (1 + far), tl[2] * 0.7, t + d, 0.5);
-    // mechanical action is close-range detail: only audible near the listener
-    if (near > 0.6) {
-      for (const [d, f, mv, md] of def.mech) {
-        this.noiseHit(out, 'bandpass', f, mv * v * near, md, t + d, 3);
-        this.tone(out, 'square', f * 0.9, f * 0.7, mv * v * near * 0.25, md, t + d);
-      }
-    }
+    for (const [d, ev] of def.echo) this.noiseHit(out, 'bandpass', wh[0] * 0.65, ev * v * (1 + far), wh[2] * 0.8, t + d, 0.7, wh[3] * 0.7);
   },
 
-  // Bullet-connect sounds, one character per weapon.
+  // Projectile-connect sounds, tailored per weapon.
   impact(key, v, pan, far) {
     const t = this.ac.currentTime;
-    const o = this.out(pan, 0.12);
+    const o = this.out(pan, 0.15);
     const n = 1 - far * 0.6;
     switch (key) {
-      case 'pistol': // firm slap with a tick
-        this.noiseHit(o, 'lowpass', 1100, 0.8 * v, 0.06, t, 1);
-        this.tone(o, 'sine', 200, 90, 0.35 * v, 0.06, t);
-        this.tone(o, 'triangle', 1700, 1300, 0.25 * v * n, 0.035, t);
+      case 'pistol': // Gulel stone crack
+        this.noiseHit(o, 'bandpass', 1500, 0.75 * v, 0.05, t, 1.5, 650);
+        this.tone(o, 'sine', 220, 95, 0.4 * v, 0.06, t);
+        this.tone(o, 'triangle', 1400, 900, 0.22 * v * n, 0.035, t);
         break;
-      case 'smg': // light, fast ticks
-        this.noiseHit(o, 'bandpass', 1500, 0.65 * v, 0.04, t, 1.2);
-        this.tone(o, 'sine', 230, 110, 0.25 * v, 0.045, t);
-        this.tone(o, 'square', 2400, 2000, 0.1 * v * n, 0.02, t);
+      case 'smg': // Baan Varsha quick arrow thunk
+        this.noiseHit(o, 'bandpass', 1800, 0.55 * v, 0.04, t, 1.4, 800);
+        this.tone(o, 'sine', 240, 110, 0.3 * v, 0.05, t);
         break;
-      case 'assault': // solid thud with a sharp edge
+      case 'assault': // Dhanush / Vajra Dhanush solid arrow thunk
       case 'akm':
-        this.noiseHit(o, 'lowpass', 800, 0.4 * v, 0.08, t, 1);
-        this.tone(o, 'sine', 210, 90, 0.3 * v, 0.07, t);
-        this.noiseHit(o, 'highpass', 3500, 0.08 * v * n, 0.02, t, 0.8);
+        this.noiseHit(o, 'lowpass', 950, 0.52 * v, 0.08, t, 1.0);
+        this.tone(o, 'sine', 210, 82, 0.42 * v, 0.085, t);
+        this.noiseHit(o, 'bandpass', 2600, 0.18 * v * n, 0.03, t, 1.6, 1200);
         break;
-      case 'shotgun': // heavy body blow made of a few pellet thumps
-        this.tone(o, 'sine', 150, 50, 0.55 * v, 0.14, t);
-        this.noiseHit(o, 'lowpass', 600, 0.5 * v, 0.12, t, 0.8);
-        for (let i = 0; i < 3; i++) this.noiseHit(o, 'bandpass', 1200 + Math.random() * 800, 0.14 * v, 0.03, t + 0.008 + i * 0.012, 2);
+      case 'shotgun': // Shila Varsha heavy stone smash
+        this.tone(o, 'sine', 155, 48, 0.65 * v, 0.15, t);
+        this.noiseHit(o, 'lowpass', 750, 0.6 * v, 0.12, t, 0.8);
+        for (let i = 0; i < 3; i++) this.noiseHit(o, 'bandpass', 1100 + Math.random() * 800, 0.18 * v, 0.035, t + 0.008 + i * 0.012, 2);
         break;
-      case 'sniper': // deep punch and a ringing smack
-        this.tone(o, 'sine', 120, 38, 0.75 * v, 0.22, t);
-        this.noiseHit(o, 'lowpass', 700, 0.55 * v, 0.16, t, 0.9);
-        this.tone(o, 'triangle', 2900, 2700, 0.1 * v * n, 0.2, t + 0.01);
+      case 'sniper': // Maha Dhanush thunderous pierce + golden ring
+        this.tone(o, 'sine', 125, 34, 0.85 * v, 0.24, t);
+        this.noiseHit(o, 'lowpass', 850, 0.65 * v, 0.16, t, 0.9);
+        this.tone(o, 'triangle', 2200, 1800, 0.18 * v * n, 0.22, t + 0.01);
+        break;
+      case 'trishul': // Trishul heavy trident pierce
+        this.tone(o, 'sine', 140, 42, 0.72 * v, 0.2, t);
+        this.tone(o, 'triangle', 1600, 1300, 0.22 * v * n, 0.18, t);
+        this.noiseHit(o, 'bandpass', 2400, 0.35 * v, 0.08, t, 1.5, 900);
+        break;
+      case 'chakra': // Chakra metallic slice ring
+        this.tone(o, 'triangle', 1900, 1550, 0.26 * v, 0.14, t);
+        this.noiseHit(o, 'highpass', 3200, 0.25 * v, 0.06, t, 1.2);
+        this.tone(o, 'sine', 190, 75, 0.35 * v, 0.09, t);
         break;
       case 'flamer': // sizzle
         this.noiseHit(o, 'highpass', 4200, 0.3 * v, 0.12, t, 0.6);
@@ -303,8 +308,8 @@ export const Snd = {
       case 'rocket':
       case 'frag':
       case 'prox': // blast damage: low body hit, the explosion carries the rest
-        this.tone(o, 'sine', 110, 45, 0.4 * v, 0.12, t);
-        this.noiseHit(o, 'lowpass', 500, 0.3 * v, 0.1, t, 0.8);
+        this.tone(o, 'sine', 110, 45, 0.45 * v, 0.13, t);
+        this.noiseHit(o, 'lowpass', 500, 0.35 * v, 0.1, t, 0.8);
         break;
       default: // melee, gas, falls and anything else
         this.noiseHit(o, 'lowpass', 900, 0.22 * v, 0.05, t, 1);
@@ -515,14 +520,22 @@ export const Snd = {
         case 'beep': { const o = this.out(pan, 0.2); this.tone(o, 'square', 1800, 1800, 0.12 * v, 0.07, t); this.tone(o, 'square', 1800, 1800, 0.12 * v, 0.07, t + 0.12); break; }
         case 'gas': { const o = this.out(pan, 0.4); this.noiseHit(o, 'highpass', 2200, 0.3 * v, 1.0, t, 0.5); break; }
         case 'punch': {
-          // Gada impact: heavy golden mace thud with bronze ring
-          const o = this.out(pan, 0.3);
-          this.tone(o, 'sine', 110, 36, 0.8 * v, 0.22, t);
-          this.tone(o, 'triangle', 480, 320, 0.22 * v, 0.26, t);
-          this.noiseHit(o, 'lowpass', 950, 0.5 * v, 0.12, t, 0.9);
+          // Gada impact: earth-shaking bass thud with resonant golden gong ring
+          const o = this.out(pan, 0.4);
+          this.tone(o, 'sine', 120, 32, 0.95 * v, 0.28, t);
+          this.tone(o, 'triangle', 520, 390, 0.28 * v, 0.35, t);
+          this.tone(o, 'sine', 780, 640, 0.14 * v, 0.32, t + 0.01);
+          this.noiseHit(o, 'lowpass', 1050, 0.65 * v, 0.14, t, 0.9);
           break;
         }
-        case 'melee': { const o = this.out(pan, 0.1); this.noiseHit(o, 'bandpass', 2600, 0.3 * v, 0.09, t, 1.5, 900); this.tone(o, 'sine', 140, 70, 0.15 * v, 0.08, t + 0.05); break; }
+        case 'gada': {
+          const o = this.out(pan, 0.35);
+          this.noiseHit(o, 'bandpass', 1100, 0.48 * v, 0.16, t, 1.1, 420);
+          this.tone(o, 'sine', 165, 52, 0.55 * v, 0.22, t);
+          this.tone(o, 'triangle', 460, 320, 0.22 * v, 0.24, t + 0.01);
+          break;
+        }
+        case 'melee': { const o = this.out(pan, 0.15); this.noiseHit(o, 'bandpass', 2000, 0.42 * v, 0.14, t, 1.2, 650); this.tone(o, 'triangle', 180, 75, 0.22 * v, 0.12, t + 0.04); break; }
         case 'spawn': { const o = this.out(pan, 0.4); this.tone(o, 'sine', 300, 900, 0.1 * v, 0.25, t); this.noiseHit(o, 'bandpass', 3000, 0.06 * v, 0.2, t, 1, 800); break; }
         case 'ignite': { const o = this.out(pan, 0.2); this.noiseHit(o, 'bandpass', 700, 0.3 * v, 0.2, t, 0.8, 1400); this.tone(o, 'sawtooth', 100, 60, 0.08 * v, 0.12, t); break; }
         case 'pad': { const o = this.out(pan, 0.3); this.tone(o, 'triangle', 220, 880, 0.2 * v, 0.22, t); this.noiseHit(o, 'highpass', 2000, 0.12 * v, 0.15, t, 0.7); break; }

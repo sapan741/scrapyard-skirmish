@@ -609,7 +609,12 @@ function initEditor() {
 }
 
 // ---------- map picker ----------
-const MAP_NOTES = ['Misty jungle hills, rope bridges and cave tunnel', 'Carved sandstone shrines, arches and sunset spires'];
+const MAP_NOTES = [
+  'Morning forest, hanging rocks and cave tunnels',
+  'Deep open-air sandstone stepwell narrowing below',
+  'Rameshwaram ocean cliffs, islands and Setu stones',
+  'Golden towers, palace arches and twilight bridges',
+];
 
 // Small preview of a map: sky, rock and the tunnels cut into it.
 function drawMapThumb(cv, m) {
@@ -629,8 +634,12 @@ function drawMapThumb(cv, m) {
   g.save();
   g.translate(ox, oy);
   g.scale(k, k);
+  if (m.seaY) {
+    g.fillStyle = '#1f88b8';
+    g.fillRect(0, m.seaY, m.w, m.h - m.seaY + 40);
+  }
   // cave walls behind, then solid rock from the collision mask on top
-  g.fillStyle = CAVE;
+  g.fillStyle = m.style === 'lanka' ? '#4f242c' : m.style === 'baoli' ? '#523724' : m.style === 'ocean' ? '#2e4c54' : CAVE;
   for (const s of m.shapes) {
     if (s.carve) continue;
     g.beginPath();
@@ -639,11 +648,23 @@ function drawMapThumb(cv, m) {
     g.fill();
   }
   const T = m.terrain;
-  g.fillStyle = ROCK;
-  for (let r = 0; r < T.rows; r++) for (let q = 0; q < T.cols; q++) if (T.mask[r * T.cols + q]) g.fillRect(q * T.cs, r * T.cs, T.cs + 0.6, T.cs + 0.6);
-  g.fillStyle = '#8a5a2b';
+  g.fillStyle = m.style === 'lanka' ? '#d89d2c' : m.style === 'baoli' ? '#c38f52' : m.style === 'ocean' ? '#c4b188' : ROCK;
+  for (let r = 0; r < T.rows; r++) {
+    for (let q = 0; q < T.cols; q++) {
+      if (!T.mask[r * T.cols + q]) continue;
+      const topEdge = (m.style === 'jungle' || m.style === 'ocean') && r > 0 && !T.mask[(r - 1) * T.cols + q];
+      g.fillStyle = topEdge ? '#569c4c' : (m.style === 'lanka' ? '#d89d2c' : m.style === 'baoli' ? '#c38f52' : m.style === 'ocean' ? '#c4b188' : ROCK);
+      g.fillRect(q * T.cs, r * T.cs, T.cs + 0.6, T.cs + 0.6);
+    }
+  }
+  g.fillStyle = m.style === 'lanka' ? '#f8d268' : '#8a5a2b';
   for (const p of m.solids) g.fillRect(p.x, p.y, p.w, p.h);
-  g.fillStyle = '#8fd43a';
+  const pools = Array.isArray(m.pool) ? m.pool : m.pool ? [m.pool] : [];
+  if (pools.length) {
+    g.fillStyle = '#38b2c0';
+    for (const p of pools) g.fillRect(p.x, p.y, p.w, p.h);
+  }
+  g.fillStyle = m.seaY ? '#1f88b8' : '#8fd43a';
   for (const h of m.hazards || []) g.fillRect(h.x, h.y, h.w, h.h);
   g.fillStyle = '#5fdcf0';
   for (const p of m.pads || []) g.fillRect(p.x, p.y - 10, p.w, 10);

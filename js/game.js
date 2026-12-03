@@ -5,7 +5,7 @@ import { startTraining, updateTraining } from './training.js';
 import { clamp, approach, shuffle, pick, store, lerp } from './util.js';
 import { moveBody, overlapSolid } from './physics.js';
 import { Snd } from './audio.js';
-import { fire, updateParticles, landingFx, padFx } from './fx.js';
+import { fire, updateParticles, landingFx, padFx, smoke } from './fx.js';
 import {
   makeSoldier, spawnSoldier, tryFire, startReload, finishReload, swapWeapon, withOffhand, throwNade, melee, hurt, kill,
   updateBullets, updateNades, updateItems, handlePickups, curW, volAt, isEnemy,
@@ -145,6 +145,9 @@ function updateSoldier(s, dt) {
     // a footstep each half stride
     if (Math.abs(s.vx) > 40 && Math.floor(before / Math.PI) !== Math.floor(s.walk / Math.PI)) {
       Snd.play('step', s === G.player ? (s.crouch ? 0.35 : 0.7) : volAt(s.x, s.y) * 0.35, s.x);
+      if (!G.headless && !s.crouch && Math.abs(s.vx) > 100) {
+        smoke(s.x + s.w / 2 - Math.sign(s.vx) * 5, s.y + s.h - 2, 1, 3.2, 'rgba(195,175,140,');
+      }
     }
   }
 
