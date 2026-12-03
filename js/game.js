@@ -177,7 +177,7 @@ function updateSoldier(s, dt) {
 export function startMatch(settings) {
   resetWorld();
   G.settings = settings;
-  G.mode = settings.mode;
+  G.mode = ['ffa', 'tdm', 'surv', 'train'].includes(settings.mode) ? settings.mode : 'ffa';
   G.map = G.mode === 'train' ? TRAINING : MAPS[+settings.map] || MAPS[0];
   G.solids = G.map.solids;
   G.spots = G.map.spots.map((s) => ({ ...s, active: true, timer: 0 }));
