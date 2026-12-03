@@ -137,6 +137,34 @@ function buried(T, a, b, n) {
   return solidAt(T, mx, my);
 }
 
+// Only the parts of a cut's outline that really border solid rock: where the cut overlaps
+// another opening, its outline crosses open air and must not be drawn as a wall.
+function edgePathOf(g, T, pts, step = 8, off = 9) {
+  g.beginPath();
+  for (let i = 0; i < pts.length; i++) {
+    const [ax, ay] = pts[i];
+    const [bx, by] = pts[(i + 1) % pts.length];
+    const len = Math.hypot(bx - ax, by - ay);
+    if (len < 0.01) continue;
+    const nx = -(by - ay) / len;
+    const ny = (bx - ax) / len;
+    const n = Math.max(1, Math.ceil(len / step));
+    let open = false;
+    for (let k = 0; k < n; k++) {
+      const t0 = k / n;
+      const t1 = (k + 1) / n;
+      const mx = ax + (bx - ax) * (t0 + t1) / 2;
+      const my = ay + (by - ay) * (t0 + t1) / 2;
+      const wall = solidAt(T, mx + nx * off, my + ny * off) !== solidAt(T, mx - nx * off, my - ny * off);
+      if (wall) {
+        if (!open) g.moveTo(ax + (bx - ax) * t0, ay + (by - ay) * t0);
+        g.lineTo(ax + (bx - ax) * t1, ay + (by - ay) * t1);
+        open = true;
+      } else open = false;
+    }
+  }
+}
+
 function pathOf(g, pts) {
   g.beginPath();
   g.moveTo(pts[0][0], pts[0][1]);
@@ -547,8 +575,8 @@ function renderChunk(map, cx, cy, makeCanvas) {
       g.clip();
       // a few big, faint stones in the back wall
       if (!R.style || R.style === 'jungle') for (let k = 0; k < (w * h) / 26000; k++) stone(g, s.bb[0] + r() * w, s.bb[1] + r() * h, 9 + r() * 12, r, '#4f575b', 'rgba(30,34,36,0.7)', '#596266');
-      // soft shadow inside every edge: the cave reads as recessed, deepest under the ceiling
-      pathOf(g, s.pts);
+      // soft shadow inside every rock edge: the cave reads as recessed, deepest under the ceiling
+      edgePathOf(g, T, s.pts);
       g.strokeStyle = 'rgba(12,16,18,0.32)';
       g.lineWidth = 34;
       g.stroke();
@@ -558,9 +586,10 @@ function renderChunk(map, cx, cy, makeCanvas) {
       g.fillStyle = ao;
       g.fillRect(s.bb[0], s.bb[1], w, 60);
       g.restore();
-      pathOf(g, s.pts);
+      edgePathOf(g, T, s.pts);
       g.strokeStyle = INK;
       g.lineWidth = 11;
+      g.lineCap = 'round';
       g.stroke();
       g.restore();
       // outline the open-air part of the cut too (only over rock, so it stays on the edge)
@@ -569,7 +598,7 @@ function renderChunk(map, cx, cy, makeCanvas) {
       g.rect(s.bb[0] - 4, s.bb[1] - 4, r0 - s.bb[0] + 4, s.bb[3] - s.bb[1] + 8);
       g.rect(r1, s.bb[1] - 4, s.bb[2] - r1 + 4, s.bb[3] - s.bb[1] + 8);
       g.clip();
-      pathOf(g, s.pts);
+      edgePathOf(g, T, s.pts);
       g.globalCompositeOperation = 'source-atop';
       g.strokeStyle = INK;
       g.lineWidth = 11;
