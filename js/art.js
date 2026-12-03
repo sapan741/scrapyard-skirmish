@@ -455,7 +455,8 @@ export function backdrop(map) {
       g.closePath();
       g.fill();
       const fog = g.createLinearGradient(0, base - 420, 0, H);
-      fog.addColorStop(0, hexA(skyLow, 0.08));
+      fog.addColorStop(0, hexA(skyLow, 0));
+      fog.addColorStop(0.25, hexA(skyLow, 0.08));
       fog.addColorStop(1, hexA(skyLow, 0.36));
       g.fillStyle = fog;
       g.fillRect(0, 0, W, H);
@@ -489,11 +490,162 @@ export function backdrop(map) {
       g.closePath();
       g.fill();
       const haze = g.createLinearGradient(0, base - 240, 0, H);
-      haze.addColorStop(0, hexA(skyLow, 0.06));
+      haze.addColorStop(0, hexA(skyLow, 0));
+      haze.addColorStop(0.25, hexA(skyLow, 0.06));
       haze.addColorStop(1, hexA(skyLow, 0.22));
       g.fillStyle = haze;
       g.fillRect(0, 0, W, H);
       layers.push({ canvas: c, f: 0.48, baseRow: 80, hz: 0.7, fill: col, H, res: HAZE_RES });
+    }
+  } else if (T.baoli) {
+    // Stepwell horizon: distant sandstone chhatri domes and open sky ridges.
+    const chhatri = (g, x, base, w, h, col) => {
+      g.fillStyle = col;
+      g.fillRect(x - w * 0.48, base - h * 0.35, w * 0.96, h * 0.35 + 120);
+      g.fillRect(x - w * 0.38, base - h * 0.72, 6, h * 0.38);
+      g.fillRect(x + w * 0.38 - 6, base - h * 0.72, 6, h * 0.38);
+      g.beginPath();
+      g.arc(x, base - h * 0.72, w * 0.44, Math.PI, 0);
+      g.fill();
+      g.beginPath();
+      g.arc(x, base - h * 0.72 - w * 0.44 - 5, 4, 0, Math.PI * 2);
+      g.fill();
+    };
+    {
+      const { c, g } = makeCanvas(W * HAZE_RES, H * HAZE_RES);
+      g.scale(HAZE_RES, HAZE_RES);
+      const base = H - 120;
+      const col = T.far;
+      const hill = (x) => base - 85 - 45 * Math.sin(x * 0.0022 + 0.8) - 22 * Math.sin(x * 0.006);
+      for (let x = 140; x < W; x += 360 + r() * 240) chhatri(g, x, hill(x) + 12, 64 + r() * 34, 90 + r() * 60, col);
+      g.fillStyle = col;
+      g.beginPath();
+      g.moveTo(0, H);
+      for (let x = 0; x <= W; x += 24) g.lineTo(x, hill(x));
+      g.lineTo(W, H);
+      g.closePath();
+      g.fill();
+      const fog = g.createLinearGradient(0, base - 260, 0, H);
+      fog.addColorStop(0, hexA(skyLow, 0));
+      fog.addColorStop(0.25, hexA(skyLow, 0.14));
+      fog.addColorStop(1, hexA(skyLow, 0.44));
+      g.fillStyle = fog;
+      g.fillRect(0, 0, W, H);
+      layers.push({ canvas: c, f: 0.22, baseRow: 120, hz: 0.56, fill: col, H, res: HAZE_RES });
+    }
+    {
+      const { c, g } = makeCanvas(W * HAZE_RES, H * HAZE_RES);
+      g.scale(HAZE_RES, HAZE_RES);
+      const base = H - 80;
+      const col = T.mid;
+      const pts = heapOutline(r, 0, W, base, 70, 90);
+      for (let x = 200; x < W; x += 340 + r() * 220) chhatri(g, x, base - 35, 72 + r() * 36, 95 + r() * 55, col);
+      g.fillStyle = col;
+      g.beginPath();
+      g.moveTo(0, H);
+      for (const [px, py] of pts) g.lineTo(px, py);
+      g.lineTo(W, H);
+      g.closePath();
+      g.fill();
+      layers.push({ canvas: c, f: 0.48, baseRow: 80, hz: 0.74, fill: col, H, res: HAZE_RES });
+    }
+  } else if (T.ocean) {
+    // Distant tropical islands and swaying coastal palms across the sea horizon.
+    {
+      const { c, g } = makeCanvas(W * HAZE_RES, H * HAZE_RES);
+      g.scale(HAZE_RES, HAZE_RES);
+      const base = H - 105;
+      const col = T.far;
+      g.fillStyle = col;
+      for (let x = 100; x < W; x += 480 + r() * 360) {
+        const iw = 220 + r() * 220;
+        const ih = 55 + r() * 75;
+        g.beginPath();
+        g.moveTo(x, base);
+        g.quadraticCurveTo(x + iw * 0.5, base - ih * 1.4, x + iw, base);
+        g.closePath();
+        g.fill();
+      }
+      g.fillRect(0, base, W, 200);
+      const fog = g.createLinearGradient(0, base - 220, 0, H);
+      fog.addColorStop(0, hexA(skyLow, 0));
+      fog.addColorStop(0.25, hexA(skyLow, 0.1));
+      fog.addColorStop(1, hexA(skyLow, 0.35));
+      g.fillStyle = fog;
+      g.fillRect(0, 0, W, H);
+      layers.push({ canvas: c, f: 0.2, baseRow: 110, hz: 0.58, fill: col, H, res: HAZE_RES });
+    }
+    {
+      const { c, g } = makeCanvas(W * HAZE_RES, H * HAZE_RES);
+      g.scale(HAZE_RES, HAZE_RES);
+      const base = H - 70;
+      const col = T.mid;
+      g.fillStyle = col;
+      for (let x = 180; x < W; x += 520 + r() * 320) {
+        const iw = 160 + r() * 140;
+        const ih = 40 + r() * 48;
+        g.beginPath();
+        g.moveTo(x, base);
+        g.quadraticCurveTo(x + iw * 0.5, base - ih * 1.5, x + iw, base);
+        g.closePath();
+        g.fill();
+        palmSilhouette(g, x + iw * 0.45, base - ih * 0.6, 120 + r() * 60, col, r);
+      }
+      g.fillStyle = col;
+      g.fillRect(0, base, W, 200);
+      layers.push({ canvas: c, f: 0.42, baseRow: 70, hz: 0.74, fill: col, H, res: HAZE_RES });
+    }
+  } else if (T.lanka) {
+    // Golden Lanka skyline: distant palace domes, ramparts, and kalash spires at twilight.
+    const palace = (g, x, base, w, h, col) => {
+      g.fillStyle = col;
+      g.fillRect(x - w * 0.5, base - h * 0.6, w, h * 0.6 + 140);
+      g.fillRect(x - w * 0.34, base - h * 0.85, w * 0.68, h * 0.3);
+      g.beginPath();
+      g.arc(x, base - h * 0.85, w * 0.26, Math.PI, 0);
+      g.fill();
+      g.fillRect(x - 2, base - h * 0.85 - w * 0.26 - 16, 4, 18);
+      for (const sx of [-w * 0.44, w * 0.44]) {
+        g.fillRect(x + sx - 5, base - h * 0.78, 10, h * 0.25);
+        g.beginPath();
+        g.moveTo(x + sx - 7, base - h * 0.78);
+        g.lineTo(x + sx, base - h * 0.94);
+        g.lineTo(x + sx + 7, base - h * 0.78);
+        g.closePath();
+        g.fill();
+      }
+    };
+    {
+      const { c, g } = makeCanvas(W * HAZE_RES, H * HAZE_RES);
+      g.scale(HAZE_RES, HAZE_RES);
+      const base = H - 120;
+      const col = T.far;
+      for (let x = 120; x < W; x += 260 + r() * 160) palace(g, x, base, 90 + r() * 70, 160 + r() * 120, col);
+      g.fillStyle = col;
+      g.fillRect(0, base, W, 200);
+      const fog = g.createLinearGradient(0, base - 320, 0, H);
+      fog.addColorStop(0, hexA(skyLow, 0));
+      fog.addColorStop(0.25, hexA(skyLow, 0.14));
+      fog.addColorStop(1, hexA(skyLow, 0.42));
+      g.fillStyle = fog;
+      g.fillRect(0, 0, W, H);
+      layers.push({ canvas: c, f: 0.22, baseRow: 120, hz: 0.56, fill: col, H, res: HAZE_RES });
+    }
+    {
+      const { c, g } = makeCanvas(W * HAZE_RES, H * HAZE_RES);
+      g.scale(HAZE_RES, HAZE_RES);
+      const base = H - 80;
+      const col = T.mid;
+      for (let x = 90; x < W; x += 300 + r() * 180) palace(g, x, base, 110 + r() * 60, 125 + r() * 85, col);
+      g.fillStyle = col;
+      g.fillRect(0, base, W, 200);
+      const haze = g.createLinearGradient(0, base - 220, 0, H);
+      haze.addColorStop(0, hexA(skyLow, 0));
+      haze.addColorStop(0.25, hexA(skyLow, 0.1));
+      haze.addColorStop(1, hexA(skyLow, 0.28));
+      g.fillStyle = haze;
+      g.fillRect(0, 0, W, H);
+      layers.push({ canvas: c, f: 0.48, baseRow: 80, hz: 0.74, fill: col, H, res: HAZE_RES });
     }
   } else if (T.temple) {
     // Sunset hills with stepped temple spires (shikhara) silhouettes.
@@ -898,7 +1050,7 @@ export function backdrop(map) {
   }
 
   // Mid: scrap heaps with cars, tires, barrels and girders, rim-lit from the sky.
-  if (!T.jungle && !T.temple && !T.city && !T.industrial && !T.desert) {
+  if (!T.jungle && !T.temple && !T.baoli && !T.ocean && !T.lanka && !T.city && !T.industrial && !T.desert) {
     const { c, g } = makeCanvas(W * RES, H * RES);
     g.scale(RES, RES);
     const base = H - 80;

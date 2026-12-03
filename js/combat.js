@@ -224,8 +224,9 @@ export function tryFire(s) {
   const sh = shoulder(s);
   if (s.offhand) sh.y += 5;
   const ang = s.aim;
-  // muzzle of the drawn gun: grip offset, gun length, and the barrel sitting above the grip
-  const reach = 9 + (d.len + 4) * GUN_VIEW.scale;
+  // muzzle of the drawn weapon: grip offset, weapon length, and barrel/arrow height above the grip
+  const holdDist = ['smg', 'assault', 'akm', 'sniper', 'rocket', 'rail'].includes(w.key) ? 15 : w.key === 'chakra' ? 13 : 9;
+  const reach = holdDist + (d.len + 4) * GUN_VIEW.scale;
   const up = Math.cos(ang) >= 0 ? 1 : -1;
   const lift = GUN_VIEW.lift[w.key] ?? 3;
   const mx = sh.x + Math.cos(ang) * reach + Math.sin(ang) * lift * up;
@@ -236,6 +237,34 @@ export function tryFire(s) {
   if (d.hitscan) {
     s.shots++;
     railShot(s, sh, ang, d);
+  } else if (d.proj === 'gada') {
+    s.shots++;
+    s.meleeAnim = MELEE.anim;
+    const dir = Math.cos(ang) >= 0 ? 1 : -1;
+    s.vx += dir * 160;
+    // Close-range heavy Gada cleave in front of the warrior
+    for (const v of G.soldiers) {
+      if (!v.alive || v === s || !isEnemy(s, v) || v.spawnProt > 0) continue;
+      const vc = center(v);
+      const dx = (vc.x - sh.x) * dir;
+      const dy = Math.abs(vc.y - sh.y);
+      if (dx < -10 || dx > 78 || dy > 46) continue;
+      s.hits++;
+      hurt(v, d.closeDmg, s, 'gada', { kx: dir * 480, ky: -220 });
+      particle({ type: 'ring', x: vc.x - dir * 6, y: vc.y - 4, vx: 0, vy: 0, life: 0.24, size: 42, color: '#ffd25a', g: 0 });
+      sparks(vc.x - dir * 6, vc.y - 4, 12, '#ffe278', 290);
+      if (s === G.player || v === G.player) G.hitStop = 0.06;
+    }
+    // Launch golden shockwave arc forward
+    G.bullets.push({
+      x: sh.x + Math.cos(ang) * 14, y: sh.y + Math.sin(ang) * 14,
+      vx: Math.cos(ang) * d.speed, vy: Math.sin(ang) * d.speed,
+      life: d.life, dist: 0, range: d.range,
+      owner: s, key: w.key, dmg: d.dmg * (s.bot && d.botMult ? d.botMult : 1), kind: 'gada',
+      mx, my, hitIds: new Set(), returning: false,
+    });
+    sparks(mx, my, 8, '#ffe696', 220);
+    particle({ type: 'ring', x: mx, y: my, vx: 0, vy: 0, life: 0.16, size: 22, color: '#ffd25a', g: 0 });
   } else {
     const n = d.pellets || 1;
     s.shots += n;
@@ -256,8 +285,23 @@ export function tryFire(s) {
       });
     }
   }
-  if (d.proj === 'flame' || d.proj === 'rocket') flash(mx, my, ang, d.proj === 'rocket' ? 16 : 10);
-  else if (!d.hitscan) sparks(mx, my, 2, '#ffe08a', 80);
+  if (d.proj === 'flame' || d.proj === 'rocket') {
+    flash(mx, my, ang, d.proj === 'rocket' ? 18 : 11);
+  } else if (!d.hitscan) {
+    const isStone = w.key === 'pistol' || w.key === 'shotgun';
+    const isHeavy = w.key === 'sniper' || w.key === 'akm' || w.key === 'trishul' || w.key === 'shotgun';
+    sparks(mx, my, isHeavy ? 6 : 3, isStone ? '#f2dec0' : '#ffe696', isHeavy ? 170 : 120);
+    // Bowstring / sling release wind streak + shock ring on heavy shots
+    for (let j = 0; j < (isHeavy ? 3 : 2); j++) {
+      const ja = ang + rand(-0.45, 0.45);
+      const jsp = rand(180, 320);
+      particle({ type: 'wind', x: mx, y: my, vx: Math.cos(ja) * jsp, vy: Math.sin(ja) * jsp, life: 0.11, size: isHeavy ? 14 : 9, g: 0 });
+    }
+    if (w.key === 'sniper' || w.key === 'trishul' || w.key === 'chakra') {
+      particle({ type: 'ring', x: mx, y: my, vx: 0, vy: 0, life: 0.14, size: w.key === 'sniper' ? 18 : 13, color: w.key === 'trishul' ? '#b8f0ff' : '#ffe278', g: 0 });
+    }
+    if (w.key === 'shotgun') smoke(mx, my, 2, 7, 'rgba(210,195,165,');
+  }
   if (d.proj === 'rocket') smoke(mx, my, 3, 10);
   const kick = d.kick * (s.dual ? 0.6 : 1);
   s.vx -= Math.cos(ang) * kick;
@@ -451,11 +495,12 @@ export function melee(s) {
     v.vx = dir * 620;
     v.vy = Math.min(v.vy, -300);
     hurt(v, v.hp + 1000, s, 'melee', {});
-    // Gold shockwave where the gada lands
-    particle({ type: 'ring', x: c.x - dir * 8, y: c.y - 6, vx: 0, vy: 0, life: 0.22, size: 34, color: '#ffd25a', g: 0 });
-    sparks(c.x - dir * 8, c.y - 6, 8, '#ffd25a', 220);
-    if (s === G.player || v === G.player) G.hitStop = 0.09;
-    shakeAt(c.x, c.y, 7);
+    // Gold shockwave & dust where the gada lands
+    particle({ type: 'ring', x: c.x - dir * 8, y: c.y - 6, vx: 0, vy: 0, life: 0.26, size: 46, color: '#ffd25a', g: 0 });
+    sparks(c.x - dir * 8, c.y - 6, 14, '#ffe278', 320);
+    smoke(c.x - dir * 6, c.y, 4, 8, 'rgba(225,195,135,');
+    if (s === G.player || v === G.player) G.hitStop = 0.095;
+    shakeAt(c.x, c.y, 9);
     if (G.hooks.buzz && (s === G.player || v === G.player)) G.hooks.buzz('heavy', 0);
     Snd.play('punch', s === G.player ? 1 : volAt(s.x, s.y) * 0.7, s.x);
   }
@@ -524,7 +569,11 @@ export function updateBullets(dt) {
         const dxo = oc.x - b.x;
         const dyo = oc.y - b.y;
         const distO = Math.hypot(dxo, dyo);
-        if (distO < 22) { B.splice(i, 1); continue; }
+        if (distO < 22) {
+          sparks(oc.x, oc.y, 4, '#ffe278', 120);
+          B.splice(i, 1);
+          continue;
+        }
         const spC = Math.hypot(b.vx, b.vy) || WEAPONS.chakra.speed;
         b.vx = (dxo / distO) * spC;
         b.vy = (dyo / distO) * spC;
@@ -532,7 +581,7 @@ export function updateBullets(dt) {
     }
     if (b.life <= 0 || b.dist >= b.range) {
       if (b.kind === 'rocket') explode(b.x, b.y, b.owner, 'rocket');
-      else if ((b.kind === 'b' || b.kind === 'trishul' || b.kind === 'chakra') && b.dist >= b.range) sparks(b.x, b.y, 2, '#d8c89a', 60);
+      else if ((b.kind === 'b' || b.kind === 'trishul' || b.kind === 'chakra' || b.kind === 'gada') && b.dist >= b.range) sparks(b.x, b.y, b.kind === 'gada' ? 5 : 2, b.kind === 'gada' ? '#ffd866' : '#d8c89a', b.kind === 'gada' ? 120 : 60);
       B.splice(i, 1);
       continue;
     }
@@ -567,9 +616,15 @@ export function updateBullets(dt) {
           const head = !flame && hy < hitS.y + BODY.HEAD;
           if (flame) { hitS.burnT = Math.max(hitS.burnT, 1.6); hitS.burnBy = b.owner; }
           if (b.owner) b.owner.hits++;
-          hurt(hitS, b.dmg * (head ? d.headMult || 1.5 : 1), b.owner, b.key, { head, silent: flame, kx: b.vx * 0.02, ky: 0 });
-          if (!flame) sparks(hx, hy, 4, '#ffd25a', 180);
-          if (b.kind === 'chakra') {
+          const kb = b.key === 'sniper' ? 0.08 : b.key === 'trishul' ? 0.07 : b.key === 'shotgun' ? 0.065 : b.key === 'akm' ? 0.032 : 0.024;
+          hurt(hitS, b.dmg * (head ? d.headMult || 1.5 : 1), b.owner, b.key, { head, silent: flame, kx: b.vx * kb, ky: b.key === 'sniper' || b.key === 'trishul' ? -45 : 0 });
+          if (!flame) {
+            const heavyHit = b.key === 'sniper' || b.key === 'trishul' || b.key === 'chakra';
+            sparks(hx, hy, heavyHit ? 9 : 5, b.key === 'trishul' ? '#b8f0ff' : '#ffd866', heavyHit ? 260 : 200);
+            if (heavyHit) particle({ type: 'ring', x: hx, y: hy, vx: 0, vy: 0, life: 0.16, size: head ? 24 : 16, color: b.key === 'trishul' ? '#9ee8ff' : '#ffe278', g: 0 });
+            if (b.owner === G.player && (b.key === 'sniper' || b.key === 'trishul') && head) G.hitStop = 0.035;
+          }
+          if (b.kind === 'chakra' || b.kind === 'gada') {
             b.hitIds.add(hitS.id);
             b.x = hx; b.y = hy;
             continue;
@@ -584,10 +639,10 @@ export function updateBullets(dt) {
           b.vx = -b.vx;
           b.vy = -b.vy;
           b.x = bx; b.y = by;
-          sparks(hx, hy, 4, '#ffd25a', 140);
+          sparks(hx, hy, 6, '#ffd25a', 180);
           continue;
         }
-      } else { sparks(bx, by, 3, '#c8b898', 110); }
+      } else { impact(bx, by, -b.vx / sp, -b.vy / sp); }
       B.splice(i, 1);
       continue;
     }
@@ -600,7 +655,14 @@ export function updateBullets(dt) {
       if (Math.abs(b.x - px) < 70 && Math.abs(b.y - py) < 60) { b.whiz = true; Snd.play('whiz', 0.7, b.x); }
     }
     const pastMuzzle = b.mx == null || (b.x - b.mx) * b.vx + (b.y - b.my) * b.vy > 0;
-    if (b.kind === 'rocket' && pastMuzzle && Math.random() < 0.7) smoke(b.x, b.y, 1, 6, 'rgba(200,200,200,');
+    if (b.kind === 'rocket' && pastMuzzle) {
+      if (Math.random() < 0.75) fire(b.x, b.y, 1, 5);
+      if (Math.random() < 0.65) smoke(b.x, b.y, 1, 6, 'rgba(200,200,200,');
+    } else if (b.kind === 'chakra' && pastMuzzle && Math.random() < 0.45) {
+      sparks(b.x, b.y, 1, '#ffe278', 70);
+    } else if (b.kind === 'flame' && pastMuzzle && Math.random() < 0.25) {
+      fire(b.x, b.y, 1, 4);
+    }
   }
 }
 

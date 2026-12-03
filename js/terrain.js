@@ -6,6 +6,9 @@ import * as Factory from './factory.js';
 import * as Mine from './mine.js';
 import * as Jungle from './jungle.js';
 import * as Temple from './temple.js';
+import * as Baoli from './baoli.js';
+import * as Ocean from './ocean.js';
+import * as Lanka from './lanka.js';
 
 export const CELL = 6;
 
@@ -242,8 +245,8 @@ export function prepareTerrain(map) {
   const shapes = map.shapes.map((s, i) => {
     const out = { ...s, normals: edgeNormals(T, s.pts), seed: 101 + i * 37 };
     const bb = bboxOf(s.pts);
-    // Floating landmasses on jungle/temple maps stay natural grass/stone instead of rusted metal.
-    out.crust = s.carve ? s.crust : s.crust || ((map.style === 'jungle' || map.style === 'temple') ? 'grass' : bb[3] < map.h - 60 && i % 2 === 0 ? 'metal' : 'grass');
+    // Floating landmasses on natural/Ramayana maps stay natural grass/stone instead of rusted metal.
+    out.crust = s.carve ? s.crust : s.crust || (['jungle', 'temple', 'baoli', 'ocean', 'lanka'].includes(map.style) ? 'grass' : bb[3] < map.h - 60 && i % 2 === 0 ? 'metal' : 'grass');
     return out;
   });
   // decor on upward-facing grassy edges
@@ -261,16 +264,16 @@ export function prepareTerrain(map) {
       if (!solidAt(T, ax + (bx - ax) * 0.5, ay + 8)) continue; // edge over a cut-away gap
       const roll = r();
       if (s.crust === 'metal' && roll < 0.11) continue;
-      if (map.style === 'temple') {
-        if (roll < 0.08) decor.push({ kind: 'fern', x: ax + (bx - ax) * 0.5, y: ay + 2, s: 0.7 + r() * 0.4 });
-        else if (roll < 0.14) decor.push({ kind: 'flowers', x: ax + (bx - ax) * 0.5, y: ay + 2, s: 0.8 + r() * 0.3 });
+      if (map.style === 'temple' || map.style === 'baoli' || map.style === 'lanka') {
+        if (map.style !== 'lanka' && roll < 0.08) decor.push({ kind: 'fern', x: ax + (bx - ax) * 0.5, y: ay + 2, s: 0.7 + r() * 0.4 });
+        else if (map.style !== 'lanka' && roll < 0.14) decor.push({ kind: 'flowers', x: ax + (bx - ax) * 0.5, y: ay + 2, s: 0.8 + r() * 0.3 });
         continue;
       }
-      if (roll < 0.035) decor.push({ kind: 'palm', x: ax, y: ay + 6, h: 110 + r() * 70 });
+      if (roll < 0.035) decor.push({ kind: map.style === 'ocean' ? 'palm' : 'tree', x: ax, y: ay + 6, h: (map.style === 'ocean' ? 110 : 56) + r() * (map.style === 'ocean' ? 55 : 28) });
       else if (roll < 0.11 && map.style !== 'mine') decor.push({ kind: 'bush', x: ax, y: ay + 8, s: 0.7 + r() * 0.6 });
-      else if (map.style === 'jungle' && roll < 0.3) decor.push({ kind: 'fern', x: ax + (bx - ax) * 0.5, y: ay + 3, s: 0.8 + r() * 0.5 });
+      else if ((map.style === 'jungle' || map.style === 'ocean') && roll < 0.3) decor.push({ kind: 'fern', x: ax + (bx - ax) * 0.5, y: ay + 3, s: 0.8 + r() * 0.5 });
       else if (map.style === 'jungle' && roll < 0.38) decor.push({ kind: 'flowers', x: ax + (bx - ax) * 0.5, y: ay + 2, s: 0.9 + r() * 0.4 });
-      else if (map.style !== 'jungle' && roll < 0.2) decor.push({ kind: ['tires', 'barrel', 'beam'][(r() * 3) | 0], x: ax + (bx - ax) * 0.5, y: ay + 4, s: 0.8 + r() * 0.4, a: (r() - 0.5) * 0.5 });
+      else if (map.style !== 'jungle' && map.style !== 'ocean' && roll < 0.2) decor.push({ kind: ['tires', 'barrel', 'beam'][(r() * 3) | 0], x: ax + (bx - ax) * 0.5, y: ay + 4, s: 0.8 + r() * 0.4, a: (r() - 0.5) * 0.5 });
     }
   }
   // tunnel floors follow the map's style: metal on built maps, grass on rocky ones
@@ -316,20 +319,29 @@ export function prepareTerrain(map) {
   if (map.style === 'jungle') {
     map.waterfalls = (map.props || []).filter((p) => p[0] === 'waterfall').map(([, x, y, h]) => ({ x, y, h }));
   }
-  if (map.style === 'temple') {
+  if (map.style === 'temple' || map.style === 'baoli' || map.style === 'lanka') {
     const diyas = [];
+    const braziers = [];
     let shrine = null;
     for (const [kind, x, probe] of map.props || []) {
       const py = top(x, probe ?? 200);
       if (kind === 'shrine') shrine = { x, y: py };
       else if (kind === 'diya') diyas.push({ x, y: py });
+      else if (kind === 'brazier') braziers.push({ x, y: py });
       else decor.push({ fac: true, kind, x, y: py + 1 });
     }
     map.shrine = shrine;
     map.diyas = diyas;
+    map.braziers = braziers;
+  }
+  if (map.style === 'ocean') {
+    for (const [kind, x, probe] of map.props || []) {
+      const py = top(x, probe ?? 200);
+      decor.push({ fac: true, kind, x, y: py + 1 });
+    }
   }
   map.smokers = smokers;
-  map.render = { shapes, decor, chunks: new Map(), caveCrust, city, streetY, style: map.style, groundY, pits };
+  map.render = { shapes, decor, chunks: new Map(), caveCrust, city, streetY, style: map.style, groundY, pits, seaY: map.seaY || 0, poolTop: map.pool ? map.pool.y : 0 };
 }
 
 // Background scrapyard props: purely visual, drawn behind soldiers.
@@ -510,7 +522,7 @@ function hangingTufts(g, x, y, side, r) {
 }
 
 function renderChunk(map, cx, cy, makeCanvas) {
-  GRASS = map.style === 'mine' ? ['#8a8a3c', '#a9a64c'] : ['#4f8f45', '#62a456'];
+  GRASS = map.style === 'mine' ? ['#8a8a3c', '#a9a64c'] : map.style === 'ocean' ? ['#4b9464', '#68b474'] : ['#4f8f45', '#62a456'];
   const T = map.terrain;
   const R = map.render;
   const c = makeCanvas(CHUNK * CHUNK_RES, CHUNK * CHUNK_RES);
@@ -521,11 +533,12 @@ function renderChunk(map, cx, cy, makeCanvas) {
   const y0 = cy * CHUNK;
   const inChunk = (bb) => bb[2] >= x0 - 120 && bb[0] <= x0 + CHUNK + 120 && bb[3] >= y0 - 220 && bb[1] <= y0 + CHUNK + 120;
 
-  // decor behind the terrain (palms and bushes are planted into the ground)
+  // decor behind the terrain (palms, forest trees and bushes are planted into the ground)
   for (const d of R.decor) {
     if (d.x < x0 - 160 || d.x > x0 + CHUNK + 160 || d.y < y0 - 40 || d.y - 220 > y0 + CHUNK) continue;
     const rr = rng(Math.round(d.x * 7 + d.y));
     if (d.kind === 'palm') palm(g, d.x, d.y, d.h, rr);
+    else if (d.kind === 'tree') Jungle.forestTree(g, d.x, d.y, d.h, rr);
   }
 
   const INK = '#2e2f2e';
@@ -548,17 +561,20 @@ function renderChunk(map, cx, cy, makeCanvas) {
       g.fill();
       g.restore();
       // under the roof: paint the cavity only over rock already drawn, never over open sky
-      pathOf(g, s.pts);
       g.save();
       g.beginPath();
       g.rect(r0, s.bb[1] - 4, r1 - r0, s.bb[3] - s.bb[1] + 8);
       g.clip();
       pathOf(g, s.pts);
+      g.clip();
       g.globalCompositeOperation = 'source-atop';
       if (R.style === 'city') City.interior(g, s, r0, r1);
       else if (R.style === 'factory') Factory.hallInside(g, s, r0, r1);
       else if (R.style === 'mine') Mine.tunnel(g, s, r0, r1);
       else if (R.style === 'temple') Temple.interior(g, s, r0, r1);
+      else if (R.style === 'baoli') Baoli.interior(g, s, r0, r1);
+      else if (R.style === 'ocean') Ocean.interior(g, s, r0, r1);
+      else if (R.style === 'lanka') Lanka.interior(g, s, r0, r1);
       const cg = g.createLinearGradient(0, s.bb[1], 0, s.bb[3]);
       cg.addColorStop(0, '#3b4245');
       cg.addColorStop(0.6, CAVE);
@@ -644,6 +660,9 @@ function renderChunk(map, cx, cy, makeCanvas) {
               else if (R.style === 'factory') Factory.grate(g, args[0], args[1], args[2], args[3]);
               else if (R.style === 'mine') Mine.floor(g, args[0], args[1], args[2], args[3]);
               else if (R.style === 'temple') Temple.floor(g, args[0], args[1], args[2], args[3]);
+              else if (R.style === 'baoli') Baoli.floor(g, args[0], args[1], args[2], args[3]);
+              else if (R.style === 'ocean') Ocean.floor(g, args[0], args[1], args[2], args[3]);
+              else if (R.style === 'lanka') Lanka.floor(g, args[0], args[1], args[2], args[3]);
               else if ((s.crust || R.caveCrust) === 'metal') crustMetal(g, ...args);
               else crustGrass(g, ...args);
             }
@@ -656,13 +675,16 @@ function renderChunk(map, cx, cy, makeCanvas) {
     if (R.style === 'city') { cityShape(g, s, T, R, r, x0, y0); continue; }
     if (R.style === 'factory') { factoryShape(g, s, T, R, r); continue; }
     if (R.style === 'temple') { templeShape(g, s, T, R, r); continue; }
-    // layer 1: solid dark earth
+    if (R.style === 'baoli') { baoliShape(g, s, T, R, r); continue; }
+    if (R.style === 'lanka') { lankaShape(g, s, T, R, r); continue; }
+    // layer 1: solid dark earth or coastal limestone
     g.fillStyle = ROCK;
     g.fill();
     g.save();
     g.clip();
     const mine = R.style === 'mine';
     if (mine) Mine.strata(g, Math.max(s.bb[0], x0 - 10), Math.max(s.bb[1], y0 - 10), Math.min(s.bb[2], x0 + CHUNK + 10), Math.min(s.bb[3], y0 + CHUNK + 10));
+    if (R.style === 'ocean') Ocean.rockFill(g, s, R.seaY);
     // layer 2: stones on a world-space grid; thick near open edges, sparse deep inside
     const step = 54;
     const gx0 = Math.max(s.bb[0], x0 - 60);
@@ -719,16 +741,19 @@ function renderChunk(map, cx, cy, makeCanvas) {
     g.lineCap = 'round';
     g.stroke();
 
-    // pale stones studding the sides and undersides, half over the outline
+    // pale stones studding the sides and undersides, half over the outline (skip underwater ocean base)
     for (let i = 0; i < s.pts.length; i++) {
       if (s.normals[i][1] <= -0.45) continue;
       const [ax, ay] = s.pts[i];
       const [bx, by] = s.pts[(i + 1) % s.pts.length];
+      if (R.seaY && Math.min(ay, by) >= R.seaY - 4) continue;
       if (buried(T, s.pts[i], s.pts[(i + 1) % s.pts.length], s.normals[i])) continue;
       const len = Math.hypot(bx - ax, by - ay);
       for (let k = 10; k < len - 6; k += 20 + r() * 16) {
         const t = k / len;
-        stone(g, ax + (bx - ax) * t, ay + (by - ay) * t, 6 + r() * 5, r, STONE, INK, STONE_LIT);
+        const py = ay + (by - ay) * t;
+        if (R.seaY && py >= R.seaY - 4) continue;
+        stone(g, ax + (bx - ax) * t, py, 6 + r() * 5, r, STONE, INK, STONE_LIT);
       }
     }
 
@@ -759,7 +784,8 @@ function renderChunk(map, cx, cy, makeCanvas) {
         const t = r();
         const px = ax + (bx - ax) * t;
         const py = ay + (by - ay) * t;
-        const L = 18 + r() * 46;
+        const L = (s.hanging ? 30 : 18) + r() * (s.hanging ? 64 : 46);
+        if (s.hanging && r() < 0.45) { Jungle.hangingRoot(g, px, py, L, r); continue; }
         const sway = (r() - 0.5) * 16;
         g.strokeStyle = INK;
         g.lineWidth = 4.5;
@@ -804,6 +830,9 @@ function renderChunk(map, cx, cy, makeCanvas) {
     if (d.fac && ['drums', 'cylinders', 'crate'].includes(d.kind)) Factory.yardProp(g, d);
     else if (d.fac && ['cart', 'crates'].includes(d.kind)) Mine.mineProp(g, d);
     else if (d.fac && ['broken_pillar', 'kalash_urn'].includes(d.kind)) Temple.prop(g, d);
+    else if (d.fac && ['step_pillar', 'chhatri'].includes(d.kind)) Baoli.prop(g, d);
+    else if (d.fac && ['sea_pillar', 'coral'].includes(d.kind)) Ocean.prop(g, d);
+    else if (d.fac && ['kalash_spire', 'banner'].includes(d.kind)) Lanka.prop(g, d);
     else City.roofProp(g, d);
   }
   // scrapyard props stand on the tops, in front of the trim
@@ -952,6 +981,79 @@ function templeShape(g, s, T, R, r) {
       if (r() < 0.35) continue;
       const t = r();
       Temple.banyanRoot(g, ax + (bx - ax) * t, ay + (by - ay) * t, 22 + r() * 44, r);
+    }
+  }
+}
+
+// Stepped sandstone shape for Surya Baoli: caps every open horizontal terrace ledge.
+function baoliShape(g, s, T, R, r) {
+  const INK = '#2e2f2e';
+  g.save();
+  pathOf(g, s.pts);
+  g.clip();
+  Baoli.wall(g, s, R.poolTop);
+  g.restore();
+  g.beginPath();
+  for (let i = 0; i < s.pts.length; i++) {
+    const a = s.pts[i];
+    const b = s.pts[(i + 1) % s.pts.length];
+    if (!s.over && buried(T, a, b, s.normals[i])) continue;
+    g.moveTo(a[0], a[1]);
+    g.lineTo(b[0], b[1]);
+  }
+  g.strokeStyle = INK;
+  g.lineWidth = 6;
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  g.stroke();
+  for (let i = 0; i < s.pts.length; i++) {
+    if (s.normals[i][1] > -0.45) continue;
+    const a = s.pts[i];
+    const b = s.pts[(i + 1) % s.pts.length];
+    if (buried(T, a, b, s.normals[i])) continue;
+    Baoli.cap(g, a[0], a[1], b[0], b[1]);
+  }
+  for (let i = 0; i < s.pts.length; i++) {
+    if (s.normals[i][1] < 0.6) continue;
+    const [ax, ay] = s.pts[i];
+    const [bx, by] = s.pts[(i + 1) % s.pts.length];
+    if (buried(T, s.pts[i], s.pts[(i + 1) % s.pts.length], s.normals[i])) continue;
+    const len = Math.hypot(bx - ax, by - ay);
+    for (let k = 0; k < len / 95; k++) {
+      if (r() < 0.45) continue;
+      Temple.banyanRoot(g, ax + (bx - ax) * r(), ay + (by - ay) * r(), 20 + r() * 38, r);
+    }
+  }
+}
+
+// Golden fortress shape for Sone ki Lanka: caps every flat terrace/parapet edge.
+function lankaShape(g, s, T) {
+  const INK = '#2e2f2e';
+  g.save();
+  pathOf(g, s.pts);
+  g.clip();
+  Lanka.wall(g, s);
+  g.restore();
+  g.beginPath();
+  for (let i = 0; i < s.pts.length; i++) {
+    const a = s.pts[i];
+    const b = s.pts[(i + 1) % s.pts.length];
+    if (!s.over && buried(T, a, b, s.normals[i])) continue;
+    g.moveTo(a[0], a[1]);
+    g.lineTo(b[0], b[1]);
+  }
+  g.strokeStyle = INK;
+  g.lineWidth = 6;
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  g.stroke();
+  if (s.role !== 'courtyard') {
+    for (let i = 0; i < s.pts.length; i++) {
+      if (s.normals[i][1] > -0.45) continue;
+      const a = s.pts[i];
+      const b = s.pts[(i + 1) % s.pts.length];
+      if (buried(T, a, b, s.normals[i])) continue;
+      Lanka.cap(g, Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]));
     }
   }
 }

@@ -1,5 +1,5 @@
 import { G, cam, view } from './state.js';
-import { WEAPONS, NADES, NADE_TYPES, TEAM_COLORS, MATCH, BODY, MELEE, GUN_VIEW, BALI_BOON, zoomOf } from './config.js';
+import { WEAPONS, NADES, NADE_TYPES, TEAM_COLORS, MATCH, BODY, MELEE, GUN_VIEW, BALI_BOON, CHAR_PERKS, zoomOf } from './config.js';
 import { formatTime, clamp } from './util.js';
 import { rayWall, boxPhys } from './physics.js';
 import { curW, shoulder, weaponLabel, jetNozzles, isEnemy, nadeLaunch, nadeToThrow } from './combat.js';
@@ -9,6 +9,7 @@ import { catwalk } from './factory.js';
 import { layoutButtons, sticks, STICK_R, isBtnDown, setHudButtons, mouseState, controlLayout, controls, hudBoxes } from './input.js';
 import { drawTerrain } from './terrain.js';
 import { drawShrine, drawDiya } from './temple.js';
+import { drawBrazier } from './lanka.js';
 import { drawGunSprite, drawGunFit, GUN_ART } from './guns.js';
 import { IMG, CHARS, BOT_SKINS, tilePattern, SMOKE_FRAMES } from './sprites.js';
 import { glowSprite, softSprite, scorchSprite, metalPattern, cratePattern, sandbagPattern, hazardPattern, trussPattern, backdrop, solidDeco, hexA, RES } from './art.js';
@@ -181,11 +182,43 @@ function drawGirder(r) {
 function drawPlanks() {
   const city = G.map && G.map.style === 'city';
   const factory = G.map && G.map.style === 'factory';
-  const temple = G.map && G.map.style === 'temple';
+  const temple = G.map && (G.map.style === 'temple' || G.map.style === 'baoli');
+  const lanka = G.map && G.map.style === 'lanka';
+  const ocean = G.map && G.map.style === 'ocean';
   for (const r of G.solids) {
     if (!inView(r.x, r.y, r.w, r.h)) continue;
     if (city) { drawGirder(r); continue; }
     if (factory) { catwalk(ctx, r); continue; }
+    if (lanka) {
+      const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
+      g.addColorStop(0, '#f8d268');
+      g.addColorStop(0.5, '#d89d2c');
+      g.addColorStop(1, '#8c5412');
+      ctx.fillStyle = g;
+      rr(r.x, r.y, r.w, r.h, 3);
+      ctx.fill();
+      ctx.strokeStyle = '#2e2f2e';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.fillStyle = '#a22c24';
+      for (let x = r.x + 14; x < r.x + r.w - 14; x += 28) ctx.fillRect(x, r.y + 4, 10, Math.max(3, r.h - 8));
+      continue;
+    }
+    if (ocean) {
+      // Weathered driftwood & coral stone pier bridge
+      const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
+      g.addColorStop(0, '#c8b08a');
+      g.addColorStop(1, '#826a48');
+      ctx.fillStyle = g;
+      rr(r.x, r.y, r.w, r.h, 3);
+      ctx.fill();
+      ctx.strokeStyle = '#2e2f2e';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(46,47,46,0.38)';
+      for (let x = r.x + 20; x < r.x + r.w - 8; x += 22) ctx.fillRect(x, r.y + 1, 1.8, r.h - 2);
+      continue;
+    }
     if (temple) {
       const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
       g.addColorStop(0, '#deb478');
@@ -252,9 +285,9 @@ function drawSmoke(m) {
 // toxic sludge pools and jump pads (both the old arenas and terrain maps)
 function drawHazards(m) {
   drawSmoke(m);
-  // toxic sludge
+  // toxic sludge (skip ocean water hazards which are drawn by drawOcean)
   for (const hz of m.hazards || []) {
-    if (!inView(hz.x, hz.y, hz.w, hz.h)) continue;
+    if (m.seaY || !inView(hz.x, hz.y, hz.w, hz.h)) continue;
     const sg = ctx.createLinearGradient(0, hz.y, 0, hz.y + hz.h);
     sg.addColorStop(0, 'rgba(150,230,60,0.95)');
     sg.addColorStop(1, 'rgba(40,90,20,0.98)');
@@ -331,10 +364,94 @@ function drawWaterfalls(m) {
   }
 }
 
+function drawWater(m) {
+  if (m.seaY) {
+    const x0 = Math.max(0, Math.floor(cam.x - cam.vw / 2 - 40));
+    const x1 = Math.min(m.w, Math.ceil(cam.x + cam.vw / 2 + 40));
+    const sy = m.seaY;
+    // Deep ocean water with smooth wave crest and sunlit surface shimmer
+    const wg = ctx.createLinearGradient(0, sy - 6, 0, sy + 95);
+    wg.addColorStop(0, 'rgba(42,172,210,0.86)');
+    wg.addColorStop(0.35, 'rgba(18,104,148,0.96)');
+    wg.addColorStop(1, 'rgba(9,52,84,0.99)');
+    ctx.fillStyle = wg;
+    ctx.beginPath();
+    ctx.moveTo(x0, m.h + 120);
+    for (let x = x0; x <= x1; x += 24) ctx.lineTo(x, sy + Math.sin(x * 0.018 + G.time * 2.4) * 5 + Math.cos(x * 0.041 - G.time * 1.7) * 2.5);
+    ctx.lineTo(x1, m.h + 120);
+    ctx.closePath();
+    ctx.fill();
+    // Subtle deeper underwater wave bands
+    ctx.strokeStyle = 'rgba(155,232,248,0.2)';
+    ctx.lineWidth = 2;
+    for (let row = 1; row <= 3; row++) {
+      ctx.beginPath();
+      for (let x = x0; x <= x1; x += 36) {
+        const wy = sy + row * 28 + Math.sin(x * 0.014 + G.time * (1.8 - row * 0.3) + row) * 3.5;
+        if (x === x0) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
+      }
+      ctx.stroke();
+    }
+    // Sunlit white seafoam crest
+    ctx.strokeStyle = 'rgba(235,252,255,0.82)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let x = x0; x <= x1; x += 24) {
+      const wy = sy + Math.sin(x * 0.018 + G.time * 2.4) * 5 + Math.cos(x * 0.041 - G.time * 1.7) * 2.5;
+      if (x === x0) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
+    }
+    ctx.stroke();
+  }
+  const pools = Array.isArray(m.pool) ? m.pool : m.pool ? [m.pool] : [];
+  for (const p of pools) {
+    if (!inView(p.x, p.y - 12, p.w, p.h + 24)) continue;
+    const pg = ctx.createLinearGradient(0, p.y, 0, p.y + p.h);
+    pg.addColorStop(0, 'rgba(56,178,192,0.82)');
+    pg.addColorStop(1, 'rgba(20,84,104,0.95)');
+    ctx.fillStyle = pg;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y + p.h);
+    for (let x = p.x; x <= p.x + p.w; x += 16) ctx.lineTo(x, p.y + Math.sin(x * 0.04 + G.time * 2.6) * 2.2);
+    ctx.lineTo(p.x + p.w, p.y + p.h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(220,250,255,0.72)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = p.x; x <= p.x + p.w; x += 16) {
+      const wy = p.y + Math.sin(x * 0.04 + G.time * 2.6) * 2.2;
+      if (x === p.x) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
+    }
+    ctx.stroke();
+  }
+}
+
+function drawMorningRays(m) {
+  if (!m.theme || !m.theme.morning) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let x = 220; x < m.w; x += 520) {
+    if (!inView(x - 240, 0, 560, m.h)) continue;
+    const rg = ctx.createLinearGradient(x, 0, x + 180, m.h * 0.85);
+    rg.addColorStop(0, 'rgba(255,232,165,0.13)');
+    rg.addColorStop(1, 'rgba(255,210,120,0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.moveTo(x - 60, 0);
+    ctx.lineTo(x + 90, 0);
+    ctx.lineTo(x + 340, m.h * 0.88);
+    ctx.lineTo(x + 120, m.h * 0.88);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawTerrainArena() {
   const m = G.map;
   const hw = cam.vw / 2 + 40;
   const hh = cam.vh / 2 + 40;
+  drawMorningRays(m);
   drawWaterfalls(m);
   if (m.shrine && inView(m.shrine.x - 100, m.shrine.y - 160, 200, 170)) {
     drawShrine(ctx, m.shrine.x, m.shrine.y, G.time);
@@ -343,7 +460,11 @@ function drawTerrainArena() {
   for (const d of m.diyas || []) {
     if (inView(d.x - 36, d.y - 40, 72, 48)) drawDiya(ctx, d.x, d.y, G.time);
   }
+  for (const b of m.braziers || []) {
+    if (inView(b.x - 48, b.y - 64, 96, 72)) drawBrazier(ctx, b.x, b.y, G.time);
+  }
   drawPlanks();
+  drawWater(m);
   drawHazards(m);
   const sc = scorchSprite();
   for (const d of G.decals) {
@@ -670,6 +791,7 @@ function drawSoldier(s) {
   const f = s.facing;
   const crouch = s.crouch;
   const t = G.time;
+  const phaseId = (s.id || 0) * 1.7;
 
   // ground shadow
   const gy = groundBelow(cx, feet);
@@ -694,6 +816,11 @@ function drawSoldier(s) {
     ctx.fillRect(cx - 30, by - 30, 60, 60);
   }
 
+  const w = curW(s);
+  const shotAgo = t - (s.lastShot ?? -9);
+  const shotDur = w ? Math.min(0.2, Math.max(0.08, WEAPONS[w.key].rate * 0.85)) : 0.14;
+  const shotK = shotAgo >= 0 && shotAgo < shotDur ? Math.pow(1 - shotAgo / shotDur, 1.5) : 0;
+
   ctx.save();
   if (s.spawnProt > 0 && Math.floor(t * 12) % 2 === 0) ctx.globalAlpha = 0.5;
   const skin = skinOf(s);
@@ -702,35 +829,73 @@ function drawSoldier(s) {
   // pose, in sprite pixels: feet at 0, up is negative
   const moving = s.onGround && Math.abs(s.vx) > 20;
   const ph = s.walk;
+  const breath = Math.sin(t * 2.8 + phaseId);
   let legs;
-  if (crouch) legs = [1.1, 0.7];
-  else if (!s.onGround) legs = [s.jetting ? 0.68 + Math.sin(t * 8) * 0.08 : 0.45 + Math.sin(t * 6) * 0.06, s.jetting ? -0.45 : -0.25];
-  else if (moving) {
+  if (crouch) legs = [1.12, 0.72];
+  else if (!s.onGround) {
+    const leap = (s.thrust || 0) * 0.22;
+    legs = [0.72 + leap + Math.sin(t * 8 + phaseId) * 0.09, -0.42 - leap + Math.cos(t * 7 + phaseId) * 0.07];
+  } else if (moving) {
     const k = Math.min(1, Math.abs(s.vx) / 200);
-    legs = [Math.sin(ph) * 0.7 * k, Math.sin(ph + Math.PI) * 0.7 * k];
-  } else legs = [0.06, -0.06];
-  const bob = moving ? Math.abs(Math.sin(ph)) * 3 : Math.sin(t * 2) * 0.8;
+    legs = [Math.sin(ph) * 0.82 * k, Math.sin(ph + Math.PI) * 0.82 * k];
+  } else {
+    legs = [0.16 + breath * 0.02, -0.15 - breath * 0.02];
+  }
+  const bob = moving ? Math.abs(Math.sin(ph)) * 4.2 : breath * 1.35;
   const drop = crouch ? 22 : (s.jetting && s.onGround ? 4 : 0);
   const hipY = -21 + drop * 0.45;
+  const meleeLean = s.meleeAnim > 0 ? ((1 - s.meleeAnim / MELEE.anim) < 0.26 ? -0.16 : 0.22) : 0;
+  const bodyLean = (s.lean * f) - shotK * 0.08 + meleeLean;
 
   ctx.translate(cx, feet);
   ctx.scale(f * RIG, RIG);
   ctx.translate(0, hipY);
-  ctx.rotate(s.lean * f);
+  ctx.rotate(bodyLean);
   ctx.translate(0, -hipY);
 
   const body = part('body_front');
-  const by = -46 + drop - bob * 0.5;
+  const by = -46 + drop - bob * 0.55;
+  // Vanaras visibly carry their royal gada (sota) strapped diagonally across the back when another weapon is in hand.
+  if (CHARS.includes(skin) && (!w || w.key !== 'gada') && s.meleeAnim <= 0) {
+    const backScale = skin === 'bali' ? 1.12 : skin === 'angad' ? 0.88 : 0.98;
+    ctx.save();
+    ctx.translate(-3, by + 22);
+    ctx.rotate(-2.15);
+    drawGun('gada', backScale);
+    ctx.restore();
+  }
   const tail = part('tail');
   if (tail && tail.width) {
-    // Vanara tail drawn behind the torso, streaming during the leap.
+    // Vanara tail drawn behind the torso, streaming during movement and the leap.
+    const speedK = Math.min(1, Math.hypot(s.vx, s.vy) / 260);
     const wag = !s.onGround
-      ? -0.45 - Math.min(0.4, (s.thrust || 0) * 0.35) + Math.sin(t * 9) * 0.1
-      : Math.sin(t * 3 + cx * 0.05) * 0.14;
+      ? -0.5 - Math.min(0.45, (s.thrust || 0) * 0.35) + Math.sin(t * 10 + phaseId) * 0.14
+      : moving
+        ? -0.25 + Math.sin(ph * 1.2) * 0.22 * speedK
+        : Math.sin(t * 2.6 + phaseId) * 0.18 + Math.sin(t * 5.2 + phaseId) * 0.05;
     ctx.save();
     ctx.translate(-body.width / 2 + 5, by + body.height - 6);
     ctx.rotate(wag);
     ctx.drawImage(tail, -tail.width + 4, -tail.height * 0.65, tail.width, tail.height);
+    ctx.restore();
+  }
+  // Flowing waist sash ribbon (shows player/team color cleanly without covering the dhoti)
+  if (!s.preview || s.color) {
+    const fl = Math.sin(t * 7 + phaseId) * (moving || !s.onGround ? 3.5 : 1.6);
+    const stretch = (moving || !s.onGround) ? 14 : 9;
+    ctx.save();
+    ctx.fillStyle = s.color;
+    ctx.strokeStyle = '#15171c';
+    ctx.lineWidth = 1.6;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-body.width / 2 + 7, by + body.height - 9);
+    ctx.quadraticCurveTo(-body.width / 2 - stretch * 0.4, by + body.height - 5 + fl, -body.width / 2 - stretch, by + body.height + 2 + fl * 1.4);
+    ctx.lineTo(-body.width / 2 - stretch + 3, by + body.height + 7 + fl * 1.2);
+    ctx.quadraticCurveTo(-body.width / 2 - stretch * 0.3, by + body.height - 1 + fl * 0.6, -body.width / 2 + 7, by + body.height - 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
     ctx.restore();
   }
   for (const [i, hx] of [[1, -7], [0, 7]]) {
@@ -742,68 +907,98 @@ function drawSoldier(s) {
     ctx.restore();
   }
   ctx.drawImage(body, -body.width / 2, by, body.width, body.height);
-  // belt in the soldier's own colour, so teams and FFA colours stay readable
-  ctx.fillStyle = s.color;
-  ctx.fillRect(-body.width / 2 + 2, by + body.height - 9, body.width - 4, 5);
-  ctx.fillStyle = 'rgba(54,54,69,0.9)';
-  ctx.fillRect(-body.width / 2 + 2, by + body.height - 4, body.width - 4, 1.5);
-  const hurtNow = G.time - s.lastHurt < 0.3;
-  const head = part(hurtNow ? 'head_hurt' : s.fireCD > 0 ? 'head_focus' : 'head');
-  ctx.drawImage(head, -head.width / 2 + 3, by - head.height + 8 - bob * 0.3, head.width, head.height);
+  const hurtNow = t - s.lastHurt < 0.3;
+  const head = part(hurtNow ? 'head_hurt' : (s.fireCD > 0 || s.meleeAnim > 0) ? 'head_focus' : 'head');
+  const headTilt = moving ? Math.sin(ph) * 0.04 : breath * 0.03 - shotK * 0.08;
+  ctx.save();
+  ctx.translate(3, by + 6 - bob * 0.3);
+  ctx.rotate(headTilt);
+  ctx.drawImage(head, -head.width / 2, -head.height + 2, head.width, head.height);
+  ctx.restore();
   ctx.restore();
 
   // arms + weapon in world space (two-handed grip); the sprite shoulder sits on the body,
   // a little below the gameplay shoulder that bullets come from
   const gs = shoulder(s);
-  const sh = { x: gs.x, y: gs.y + ARM_DROP };
-  const w = curW(s);
-  const a = s.aim + (s.reloadT > 0 ? f * 0.45 : 0);
+  const sh = { x: gs.x, y: gs.y + ARM_DROP - bob * 0.25 * RIG };
+  const a = s.aim + (s.reloadT > 0 ? f * 0.45 : 0) - f * shotK * 0.11;
   const dx = Math.cos(a);
   const dy = Math.sin(a);
-  const recoil = s.fireCD > 0 && w ? Math.max(0, s.fireCD / WEAPONS[w.key].rate - 0.6) * 4 : 0;
-  const gx = sh.x + dx * (9 - recoil);
-  const gy2 = sh.y + 2 + dy * (9 - recoil);
+  const kickScale = w ? clamp(WEAPONS[w.key].kick / 22, 0.7, 2.2) : 1;
+  const recoil = shotK * 4.5 * kickScale;
+  const isBow = w && ['smg', 'assault', 'akm', 'sniper', 'rocket', 'rail'].includes(w.key);
+  const isSling = w && w.key === 'pistol';
+  const isDisc = w && w.key === 'chakra';
+  const isGada = w && w.key === 'gada';
+  const holdDist = isBow ? 15 : isDisc ? 13 : isGada ? 11 : 9;
+  const gx = sh.x + dx * (holdDist - recoil);
+  const gy2 = sh.y + 2 + dy * (holdDist - recoil);
   const len = (w ? WEAPONS[w.key].len : 14) * GUN_HELD;
-  const fgx = gx + dx * len * 0.55;
-  const fgy = gy2 + dy * len * 0.55;
+  const fgx = isBow
+    ? gx - dx * (8.5 - shotK * 5.5)
+    : isSling
+      ? gx - dx * (5.5 - shotK * 3.5)
+      : isDisc || isGada
+        ? sh.x - f * 7
+        : gx + dx * len * 0.52;
+  const fgy = isBow
+    ? gy2 - dy * (8.5 - shotK * 5.5)
+    : isSling
+      ? gy2 - dy * (5.5 - shotK * 3.5)
+      : isDisc || isGada
+        ? sh.y + 6
+        : gy2 + dy * len * 0.52;
   const offW = s.dual ? s.weapons[1 - s.cur] : null;
   ctx.save();
   if (s.spawnProt > 0 && Math.floor(t * 12) % 2 === 0) ctx.globalAlpha = 0.5;
   if (s.meleeAnim > 0) {
-    // Heavy gada swing in the front hand while the primary weapon drops to the back hand.
+    // Heavy 2-phase gada swing: wind-up behind shoulder into a sweeping golden smash.
     const k = 1 - s.meleeAnim / MELEE.anim;
-    const ext = k < 0.25 ? k / 0.25 : k < 0.55 ? 1 : Math.max(0, 1 - (k - 0.55) / 0.45);
+    const wind = k < 0.26;
+    const sw = wind ? k / 0.26 : (k - 0.26) / 0.74;
+    const ext = wind ? -0.3 * sw : Math.sin(Math.min(1, sw * 1.15) * Math.PI);
     const am = Math.atan2(Math.sin(s.aim), Math.cos(s.aim));
     const pa = f > 0 ? clamp(am, -0.35, 0.35) : am > 0 ? Math.max(am, Math.PI - 0.35) : Math.min(am, -Math.PI + 0.35);
-    const hx = sh.x - f * 2 - Math.cos(a) * ext * 4;
+    const hx = sh.x - f * 3 - Math.cos(a) * Math.max(0, ext) * 4;
     const hy = sh.y + 5;
-    const ga = a + f * (0.45 * ext + 0.12);
+    const ga = a + f * (0.55 * Math.max(0, ext) + 0.14);
     spriteArm(skin, sh.x - f * 3, sh.y, hx, hy);
-    ctx.save();
-    ctx.translate(hx, hy);
-    ctx.rotate(ga);
-    if (Math.cos(ga) < 0) ctx.scale(1, -1);
-    if (w) drawGun(w.key, GUN_HELD);
-    ctx.restore();
-    const reach = 7 + 16 * ext;
+    if (w && w.key !== 'gada') {
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.rotate(ga);
+      if (Math.cos(ga) < 0) ctx.scale(1, -1);
+      drawGun(w.key, GUN_HELD);
+      ctx.restore();
+    }
+    const reach = 8 + 19 * ext;
     const fx2 = sh.x + Math.cos(pa) * reach;
     const fy2 = sh.y + 1 + Math.sin(pa) * reach;
-    const swingA = pa + f * (-1.1 + k * 1.9);
-    if (ext > 0.45) {
-      ctx.strokeStyle = `rgba(255,214,88,${0.8 * ext})`;
-      ctx.lineWidth = 2.4;
+    const swingA = pa + f * (wind ? -1.45 * sw : -1.45 + Math.min(1, sw * 1.15) * 2.55);
+    if (!wind && sw < 0.85) {
+      const alpha = Math.sin(Math.min(1, sw / 0.85) * Math.PI);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = `rgba(255,208,72,${0.85 * alpha})`;
+      ctx.lineWidth = 7 * alpha;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(sh.x, sh.y, 24, swingA - f * 0.7, swingA + f * 0.2, f < 0);
+      ctx.arc(sh.x, sh.y, 28, swingA - f * 0.95, swingA + f * 0.15, f < 0);
       ctx.stroke();
+      ctx.strokeStyle = `rgba(255,250,210,${0.95 * alpha})`;
+      ctx.lineWidth = 2.6 * alpha;
+      ctx.beginPath();
+      ctx.arc(sh.x, sh.y, 29, swingA - f * 0.7, swingA + f * 0.18, f < 0);
+      ctx.stroke();
+      ctx.restore();
     }
     ctx.save();
     ctx.translate(fx2, fy2);
     ctx.rotate(swingA);
     if (Math.cos(swingA) < 0) ctx.scale(1, -1);
-    drawGun('gada', GUN_HELD * 1.1);
+    drawGun('gada', GUN_HELD * (skin === 'bali' ? 1.4 : 1.25));
     ctx.restore();
-    spriteArm(skin, sh.x + f * 1, sh.y, fx2, fy2, 1.25);
+    spriteArm(skin, sh.x + f * 1, sh.y, fx2, fy2, 1.3);
   } else {
   if (offW) {
     // second gun held in the back hand, slightly lower
@@ -817,14 +1012,15 @@ function drawSoldier(s) {
     drawGun(offW.key, GUN_HELD);
     ctx.restore();
   } else {
-    // back arm to the foregrip
+    // back arm to the foregrip / draw hand
     spriteArm(skin, sh.x - f * 3, sh.y, fgx, fgy);
   }
+  const gadaAng = isGada ? a - f * (s.preview ? 0.82 : 0.68) : a;
   ctx.save();
   ctx.translate(gx, gy2);
-  ctx.rotate(a);
-  if (dx < 0) ctx.scale(1, -1);
-  if (w) drawGun(w.key, GUN_HELD);
+  ctx.rotate(gadaAng);
+  if (Math.cos(gadaAng) < 0) ctx.scale(1, -1);
+  if (w) drawGun(w.key, isGada ? GUN_HELD * (skin === 'bali' ? 1.28 : 1.15) : GUN_HELD);
   ctx.restore();
   spriteArm(skin, sh.x + f * 1, sh.y, gx, gy2);
   }
@@ -845,9 +1041,9 @@ function drawSoldier(s) {
   }
 
   // hit flash
-  if (G.time - s.lastHurt < 0.08) {
+  if (t - s.lastHurt < 0.1) {
     ctx.globalCompositeOperation = 'lighter';
-    glow('255,255,255', cx, s.y + s.h / 2, 46, 0.5);
+    glow('255,245,200', cx, s.y + s.h / 2, 54, 0.65);
     ctx.globalCompositeOperation = 'source-over';
   }
   if (s.burnT > 0) {
@@ -1010,71 +1206,140 @@ function drawProjectiles() {
     const b = { ...b0, x: v.x, y: v.y };
     if (b.kind === 'flame') {
       const k = b.life / WEAPONS.flamer.life;
-      glow(k > 0.5 ? '255,200,90' : '255,110,40', b.x, b.y, 14 + (1 - k) * 34, 0.6 + 0.3 * k);
-    } else if (b.kind === 'rocket') {
-      glow('255,155,55', b.x, b.y, 38, 0.85);
-    } else if (b.kind === 'chakra') {
-      glow('255,220,90', b.x, b.y, 26, 0.55);
-    } else if (b.kind === 'trishul') {
-      glow('190,235,255', b.x, b.y, 22, 0.45);
-    } else if (b.key === 'pistol' || b.key === 'shotgun') {
-      // Thrown stones (Gulel / Shila Varsha)
+      const rad = 6 + (1 - k) * 11;
+      glow(k > 0.5 ? '255,200,90' : '255,110,40', b.x, b.y, rad * 3.2, 0.55 + 0.35 * k);
       ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = '#7e848d';
+      ctx.globalAlpha = Math.min(1, k * 1.4);
+      ctx.fillStyle = k > 0.65 ? '#fff2a0' : k > 0.3 ? '#ff8b26' : '#d63e18';
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, rad, 0, Math.PI * 2);
+      ctx.fill();
+      if (k > 0.4) {
+        ctx.fillStyle = '#fffce0';
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, rad * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'lighter';
+    } else if (b.kind === 'rocket') {
+      glow('255,155,55', b.x, b.y, 46, 0.9);
+    } else if (b.kind === 'chakra') {
+      glow('255,220,90', b.x, b.y, 34, 0.7);
+      // Spinning golden energy arcs around the Chakra
+      ctx.strokeStyle = 'rgba(255,232,120,0.85)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, 13, G.time * 24, G.time * 24 + Math.PI * 0.85);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, 13, G.time * 24 + Math.PI, G.time * 24 + Math.PI * 1.85);
+      ctx.stroke();
+    } else if (b.kind === 'gada') {
+      const ang = Math.atan2(b.vy, b.vx);
+      glow('255,210,75', b.x, b.y, 44, 0.72);
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(ang);
+      ctx.strokeStyle = 'rgba(255,212,72,0.92)';
+      ctx.lineWidth = 6.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(-8, 0, 22, -0.95, 0.95);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,250,210,0.95)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(-6, 0, 22, -0.75, 0.75);
+      ctx.stroke();
+      ctx.restore();
+    } else if (b.kind === 'trishul') {
+      glow('190,235,255', b.x, b.y, 28, 0.6);
+      const ang = Math.atan2(b.vy, b.vx);
+      ctx.strokeStyle = 'rgba(180,235,255,0.55)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(b.x - Math.cos(ang) * 44, b.y - Math.sin(ang) * 44);
+      ctx.stroke();
+    } else if (b.key === 'pistol' || b.key === 'shotgun') {
+      // Thrown stones (Gulel / Shila Varsha) with spin and crisp wind streak
+      const ang = Math.atan2(b.vy, b.vx);
+      const r = b.key === 'pistol' ? 3.8 : 3.0;
+      ctx.strokeStyle = 'rgba(255,236,190,0.4)';
+      ctx.lineWidth = b.key === 'pistol' ? 2 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(b.x - Math.cos(ang) * 18, b.y - Math.sin(ang) * 18);
+      ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(G.time * 18 + b.x * 0.1);
+      ctx.fillStyle = '#929aa4';
       ctx.strokeStyle = '#15171c';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.arc(b.x, b.y, b.key === 'pistol' ? 3.2 : 2.6, 0, Math.PI * 2);
+      ctx.moveTo(r, -r * 0.3);
+      ctx.lineTo(r * 0.2, -r);
+      ctx.lineTo(-r, -r * 0.4);
+      ctx.lineTo(-r * 0.7, r * 0.8);
+      ctx.lineTo(r * 0.6, r);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      ctx.restore();
+      ctx.globalCompositeOperation = 'lighter';
     } else {
       // Arrows (Baan Varsha, Dhanush, Vajra Dhanush, Maha Dhanush)
       const heavy = b.key === 'sniper' || b.key === 'akm';
       const ang = Math.atan2(b.vy, b.vx);
-      const len = b.key === 'sniper' ? 28 : 21;
-      if (b.key === 'sniper') {
-        glow('255,220,110', b.x, b.y, 16, 0.55);
+      const len = b.key === 'sniper' ? 30 : 22;
+      const trail = b.key === 'sniper' ? 56 : b.key === 'akm' ? 34 : 24;
+      if (b.key === 'sniper' || b.key === 'akm') {
+        glow(b.key === 'sniper' ? '255,220,110' : '255,195,90', b.x, b.y, b.key === 'sniper' ? 22 : 14, b.key === 'sniper' ? 0.65 : 0.4);
       }
       ctx.globalCompositeOperation = 'source-over';
       ctx.save();
       ctx.translate(b.x, b.y);
       ctx.rotate(ang);
-      // Faint air trail
-      ctx.strokeStyle = b.key === 'sniper' ? 'rgba(255,225,130,0.45)' : 'rgba(255,245,210,0.22)';
-      ctx.lineWidth = heavy ? 2 : 1.3;
+      // Aerodynamic wind trail
+      ctx.strokeStyle = b.key === 'sniper' ? 'rgba(255,225,130,0.68)' : b.key === 'akm' ? 'rgba(255,215,120,0.45)' : 'rgba(255,245,215,0.34)';
+      ctx.lineWidth = b.key === 'sniper' ? 2.6 : heavy ? 2 : 1.5;
       ctx.beginPath();
       ctx.moveTo(-len, 0);
-      ctx.lineTo(-len - (b.key === 'sniper' ? 28 : 12), 0);
+      ctx.lineTo(-len - trail, 0);
       ctx.stroke();
       // Shaft
-      ctx.strokeStyle = '#b97834';
-      ctx.lineWidth = heavy ? 2.4 : 1.9;
+      ctx.strokeStyle = '#c48038';
+      ctx.lineWidth = heavy ? 2.6 : 2;
       ctx.beginPath();
       ctx.moveTo(-len, 0);
       ctx.lineTo(0, 0);
       ctx.stroke();
       // Feathers
-      ctx.fillStyle = b.key === 'sniper' ? '#ffd25a' : '#d84232';
+      ctx.fillStyle = b.key === 'sniper' ? '#ffd25a' : b.key === 'akm' ? '#ff9838' : '#de4230';
       ctx.beginPath();
       ctx.moveTo(-len + 2, 0);
-      ctx.lineTo(-len - 4, -3.2);
-      ctx.lineTo(-len + 6, -1.2);
-      ctx.lineTo(-len - 4, 3.2);
+      ctx.lineTo(-len - 5, -3.6);
+      ctx.lineTo(-len + 7, -1.2);
+      ctx.lineTo(-len - 5, 3.6);
       ctx.closePath();
       ctx.fill();
       // Arrowhead
-      ctx.fillStyle = heavy ? '#ffe484' : '#dce4ec';
+      ctx.fillStyle = heavy ? '#ffe888' : '#e6eef6';
       ctx.strokeStyle = '#15171c';
-      ctx.lineWidth = 1;
+      ctx.lineWidth = 1.1;
       ctx.beginPath();
-      ctx.moveTo(5, 0);
-      ctx.lineTo(-3, -3.2);
+      ctx.moveTo(6, 0);
+      ctx.lineTo(-3.5, -3.6);
       ctx.lineTo(-1, 0);
-      ctx.lineTo(-3, 3.2);
+      ctx.lineTo(-3.5, 3.6);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
       ctx.restore();
+      ctx.globalCompositeOperation = 'lighter';
     }
   }
   for (const b of G.beams) {
@@ -1416,29 +1681,26 @@ function drawParticles() {
 
 function drawCorpses() {
   for (const c of G.corpses) {
+    const k = clamp(c.t / 4, 0, 1);
     ctx.save();
-    ctx.globalAlpha = Math.min(1, c.t);
+    ctx.globalAlpha = Math.min(1, c.t * 0.85);
     ctx.translate(c.x, c.y);
     ctx.rotate(c.rot);
-    const g = ctx.createLinearGradient(-9, -10, 9, 10);
-    g.addColorStop(0, shade(c.color, 10));
-    g.addColorStop(1, shade(c.color, -70));
-    ctx.fillStyle = g;
-    rr(-7.5, -9, 15, 18, 4);
-    ctx.fill();
-    ctx.fillStyle = shade(c.color, -50);
+    // Spinning defeated sash-ribbon & dust swirl (no blood, no sci-fi visor)
+    ctx.fillStyle = c.color || '#f4b938';
+    ctx.strokeStyle = '#15171c';
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.arc(0, -15, 7.5, 0, Math.PI * 2);
+    ctx.moveTo(-10, -3);
+    ctx.quadraticCurveTo(0, -8, 10, -2);
+    ctx.quadraticCurveTo(2, 6, -10, 3);
+    ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = '#1e5f7a';
-    ctx.fillRect(1, -17, 6, 4);
-    ctx.fillStyle = '#2c3138';
-    ctx.fillRect(-6, 9, 5, 8);
-    ctx.fillRect(1, 9, 5, 8);
+    ctx.stroke();
     ctx.restore();
-    if (c.t > 3) {
-      ctx.globalAlpha = (c.t - 3) * 0.6;
-      ctx.drawImage(softSprite('90,90,90', '90,90,90'), c.x - 20, c.y - 40, 40, 40);
+    if (c.t > 2.8) {
+      ctx.globalAlpha = ((c.t - 2.8) / 1.2) * 0.55;
+      ctx.drawImage(softSprite('215,195,155', '215,195,155'), c.x - 18 * k, c.y - 26, 36 * k, 36 * k);
       ctx.globalAlpha = 1;
     }
   }
@@ -2420,13 +2682,16 @@ export function drawHero(c2d, w, h, color, t, scene = false) {
   const sc = Math.min(w, h) / (scene ? 128 : 95);
   const bob = scene ? Math.sin(t * 0.8) * 1.2 : Math.sin(t * 2.2) * 3;
   hero.color = color;
+  hero.skin = menuSkin;
+  hero.weapons[0] = { key: (CHAR_PERKS[menuSkin] && CHAR_PERKS[menuSkin].starter) || 'assault', mag: 30, res: 120 };
+  hero.lastShot = -9;
   hero.y = scene ? -8 : -42;
   hero.onGround = scene;
   hero.jetting = false;
   hero.thrust = 0;
   hero.thrustAng = 0;
-  hero.lean = scene ? 0 : Math.sin(t * 0.9) * -0.05;
-  hero.aim = -0.12 + Math.sin(t * 0.7) * 0.08;
+  hero.lean = scene ? Math.sin(t * 1.4) * 0.025 : Math.sin(t * 0.9) * -0.05;
+  hero.aim = -0.1 + Math.sin(t * 1.1) * 0.09;
   ctx.save();
   ctx.translate(w * 0.5, h * (scene ? 0.47 : 0.78));
   ctx.scale(sc, sc);

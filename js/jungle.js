@@ -155,3 +155,59 @@ export function mushrooms(g, x, y, r) {
     g.stroke();
   }
 }
+
+// Trailing banyan/forest roots hanging beneath suspended hanging rocks.
+export function hangingRoot(g, x, y, L, r) {
+  const sway = (r() - 0.5) * 16;
+  g.lineCap = 'round';
+  g.strokeStyle = INK;
+  g.lineWidth = 5;
+  g.beginPath();
+  g.moveTo(x, y);
+  g.quadraticCurveTo(x + sway, y + L * 0.55, x + sway * 0.4, y + L);
+  g.stroke();
+  g.strokeStyle = '#6c5338';
+  g.lineWidth = 2.6;
+  g.stroke();
+}
+
+// Lush broadleaf Ramayana forest tree (banyan / sal canopy) with thick-ink outline.
+export function forestTree(g, x, y, h, r) {
+  const lean = (r() - 0.5) * 18;
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  // Gnarled trunk
+  g.strokeStyle = INK;
+  g.lineWidth = 15;
+  g.beginPath();
+  g.moveTo(x, y);
+  g.quadraticCurveTo(x + lean * 0.35, y - h * 0.5, x + lean, y - h);
+  g.stroke();
+  g.strokeStyle = '#6e4e34';
+  g.lineWidth = 10;
+  g.stroke();
+  g.strokeStyle = '#8a6444';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(x - 2, y - 4);
+  g.quadraticCurveTo(x + lean * 0.35 - 2, y - h * 0.5, x + lean - 2, y - h + 6);
+  g.stroke();
+  // Layered leafy canopy crown
+  const tx = x + lean;
+  const ty = y - h;
+  const puffs = [[-24, 6, 22, '#3d7438'], [24, 6, 22, '#3d7438'], [-14, -10, 26, '#4b8a42'], [14, -10, 25, '#4b8a42'], [0, -18, 28, '#5ea350']];
+  for (const [ox, oy, rad, col] of puffs) {
+    g.fillStyle = col;
+    g.beginPath();
+    g.arc(tx + ox, ty + oy, rad * (0.9 + r() * 0.2), 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = INK;
+    g.lineWidth = 2.2;
+    g.stroke();
+  }
+  // Morning sun rim highlight on upper crown
+  g.fillStyle = 'rgba(255,244,180,0.22)';
+  g.beginPath();
+  g.arc(tx - 5, ty - 26, 15, 0, Math.PI * 2);
+  g.fill();
+}

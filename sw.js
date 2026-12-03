@@ -1,5 +1,5 @@
 // Bump CACHE on every release so clients pick up new files.
-const CACHE = 'bali-v3.35.0';
+const CACHE = 'bali-v3.36.0';
 const ASSETS = [
   './',
   './index.html',
@@ -33,6 +33,9 @@ const ASSETS = [
   './js/mine.js',
   './js/jungle.js',
   './js/temple.js',
+  './js/baoli.js',
+  './js/ocean.js',
+  './js/lanka.js',
   './js/guns.js',
   './js/cloud.js',
   './js/firebase-config.js',
