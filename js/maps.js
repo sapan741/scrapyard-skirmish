@@ -18,6 +18,8 @@ function surfaceBelow(T, x, fromY, hw = 13) {
   return Math.min(surfaceAt(T, x - hw, fromY), surfaceAt(T, x, fromY), surfaceAt(T, x + hw, fromY));
 }
 
+const LIVE = new Set(['torch', 'lamp', 'lantern', 'water', 'flag', 'kite']);
+
 function build(raw) {
   // squash everything vertically by yScale: shapes, planks, spawns, pickups and the map height
   const k = raw.yScale || 1;
@@ -61,6 +63,9 @@ function build(raw) {
     pits: def.pits || [],
     art: def.art || null,
     water: def.water || null,
+    ambience: def.ambience || '',
+    // animated touches drawn live over the art (see drawLive in render.js)
+    live: (def.decor || []).filter((d) => LIVE.has(d.k)).map((d) => ({ ...d })),
     skyTop: def.skyTop || 0,
     structureTop: Math.min(...shapes.filter((s) => !s.carve).map((s) => s.bb[1])),
   };

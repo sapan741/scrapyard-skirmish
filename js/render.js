@@ -7,7 +7,7 @@ import { standings } from './game.js';
 import { trainingView } from './training.js';
 import { catwalk } from './factory.js';
 import { layoutButtons, sticks, STICK_R, isBtnDown, setHudButtons, mouseState, controlLayout, controls, hudBoxes } from './input.js';
-import { drawTerrain } from './terrain.js';
+import { drawTerrain, solidAt } from './terrain.js';
 import { drawGunSprite, drawGunFit, GUN_ART } from './guns.js';
 import { IMG, CHARS, BOT_SKINS, tilePattern, SMOKE_FRAMES } from './sprites.js';
 import { glowSprite, softSprite, scorchSprite, metalPattern, cratePattern, sandbagPattern, hazardPattern, trussPattern, backdrop, solidDeco, hexA, RES } from './art.js';
@@ -177,7 +177,116 @@ function drawGirder(r) {
   ctx.strokeRect(r.x, r.y, r.w, r.h);
 }
 
+// Small live touches over the painted map art: flickering torches and lamps, shimmering
+// water, waving flags and drifting kites (their positions come from the map's decor list).
+const flick = (t, k) => 0.75 + 0.15 * Math.sin(t * 9.1 + k * 3.7) + 0.1 * Math.sin(t * 23.3 + k * 1.3);
+function drawLive(m) {
+  if (!m.live || !m.live.length) return;
+  const t = G.time;
+  ctx.save();
+  for (let i = 0; i < m.live.length; i++) {
+    const d = m.live[i];
+    if (d.k === 'torch') {
+      if (!inView(d.x - 60, d.y - 60, 120, 120)) continue;
+      ctx.globalCompositeOperation = 'lighter';
+      glow('255,170,70', d.x, d.y - 6, 120 * flick(t, i), 0.35 * flick(t * 1.3, i + 1));
+      ctx.globalCompositeOperation = 'source-over';
+      // the flame itself
+      const h = 15 * flick(t * 1.7, i);
+      ctx.fillStyle = '#ffd25a';
+      ctx.beginPath();
+      ctx.moveTo(d.x, d.y - h);
+      ctx.quadraticCurveTo(d.x + 7, d.y - 3, d.x, d.y + 2);
+      ctx.quadraticCurveTo(d.x - 7, d.y - 3, d.x, d.y - h);
+      ctx.fill();
+    } else if (d.k === 'lamp' || d.k === 'lantern') {
+      const y = d.ly != null ? d.ly : (d.ly = d.k === 'lantern' ? ceilY(m, d.x, d.y) + 26 : d.y + 21);
+      if (!inView(d.x - 50, y - 50, 100, 100)) continue;
+      ctx.globalCompositeOperation = 'lighter';
+      glow('255,200,120', d.x, y, 90, 0.18 + 0.08 * flick(t * 0.7, i));
+      ctx.globalCompositeOperation = 'source-over';
+    } else if (d.k === 'water') {
+      if (!inView(d.x0, d.y - 10, d.x1 - d.x0, 140)) continue;
+      ctx.strokeStyle = d.murky ? 'rgba(200,196,140,0.5)' : 'rgba(190,240,235,0.55)';
+      ctx.lineWidth = 2.2;
+      for (let k = 0; k < (d.x1 - d.x0) / 50; k++) {
+        const x = d.x0 + ((k * 53 + t * (14 + (k % 3) * 6)) % (d.x1 - d.x0 - 40));
+        const y = d.y + 18 + ((k * 37) % 90);
+        const a = 0.5 + 0.5 * Math.sin(t * 2 + k);
+        ctx.globalAlpha = a;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + 10, y - 4, x + 20, y);
+        ctx.quadraticCurveTo(x + 30, y + 4, x + 40, y);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    } else if (d.k === 'flag') {
+      const top = d.y - d.h;
+      if (!inView(d.x - 10, top - 10, 70, d.h + 20)) continue;
+      ctx.strokeStyle = '#5a3a20';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(d.x, d.y);
+      ctx.lineTo(d.x, top);
+      ctx.stroke();
+      ctx.fillStyle = '#e8762b';
+      ctx.strokeStyle = '#2b1d14';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(d.x, top + 2);
+      for (let k = 1; k <= 6; k++) ctx.lineTo(d.x + k * 8, top + 2 + Math.sin(t * 5 - k * 0.9 + i) * 2.5 * (k / 6));
+      ctx.lineTo(d.x + 40 + Math.sin(t * 5 + i) * 2, top + 16);
+      for (let k = 6; k >= 0; k--) ctx.lineTo(d.x + k * 8, top + 30 + Math.sin(t * 5 - k * 0.9 + i) * 2.5 * (k / 6));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (d.k === 'kite') {
+      const x = d.x + Math.sin(t * 0.35 + i) * 60;
+      const y = d.y + Math.sin(t * 0.8 + i * 2) * 22;
+      if (!inView(x - 30, y - 30, 60, 120)) continue;
+      const a = Math.sin(t * 1.3 + i) * 0.25;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(a);
+      ctx.fillStyle = d.c;
+      ctx.strokeStyle = '#2b1d14';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -22);
+      ctx.lineTo(18, 0);
+      ctx.lineTo(0, 22);
+      ctx.lineTo(-18, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = d.c;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 22);
+      ctx.quadraticCurveTo(-10 + Math.sin(t * 3) * 6, 36, 0, 48);
+      ctx.quadraticCurveTo(10 - Math.sin(t * 3) * 6, 60, -2, 72);
+      ctx.stroke();
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + 140, y + 200, x + 220, y + 520);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+function ceilY(m, x, y) {
+  let yy = y;
+  while (yy > 0 && !solidAt(m.terrain, x, yy)) yy -= 2;
+  return yy;
+}
+
 function drawPlanks() {
+  if (G.map && G.map.art) return; // painted into the map art
   const city = G.map && G.map.style === 'city';
   const factory = G.map && G.map.style === 'factory';
   for (const r of G.solids) {
@@ -289,6 +398,7 @@ function drawTerrainArena() {
   const hw = cam.vw / 2 + 40;
   const hh = cam.vh / 2 + 40;
   drawTerrain(ctx, m, { x0: cam.x - hw, x1: cam.x + hw, y0: cam.y - hh, y1: cam.y + hh }, makeCanvas, 3);
+  drawLive(m);
   drawPlanks();
   drawHazards(m);
   const sc = scorchSprite();
