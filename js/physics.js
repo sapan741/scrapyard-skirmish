@@ -66,12 +66,14 @@ export const los = (x0, y0, x1, y1) => rayWall(x0, y0, x1 - x0, y1 - y0) >= 0.99
 export function overlapSolid(x, y, w, h) {
   if (!G.map) return false;
   const t = T();
-  if (x < 0 || x + w > t.w || y + h > t.h) return true;
+  if (x < 0 || x + w > t.w) return true;
+  // below the map is solid, except straight down a pit
+  if (y + h > t.h && !(t.pits && t.pits.some((q) => x >= q[0] && x + w <= q[1]))) return true;
   const cs = t.cs;
   const c0 = Math.floor(x / cs);
   const c1 = Math.floor((x + w - 0.001) / cs);
   const r0 = Math.max(0, Math.floor(y / cs));
-  const r1 = Math.floor((y + h - 0.001) / cs);
+  const r1 = Math.min(Math.floor((t.h - 0.001) / cs), Math.floor((y + h - 0.001) / cs));
   for (let r = r0; r <= r1; r++) {
     const row = r * t.cols;
     for (let c = c0; c <= c1; c++) if (t.mask[row + c] === 1) return true;

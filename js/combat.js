@@ -770,6 +770,7 @@ export function handlePickups(s) {
     if (!s.weapons.some((w) => w && w.key === it.key)) { takeWeapon(s, it); return; }
   }
   if (s.bot) {
+    if (s.gunCap != null && WEAPONS[it.key].rank > s.gunCap) return;
     const p = s.weapons[0];
     const pr = p ? WEAPONS[p.key].rank : -1;
     const lowAmmo = p && p.mag === 0 && p.res === 0;

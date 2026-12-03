@@ -8,7 +8,7 @@ import { setContext, renderWorld, renderHUD, renderMenuScene, drawControlsEditor
 import { initUI, showScreen, hideScreens, tickUI, runLoading, renderRewards, currentScreen, editorState, ensureControls } from './ui.js';
 import { profile, applyMatch } from './meta.js';
 import { metalPattern, cratePattern, sandbagPattern, trussPattern, hazardPattern, backdrop, glowSprite, scorchSprite } from './art.js';
-import { warmTerrain } from './terrain.js';
+import { warmTerrain, loadMapArt } from './terrain.js';
 import { loadSprites, spritesReady } from './sprites.js';
 import * as Cloud from './cloud.js';
 import { Music } from './music.js';
@@ -23,7 +23,7 @@ const canvas = $('game');
 const ctx = canvas.getContext('2d');
 setContext(ctx);
 
-const DEFAULTS = { name: 'Player', mode: 'ffa', map: '0', speed: 'normal', bots: '3', skill: '1', color: PLAYER_COLORS[0], skin: 'trooper' };
+const DEFAULTS = { name: 'Player', mode: 'surv', map: '0', speed: 'normal', bots: '3', skill: '1', color: PLAYER_COLORS[0], skin: 'trooper' };
 const settings = Object.assign({}, DEFAULTS, store.get('settings', {}));
 
 // ---------- sizing ----------
@@ -328,6 +328,7 @@ runLoading([
   () => sandbagPattern(ctx),
   () => trussPattern(ctx),
   () => hazardPattern(ctx),
+  () => { MAPS.forEach(loadMapArt); },
   () => backdrop(MAPS[0]),
   () => warmTerrain(MAPS[0], (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }),
   () => { ['255,190,110', '255,150,60', '255,230,190', '120,240,255', '255,200,140'].forEach(glowSprite); },

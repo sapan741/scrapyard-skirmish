@@ -2,6 +2,7 @@
 // Shapes: { pts, carve? }  planks: [x, y, w, h]  spawns/spots: [x, probeY, ...] placed on the first surface below probeY.
 import { makeMask, rasterPoly, solidAt, island, groundPoly, pillar, mirrorPts, prepareTerrain, bboxOf } from './terrain.js';
 import { rng } from './art.js';
+import * as Canyon from './canyon-shape.js';
 
 function surfaceAt(T, x, fromY) {
   let y = Math.max(0, fromY);
@@ -29,6 +30,8 @@ function build(raw) {
     spots: raw.spots.map(([x, y, ...rest]) => [x, sy(y), ...rest]),
   };
   const T = makeMask(def.w, def.h);
+  // pits: columns open below the bottom of the map, so a fall there is a fall out of the world
+  T.pits = def.pits || [];
   const shapes = def.shapes.map((s) => ({ ...s, bb: bboxOf(s.pts) }));
   for (const s of shapes) if (!s.carve && !s.over) rasterPoly(T, s.pts, 1);
   for (const s of shapes) if (s.carve) rasterPoly(T, s.pts, 0);
@@ -50,6 +53,8 @@ function build(raw) {
     // toxic sludge pools [x, y, w, h, dps] and jump pads [x, y, w, power]
     hazards: (def.hazards || []).map(([x, y, w, h, dps]) => ({ x, y, w, h, dps })),
     pads: (def.pads || []).map(([x, y, w, power]) => ({ x, y, w, power })),
+    pits: def.pits || [],
+    art: def.art || null,
     skyTop: def.skyTop || 0,
     structureTop: Math.min(...shapes.filter((s) => !s.carve).map((s) => s.bb[1])),
   };
@@ -125,30 +130,11 @@ const jungle = build({
 });
 
 // ---------- Scrap Canyon: open sky over a mine ----------
-// A wide band of open sky for jetpack fights over a rock mass. The mine below has
-// tall tunnels on three levels, all opening into one big central cavern, and wide
-// shafts from the sky down the middle and both sides. Mirrored.
-const CW = 1400;
-const CH = 1000;
-const cm = CW / 2;
-const CTOP = 360; // top of the rock; the sky above is open air
-const crust = (x) => CTOP + 12 * Math.sin(x / 85) + 8 * Math.sin(x / 37 + 1.3) - (x < 90 || x > CW - 90 ? 26 : 0);
-// soft-edged rectangle for carving tunnels and shafts
-function hole(x0, x1, y0, y1, seed) {
-  const r = rng(seed);
-  const j = () => (r() - 0.5) * 10;
-  const pts = [];
-  for (let x = x0; x < x1; x += 40) pts.push([x, y0 + j()]);
-  for (let y = y0; y < y1; y += 40) pts.push([x1 + j() * 0.6, y]);
-  for (let x = x1; x > x0; x -= 40) pts.push([x, y1 + j()]);
-  for (let y = y1; y > y0; y -= 40) pts.push([x0 + j() * 0.6, y]);
-  return pts;
-}
-const cut = (x0, x1, y0, y1, seed) => ({ pts: hole(x0, x1, y0, y1, seed), carve: true });
-const cutPair = (x0, x1, y0, y1, seed) => [cut(x0, x1, y0, y1, seed), { pts: mirrorPts(hole(x0, x1, y0, y1, seed), CW), carve: true }];
-// a shaft mouth cut clean through the crust to the sky (roof [-1, -1] = no roof anywhere)
-const mouth = (x0, x1) => ({ pts: [[x0, 0], [x1, 0], [x1, CTOP + 70], [x0, CTOP + 70]], carve: true, roof: [-1, -1] });
-
+// Smooth, hand-shaped and not mirrored (see canyon-shape.js, shared with the painted art):
+// open sky with floating rocks, a high cliff on the left with a long sloping tunnel, a
+// lower right side with a cave opening onto the surface, a big central cavern with a
+// ledge, and a deep pit in the cavern floor that drops out of the world.
+const { CW, CH, SHAPES: CS } = Canyon;
 const canyon = build({
   name: 'Scrap Canyon',
   style: 'mine',
@@ -157,39 +143,26 @@ const canyon = build({
   skyTop: 60,
   sky: ['#8fbcd9', '#e2cfae', '#f0e0c6'],
   theme: { desert: true, far: '#d2ae8a', mid: '#bf9673', detail: '#a87e5e', windows: false, vignette: 0.08 },
-  // mine carts on the bottom tunnel rails and crates [x, kind, probeY]
-  props: [[330, 'cart', 860], [CW - 330, 'cart', 860], [300, 'crates', 480], [CW - 300, 'crates', 480]],
+  // painted art layers (2x); without them the map falls back to the drawn style
+  art: { bg: 'assets/maps/canyon-bg.webp', fg: 'assets/maps/canyon-fg.webp', scale: 2 },
+  props: [],
   shapes: [
-    { pts: groundPoly(0, CW, CH + 10, crust) },
-    // three tall tunnel levels
-    cut(120, CW - 120, 440, 560, 3),
-    cut(40, CW - 40, 620, 740, 5),
-    cut(120, CW - 120, 800, 920, 7),
-    // the big central cavern joins all three levels
-    cut(470, CW - 470, 410, 920, 9),
-    // shafts: a wide one from the sky into the cavern, and one down each side
-    mouth(cm - 110, cm + 110),
-    ...cutPair(120, 220, 300, 920, 15),
-    mouth(120, 220), mouth(CW - 220, CW - 120),
-    // short shafts between the side tunnels
-    ...cutPair(340, 420, 520, 640, 17),
-    ...cutPair(260, 340, 700, 820, 19),
+    { pts: CS.body },
+    ...Object.values(CS.holes).map((pts) => ({ pts, carve: true })),
+    ...Object.values(CS.islands).map((pts) => ({ pts, over: true })),
   ],
-  // ledges in the sky for cover and footing during air fights
-  planks: [
-    [230, 240, 150, 14], [CW - 380, 240, 150, 14],
-    [cm - 90, 150, 180, 14],
-    [560, 690, 90, 14], [CW - 650, 690, 90, 14],
-  ],
+  pits: Canyon.PITS,
+  planks: [],
   spawns: [
-    [cm - 300, 0], [cm + 300, 0], [cm, 860],
-    ...[[90, 0], [300, 480], [520, 660], [80, 660], [300, 860], [560, 860]].flatMap(([x, y]) => [[x, y], [CW - x, y]]),
+    [250, 150], [705, 90], [1095, 180],
+    [70, 0], [420, 0], [1000, 0], [1380, 0],
+    [360, 470], [330, 800], [1060, 620], [1060, 820], [560, 850], [870, 850], [1040, 440],
   ],
   spots: [
-    [cm, 120, 'weapon', 'sniper'], [cm, 860, 'weapon', 'rocket'],
-    [350, 480, 'weapon', 'shotgun'], [CW - 350, 480, 'weapon', 'smg'],
-    [420, 860, 'weapon', 'assault'], [CW - 420, 860, 'weapon', 'flamer'],
-    [70, 660, 'health'], [CW - 70, 660, 'health'],
+    [705, 90, 'weapon', 'sniper'], [850, 850, 'weapon', 'rocket'],
+    [440, 500, 'weapon', 'shotgun'], [1120, 620, 'weapon', 'smg'],
+    [260, 800, 'weapon', 'assault'], [1210, 840, 'weapon', 'flamer'],
+    [1080, 440, 'health'], [170, 800, 'health'], [1300, 600, 'health'],
   ],
 });
 

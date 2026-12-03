@@ -86,12 +86,12 @@ function chooseGoal(b, A) {
     let best = null;
     let bd = 900;
     for (const sp of G.spots) {
-      if (sp.kind !== 'weapon' || !sp.active || sp === A.ignore || WEAPONS[sp.key].rank <= rank) continue;
+      if (sp.kind !== 'weapon' || !sp.active || sp === A.ignore || WEAPONS[sp.key].rank <= rank || WEAPONS[sp.key].rank > (b.gunCap ?? 9)) continue;
       const d = Math.hypot(sp.x - c.x, sp.y - c.y);
       if (d < bd) { bd = d; best = sp; }
     }
     for (const dr of G.drops) {
-      if (dr === A.ignore || WEAPONS[dr.key].rank <= rank) continue;
+      if (dr === A.ignore || WEAPONS[dr.key].rank <= rank || WEAPONS[dr.key].rank > (b.gunCap ?? 9)) continue;
       const d = Math.hypot(dr.x - c.x, dr.y - c.y);
       if (d < bd) { bd = d; best = dr; }
     }
@@ -205,6 +205,19 @@ export function botThink(b, dt) {
     if (b.x < hz.x + hz.w && b.x + b.w > hz.x && b.y + b.h > hz.y - 4) {
       jet = true;
       if (mx === 0) mx = b.x + b.w / 2 < hz.x + hz.w / 2 ? -1 : 1;
+    }
+  }
+  // pits: never drop in; hop over one ahead, climb out of one below the rim
+  for (const [px0, px1, ptop] of G.map.pits || []) {
+    const feet = b.y + b.h;
+    // look ahead by the fall speed, so a bot dropping fast starts braking early enough
+    const soon = feet + Math.max(0, b.vy) * 0.5;
+    if (soon < ptop - 70) continue;
+    const over = b.x + b.w > px0 - 4 && b.x < px1 + 4;
+    const ahead = c.x + (mx || Math.sign(b.vx)) * 46 + b.vx * 0.25;
+    if (over || (ahead > px0 - 4 && ahead < px1 + 4)) {
+      jet = b.fuel > 0 && (!A.fuelLock || b.vy > 0 || feet > ptop - 30);
+      if (over) mx = c.x < (px0 + px1) / 2 ? -1 : 1;
     }
   }
   I.mx = mx;

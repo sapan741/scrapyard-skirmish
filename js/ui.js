@@ -149,9 +149,8 @@ function refreshLobby() {
   $('pc-xp').style.width = `${Math.round((L.into / L.need) * 100)}%`;
   document.querySelectorAll('#coin-count, .coin-count').forEach((el) => { el.textContent = P.coins.toLocaleString('en-US'); });
   $('loadout-name').textContent = WEAPONS[P.loadout].name;
-  $('best').textContent = P.survBest ? `Best ${P.survBest}` : 'Endless waves';
   // modes hidden on the home screen, or a lost mode, fall back to Quick Play
-  if (!document.querySelector(`.mode[data-mode="${settings.mode}"]:not([hidden])`)) settings.mode = 'ffa';
+  if (!document.querySelector(`.mode[data-mode="${settings.mode}"]:not([hidden])`)) settings.mode = document.querySelector('.mode[data-mode]:not([hidden])').dataset.mode;
   document.querySelectorAll('.mode').forEach((b) => b.classList.toggle('on', b.dataset.mode === settings.mode));
   const pi = passInfo();
   $('tile-pass-tier').textContent = pi.reached;

@@ -1,5 +1,5 @@
 import { G, cam, view, resetWorld, message } from './state.js';
-import { SPEEDS, ONLINE_SPEED, PHYS, BODY, MATCH, WEAPONS, BOT_NAMES, FFA_COLORS, TEAM_COLORS, SURV_COLOR, SURV_POOL, NADES, NADE_TYPES, BOT_PACE, BOT_JET, RETIRED, zoomOf } from './config.js';
+import { SPEEDS, ONLINE_SPEED, PHYS, BODY, MATCH, WEAPONS, BOT_NAMES, FFA_COLORS, TEAM_COLORS, SURV_COLOR, WAVES, NADES, NADE_TYPES, BOT_PACE, BOT_JET, RETIRED, zoomOf } from './config.js';
 import { MAPS, TRAINING } from './maps.js';
 import { startTraining, updateTraining } from './training.js';
 import { clamp, approach, shuffle, pick, store, lerp } from './util.js';
@@ -87,6 +87,9 @@ function updateSoldier(s, dt) {
   // Jetpack only, no jump: thrust spools up over a fraction of a second, so a take-off
   // from the ground is a smooth lift rather than a hop, and cutting it eases off too.
   s.jetting = false;
+  // running dry in the air: the fall starts gently and builds up to full gravity
+  if (jetIn && s.fuel <= 0 && s.wasJetting && !s.onGround) s.dryT = PHYS.DRY_GLIDE;
+  if (s.onGround || (jetIn && s.fuel > 0)) s.dryT = 0;
   const want = jetIn && s.fuel > 0 ? 1 : 0;
   s.jetPow = approach(s.jetPow || 0, want, dt * (want ? 7 : 10));
   if (want) {
@@ -99,7 +102,16 @@ function updateSoldier(s, dt) {
     s.vy -= PHYS.JET_ACC * k * dt;
     if (s.onGround && s.vy < -40) s.onGround = false;
   }
-  s.vy = clamp(s.vy + PHYS.GRAV * dt, PHYS.MAX_RISE, PHYS.MAX_FALL);
+  let grav = PHYS.GRAV;
+  if (s.dryT > 0) {
+    // gravity ramps from 25% to full over the glide, and the fall speed is held down
+    const k = 1 - s.dryT / PHYS.DRY_GLIDE;
+    grav *= 0.25 + 0.75 * k * k;
+    if (s.vy > 120 + 600 * k) s.vy = 120 + 600 * k;
+    s.dryT = Math.max(0, s.dryT - dt);
+  }
+  s.vy = clamp(s.vy + grav * dt, PHYS.MAX_RISE, PHYS.MAX_FALL);
+  s.wasJetting = s.jetting;
   if (s.jetting) s.fuelWait = PHYS.FUEL_DELAY;
   else {
     s.fuelWait -= dt;
@@ -225,7 +237,7 @@ export function startMatch(settings) {
 function startWave(n) {
   G.wave = n;
   G.soldiers = G.soldiers.filter((s) => s === G.player || s.alive);
-  G.waveQueue = Math.min(3 + Math.floor(n * 1.5), 20);
+  G.waveQueue = WAVES[Math.min(n, WAVES.length) - 1].bots;
   G.spawnT = 1.2;
   G.waveT = 0;
   const p = G.player;
@@ -235,29 +247,32 @@ function startWave(n) {
       for (const w of p.weapons) if (w && w.res >= 0) w.res = Math.max(w.res, WEAPONS[w.key].reserve);
       for (const t of NADE_TYPES) p.nades[t] = Math.min(NADES[t].max, p.nades[t] + 1);
     }
-    if (n % 5 === 1) { p.lives++; message('+1 LIFE', '#7dff9a', 1.6, 22); }
+    if (n === 4) { p.lives++; message('+1 LIFE', '#7dff9a', 1.6, 22); }
     G.score += 250 * (n - 1);
   }
-  message(`WAVE ${n}`, '#ffd25a', 2.2, 36);
+  const W = WAVES[n - 1];
+  message(n === WAVES.length ? `FINAL WAVE  -  ${W.bots} BOTS` : `WAVE ${n} / ${WAVES.length}  -  ${W.bots} BOT${W.bots > 1 ? 'S' : ''}`, '#ffd25a', 2.2, 32);
   Snd.play('wave', 0.9);
 }
 
 function spawnWaveBot() {
   const n = G.wave;
+  const W = WAVES[Math.min(n, WAVES.length) - 1];
   const base = +G.settings.skill;
-  let pool = [];
-  for (const [w, keys] of SURV_POOL) if (n >= w) pool = pool.concat(keys);
+  const used = new Set(G.soldiers.map((s) => s.name));
   const b = makeSoldier({
-    name: pick(BOT_NAMES),
+    name: pick(BOT_NAMES.filter((x) => !used.has(x))) || pick(BOT_NAMES),
     color: SURV_COLOR,
     team: 'X',
     bot: true,
-    skill: clamp(base + Math.floor((n - 1) / 4), 0, 2),
-    maxHp: MATCH.botHp * (1 + Math.min(0.8, (n - 1) * 0.08)),
-    primary: pick(pool),
+    skill: clamp(base + W.skill, 0, 2),
+    maxHp: MATCH.botHp * (1 + (n - 1) * 0.08),
+    primary: pick(W.guns),
   });
+  b.gunCap = W.cap;
   G.soldiers.push(b);
   spawnSoldier(b);
+  b.nades = { frag: W.nades, prox: 0, gas: 0 };
   b.spawnProt = 1;
 }
 
@@ -358,7 +373,8 @@ export function endMatch() {
     const best = store.get('survBest', 0);
     if (G.score > best) store.set('survBest', G.score);
     res.best = Math.max(best, G.score);
-    res.winner = `Reached wave ${G.wave}`;
+    res.won = !!G.won;
+    res.winner = G.won ? 'You win  -  all waves cleared' : `Reached wave ${G.wave} of ${WAVES.length}`;
   }
   if (G.hooks.onEnd) G.hooks.onEnd(res);
 }
@@ -390,6 +406,11 @@ export function update(realDt) {
     if (G.waveQueue > 0) {
       G.spawnT -= realDt;
       if (G.spawnT <= 0 && alive < 6) { spawnWaveBot(); G.waveQueue--; G.spawnT = 1.3; }
+    } else if (alive === 0 && G.wave >= WAVES.length) {
+      G.won = true;
+      G.score += 1000;
+      message('ALL WAVES CLEARED', '#7dff9a', 2.5, 34);
+      G.ending = 2.5;
     } else if (alive === 0) {
       if (G.waveT <= 0) { G.waveT = 3.5; message('WAVE CLEARED', '#7dff9a', 2, 28); }
       G.waveT -= realDt;

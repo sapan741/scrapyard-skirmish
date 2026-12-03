@@ -71,6 +71,7 @@ export function resetWorld() {
   G.time = 0;
   G.teamScore = { A: 0, B: 0 };
   G.wave = 0;
+  G.won = false;
   G.waveQueue = 0;
   G.waveT = 0;
   G.spawnT = 0;

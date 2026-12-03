@@ -1,5 +1,5 @@
 import { G, cam, view } from './state.js';
-import { WEAPONS, NADES, NADE_TYPES, TEAM_COLORS, MATCH, BODY, MELEE, GUN_VIEW, zoomOf } from './config.js';
+import { WEAPONS, NADES, NADE_TYPES, TEAM_COLORS, MATCH, BODY, MELEE, GUN_VIEW, WAVES, zoomOf } from './config.js';
 import { formatTime, clamp } from './util.js';
 import { rayWall, boxPhys } from './physics.js';
 import { curW, shoulder, weaponLabel, jetNozzles, isEnemy, nadeLaunch, nadeToThrow, muzzleOf } from './combat.js';
@@ -1558,6 +1558,29 @@ function drawAimGuide() {
     glow(d.scope ? '255,60,50' : '120,240,255', ex, ey, 14, 0.9);
     ctx.globalCompositeOperation = 'source-over';
   }
+  // four short dashes a little ahead of the gun show where it points
+  const m = muzzleOf(p);
+  const reach = 64 + 3 * 22 + 12;
+  const tw = rayWall(m.x, m.y, dx * reach, dy * reach);
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 4; i++) {
+    const a = 64 + i * 22;
+    const b = a + 12;
+    if (b > reach * tw) break;
+    const x0 = m.x + dx * a;
+    const y0 = m.y + dy * a;
+    const x1 = m.x + dx * b;
+    const y1 = m.y + dy * b;
+    ctx.globalAlpha = 1 - i * 0.12;
+    ctx.strokeStyle = 'rgba(20,24,28,0.6)';
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.lineCap = 'butt';
   if (G.touch) {
     const dist = d.scope ? 360 : 150;
     const x = sh.x + dx * dist;
@@ -1746,7 +1769,7 @@ function drawTopCenter(hud) {
   const { W } = view;
   const B = hudBoxes();
   const T = B.T;
-  const label = G.mode === 'surv' ? `Wave ${G.wave}` : G.mode === 'train' ? 'Training' : formatTime(G.clock);
+  const label = G.mode === 'surv' ? `Wave ${G.wave}/${WAVES.length}` : G.mode === 'train' ? 'Training' : formatTime(G.clock);
   const pw = G.mode === 'surv' || G.mode === 'train' ? 96 : 76;
   // on phones the boxes fill the top centre, so the clock moves to the top-right corner
   const cx = G.touch ? W - view.safe.r - 14 - pw / 2 : W / 2;

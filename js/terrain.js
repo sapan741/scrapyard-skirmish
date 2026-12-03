@@ -42,7 +42,7 @@ export function rasterPoly(T, pts, val) {
 export function solidAt(T, x, y) {
   if (x < 0 || x >= T.w) return true;
   if (y < 0) return false;
-  if (y >= T.h) return true;
+  if (y >= T.h) return !(T.pits && T.pits.some((q) => x >= q[0] && x <= q[1]));
   return T.mask[((y / T.cs) | 0) * T.cols + ((x / T.cs) | 0)] === 1;
 }
 
@@ -924,7 +924,42 @@ function factoryShape(g, s, T, R, r) {
 }
 
 // Draw the visible part of the terrain, creating chunk images on demand.
+// Painted art layers for maps that have them ({ bg, fg, scale }): bg is the back wall of caves,
+// fg the solid rock. Until both images load, the procedural chunks are drawn instead.
+const artCache = new Map();
+export function loadMapArt(map) {
+  if (!map.art || typeof Image === 'undefined') return Promise.resolve(null);
+  let a = artCache.get(map.art);
+  if (!a) {
+    const img = (src) => new Promise((res) => { const i = new Image(); i.decoding = 'async'; i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+    a = { ready: false, bg: null, fg: null };
+    a.done = Promise.all([img(map.art.bg), img(map.art.fg)]).then(([bg, fg]) => { a.bg = bg; a.fg = fg; a.ready = !!(bg && fg); return a; });
+    artCache.set(map.art, a);
+  }
+  return a.done;
+}
+
+function drawArt(ctx, map, view) {
+  const a = artCache.get(map.art);
+  if (!a || !a.ready) return false;
+  const k = map.art.scale || 1;
+  const x0 = Math.max(0, Math.floor(view.x0));
+  const y0 = Math.max(0, Math.floor(view.y0));
+  const x1 = Math.min(map.w, Math.ceil(view.x1));
+  const y1 = Math.min(map.h, Math.ceil(view.y1));
+  if (x1 <= x0 || y1 <= y0) return true;
+  const w = x1 - x0;
+  const h = y1 - y0;
+  ctx.drawImage(a.bg, x0 * k, y0 * k, w * k, h * k, x0, y0, w, h);
+  ctx.drawImage(a.fg, x0 * k, y0 * k, w * k, h * k, x0, y0, w, h);
+  return true;
+}
+
 export function drawTerrain(ctx, map, view, makeCanvas, budget = 2) {
+  if (map.art) {
+    if (drawArt(ctx, map, view)) return budget;
+    loadMapArt(map);
+  }
   const R = map.render;
   const c0 = Math.max(0, Math.floor(view.x0 / CHUNK));
   const c1 = Math.floor(view.x1 / CHUNK);

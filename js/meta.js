@@ -147,6 +147,7 @@ export function applyMatch(res) {
   let won = false;
   if (res.mode === 'ffa') won = res.rows[0] && res.rows[0].you;
   else if (res.mode === 'tdm') won = res.teamScore.A > res.teamScore.B;
+  else if (res.mode === 'surv') won = !!res.won;
   const before = levelInfo().level;
   const xp = 20 + me.kills * 10 + (won ? 50 : 0) + (res.mode === 'surv' ? res.wave * 15 : 0);
   const coins = me.kills * 5 + (won ? 25 : 0) + (res.mode === 'surv' ? res.wave * 10 : 0);
