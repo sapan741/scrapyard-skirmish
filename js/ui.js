@@ -656,8 +656,13 @@ function openMapPick() {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'map-card';
-    b.innerHTML = `<canvas></canvas><b>${escapeHtml(m.name)}</b><small>${MAP_NOTES[i] || ''}</small>`;
-    drawMapThumb(b.querySelector('canvas'), m);
+    // a picture rendered from the real map; the drawn outline is the fallback
+    b.innerHTML = `<img class="map-shot" src="assets/maps/map-${i}.jpg" alt=""><b>${escapeHtml(m.name)}</b><small>${MAP_NOTES[i] || ''}</small>`;
+    b.querySelector('img').addEventListener('error', (e) => {
+      const cv = document.createElement('canvas');
+      drawMapThumb(cv, m);
+      e.target.replaceWith(cv);
+    }, { once: true });
     b.addEventListener('click', () => {
       $('mappick').classList.add('hidden');
       settings.map = String(i);
