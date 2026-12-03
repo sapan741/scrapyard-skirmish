@@ -5,7 +5,7 @@
 //   <key>-far.webp  distant scenery (slow parallax)
 //   <key>-mid.webp  nearer scenery
 // The SVG sources go to tools/maps/out/ for inspection.
-// Run from the repo root: node tools/maps/map-art.mjs [village|jungle|stepwell|goldcity ...]
+// Run from the repo root: node tools/maps/map-art.mjs [village|jungle|stepwell|goldcity|caves ...]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import puppeteer from 'puppeteer-core';
 import sharp from 'sharp';
@@ -15,12 +15,13 @@ import { makeKit, material, interior, D, L, f1, bb, INK, shade, mix } from './pa
 import { PROPS } from './props.mjs';
 import { BACKDROPS } from './backdrops.mjs';
 
-const KEYS = { village: 'Village', jungle: 'Jungle Kingdom', stepwell: 'Stepwell', goldcity: 'Golden City' };
+const KEYS = { village: 'Village', jungle: 'Jungle Kingdom', stepwell: 'Stepwell', goldcity: 'Golden City', caves: 'Waterfall Caves' };
 const PALETTES = {
   village: { grass: ['#5c9a44', '#76b052', '#4a8236'], rim: '#cfe39a', earth: ['#b98b57', '#9a6e44', '#795333'], cave: ['#4e3a2a', '#30241a'], roomWall: '#9b6b45' },
   fort: { grass: ['#9a9a48', '#b4ad55', '#7f7f3a'], rim: '#f3d39d', rock: ['#c98f5e', '#ab6d45', '#82502f'], cave: ['#5a3d2a', '#3b281b'], roomWall: '#a8673e' },
   stepwell: { grass: ['#5c9a44', '#76b052', '#4a8236'], rim: '#cfe39a', earth: ['#b3804f', '#956640', '#744e31'], stone: '#dcbf8a', cave: ['#5c4632', '#3a2c1f'], roomWall: '#9a7a52' },
   jungle: { grass: ['#3f8a3a', '#56a24a', '#2f702c'], rim: '#b9e08a', earth: ['#9a6e46', '#7c5636', '#5d3f27'], rock: ['#8e8b7c', '#757262', '#59574a'], cave: ['#463a2e', '#2a221a'], roomWall: '#8a6a48' },
+  caves: { grass: ['#4f9a3e', '#68b24e', '#3d7f30'], rim: '#c3e48e', rock: ['#8f8c80', '#76736a', '#5b5952'], cave: ['#4c473f', '#302c27'], roomWall: '#7d6a52' },
   goldcity: { grass: ['#6f9a44', '#86b052', '#5a8236'], rim: '#f6e7b8', rock: ['#a89a84', '#8c7f6b', '#6c6252'], cave: ['#4a3d31', '#2e261f'], roomWall: '#a8783e' },
   railyard: { grass: ['#7d9a48', '#94b056', '#66803a'], rim: '#e8e2d2', cave: ['#4a3d31', '#2e261f'], roomWall: '#a08a64' },
 };

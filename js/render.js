@@ -298,13 +298,14 @@ function drawLive(m) {
 
 // the front of a shallow pool's water, drawn over soldiers so they look like they are wading
 function drawPoolFront() {
-  const P = G.map && G.map.pool;
-  if (!P || !inView(P[0], P[2] - 10, P[1] - P[0], P[3] - P[2] + 20)) return;
-  ctx.fillStyle = 'rgba(52,150,160,0.55)';
-  ctx.fillRect(P[0], P[2], P[1] - P[0], P[3] - P[2]);
-  ctx.fillStyle = 'rgba(190,240,235,0.7)';
   const t = G.time;
-  for (let x = P[0]; x < P[1]; x += 24) ctx.fillRect(x + Math.sin(t * 2 + x * 0.05) * 3, P[2] + Math.sin(t * 3 + x * 0.1) * 1.2, 14, 2.4);
+  for (const P of (G.map && G.map.pools) || []) {
+    if (!inView(P[0], P[2] - 10, P[1] - P[0], P[3] - P[2] + 20)) continue;
+    ctx.fillStyle = 'rgba(52,150,160,0.55)';
+    ctx.fillRect(P[0], P[2], P[1] - P[0], P[3] - P[2]);
+    ctx.fillStyle = 'rgba(190,240,235,0.7)';
+    for (let x = P[0]; x < P[1]; x += 24) ctx.fillRect(x + Math.sin(t * 2 + x * 0.05) * 3, P[2] + Math.sin(t * 3 + x * 0.1) * 1.2, 14, 2.4);
+  }
 }
 
 function ceilY(m, x, y) {

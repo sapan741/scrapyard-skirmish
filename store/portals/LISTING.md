@@ -37,7 +37,7 @@ Fly over a sandstone fort, down a deep stepwell, through a village and across a 
 Features:
 - Quick Play waves against bots, from one bot with a pistol up to six
 - Online rooms: create a room and share the code with friends
-- Four maps with an Indian feel: Village, Jungle Kingdom, Stepwell and Golden City
+- Five maps with an Indian feel: Village, Jungle Kingdom, Stepwell, Golden City and Waterfall Caves
 - A short training course that teaches the controls
 - Unlock guns, skins and colours as you level up, plus a daily reward and a battle pass
 - Plays on phones (touch sticks) and computers (keyboard and mouse)

@@ -78,8 +78,7 @@ function updateSoldier(s, dt) {
   setCrouch(s, I.crouch && s.onGround && !jetIn);
 
   // wading through a shallow pool slows you down
-  const P = G.map.pool;
-  const wading = P && s.x + s.w > P[0] && s.x < P[1] && s.y + s.h > P[2] + 4;
+  const wading = (G.map.pools || []).some((P) => s.x + s.w > P[0] && s.x < P[1] && s.y + s.h > P[2] + 4 && s.y < P[3]);
   const pace = (s.bot ? BOT_PACE : 1) * (wading ? 0.55 : 1);
   const max = (s.crouch ? PHYS.CROUCH_MOVE : PHYS.MOVE) * pace;
   const target = mxIn * max;

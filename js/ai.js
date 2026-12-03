@@ -25,7 +25,9 @@ function navGrid(map) {
       if (overlapSolid(x - 12, y - 21, 24, 42)) continue;
       // over a deadly drop: risky (costly) below the rim, closed near the bottom and in water
       const pit = (map.pits || []).find((q) => x >= q[0] - 6 && x <= q[1] + 6);
-      if (pit && (y > pit[2] + 380 || (map.water && y > map.water[2] - 30))) continue;
+      // ...unless a bridge or log spans the drop just below this cell
+      const deck = pit && (map.planks || []).some((p) => x >= p[0] && x <= p[0] + p[2] && p[1] - y > 0 && p[1] - y < 110);
+      if (pit && !deck && (y > pit[2] + 380 || (map.water && y > map.water[2] - 30))) continue;
       free[r * cols + c] = pit && y > pit[2] - 20 ? 2 : 1;
       if (overlapSolid(x - 10, y + 21, 20, NC)) floor[r * cols + c] = 1;
     }
@@ -334,6 +336,9 @@ export function botThink(b, dt) {
     const feet = b.y + b.h;
     const over = b.x + b.w > px0 - 4 && b.x < px1 + 4;
     const ahead = c.x + (mx || Math.sign(b.vx)) * 46 + b.vx * 0.25;
+    // walking on (or onto) a bridge or log across the drop is safe
+    const onDeck = (x) => (G.map.planks || []).some((p) => x >= p[0] - 2 && x <= p[0] + p[2] + 2 && Math.abs(p[1] - feet) < 14);
+    if (b.onGround && (onDeck(c.x) || onDeck(ahead))) continue;
     // standing at the edge of a drop: only step off with enough fuel to fly back
     if (b.onGround && !over && ahead > px0 - 4 && ahead < px1 + 4 && feet < ptop + 10) {
       if (b.fuel < 45 || A.fuelLock) {

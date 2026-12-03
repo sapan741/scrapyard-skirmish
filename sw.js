@@ -1,5 +1,5 @@
 // Bump CACHE on every release so clients pick up new files.
-const CACHE = 'scrapyard-v3.44.0';
+const CACHE = 'scrapyard-v3.45.0';
 const ASSETS = [
   './',
   './index.html',
@@ -18,6 +18,7 @@ const ASSETS = [
   './js/maps/jungle.js',
   './js/maps/stepwell.js',
   './js/maps/goldcity.js',
+  './js/maps/caves.js',
   './js/util.js',
   './js/physics.js',
   './js/audio.js',
@@ -66,6 +67,7 @@ const ASSETS = [
   './assets/maps/map-1.jpg',
   './assets/maps/map-2.jpg',
   './assets/maps/map-3.jpg',
+  './assets/maps/map-4.jpg',
   './assets/maps/village-fg.webp',
   './assets/maps/village-bg.webp',
   './assets/maps/village-far.webp',
@@ -82,6 +84,10 @@ const ASSETS = [
   './assets/maps/goldcity-bg.webp',
   './assets/maps/goldcity-far.webp',
   './assets/maps/goldcity-mid.webp',
+  './assets/maps/caves-fg.webp',
+  './assets/maps/caves-bg.webp',
+  './assets/maps/caves-far.webp',
+  './assets/maps/caves-mid.webp',
   './assets/sprites/fx/smoke_0.png',
   './assets/sprites/fx/smoke_1.png',
   './assets/sprites/fx/smoke_2.png',
