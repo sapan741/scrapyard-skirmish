@@ -74,11 +74,12 @@ export default {
   sky: ['#9cc4de', '#e6dcc4', '#f2e8d4'],
   theme: { vignette: 0.06, far: '#bfc2c2', mid: '#a9b59c' },
   art: { bg: 'assets/maps/railyard-bg.webp', fg: 'assets/maps/railyard-fg.webp', scale: 1.25, far: 'assets/maps/railyard-far.webp', mid: 'assets/maps/railyard-mid.webp' },
+  ambience: 'rail',
   shapes: [...shapes, ...cuts.map((c) => ({ ...c, carve: true, late: true })), ...trainCuts.map((c) => ({ ...c, carve: true, late: true }))],
   // canopy over the platform, the overbridge deck and the catwalk under the water tank
   // the overbridge deck has two gaps where it is under repair, so you can fly up through it
   planks: [[700, 760, 260, 14, 'tin'], [1170, 640, 400, 16, 'steel'], [1700, 640, 420, 16, 'steel'], [2250, 640, 476, 16, 'steel'], [2830, 670, 200, 10, 'steel']],
-  pits: [[0, 110, 960]],
+  pits: [[0, 110, 960, 'the drain']],
   spawns: [
     [124, 880], [250, 880], [420, 880], [420, 740], [420, 400], [900, 880], [900, 700], [1300, 900],
     [1700, 900], [2100, 900], [1500, 800], [1900, 560], [2500, 800], [2600, 900], [2900, 900], [3100, 760], [1200, 1150], [2300, 1150],
@@ -90,6 +91,7 @@ export default {
   ],
   decor: [
     { k: 'abyss', x0: 0, x1: 110, y0: 940, y1: 1200 },
+    { k: 'danger', x: 126, probe: 880 },
     { k: 'rails', x0: 1100, x1: 3240, y: 1000 },
     { k: 'bogies', xs: coachX.map((x) => [x, x + COACH]).concat([[2400, 2640]]), y: 950 },
     { k: 'coachDress', xs: coachX, len: COACH, y0: 846, y1: 950 },

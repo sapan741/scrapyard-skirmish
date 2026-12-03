@@ -1,4 +1,4 @@
-export const VERSION = '3.42.0';
+export const VERSION = '3.43.0';
 
 export const PHYS = {
   GRAV: 1375,
@@ -65,7 +65,9 @@ export const NADE_TYPES = ['frag', 'prox', 'gas'];
 export const BOT_PACE = 0.7;
 // bots get part of the jetpack: this share of the fuel, refilled at this share of the rate
 // (enough to climb after a flying player and fight in the air)
-export const BOT_JET = 0.6;
+// bots burn jetpack fuel faster and refill it slower than players (scale < 1), so they
+// walk between flights instead of hovering all match
+export const BOT_JET = 0.3;
 // how a gun is drawn in the hands: arm pivot below the gameplay shoulder, and size
 // How far each gun's zoom pulls the camera out (1 = no zoom). The scope gun also gets a laser.
 export const zoomOf = (key) => (WEAPONS[key] && WEAPONS[key].zoom) || 1;

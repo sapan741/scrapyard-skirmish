@@ -29,11 +29,11 @@ const shapes = [
   { pts: rect(470, 984, 508, 1074), carve: true, bg: 'mudroom' },
   // two-floor lime-washed house with a window upstairs
   { pts: rect(600, 800, 800, 1072), mat: 'limewash', tag: 'pucca' },
-  { pts: rect(620, 958, 780, 1066), carve: true, bg: 'room' },
-  { pts: rect(592, 974, 626, 1066), carve: true, bg: 'room' },
-  { pts: rect(620, 846, 780, 930), carve: true, bg: 'room' },
-  { pts: rect(774, 862, 808, 924), carve: true, bg: 'room' },
-  { pts: rect(730, 846, 780, 960), carve: true, bg: 'room' },
+  { pts: rect(620, 958, 780, 1066), carve: true, bg: 'limeroom' },
+  { pts: rect(592, 974, 626, 1066), carve: true, bg: 'limeroom' },
+  { pts: rect(620, 846, 780, 930), carve: true, bg: 'limeroom' },
+  { pts: rect(774, 862, 808, 924), carve: true, bg: 'limeroom' },
+  { pts: rect(730, 846, 780, 960), carve: true, bg: 'limeroom' },
   // black water tank on its roof (cover)
   { pts: rect(690, 758, 744, 800), over: true, mat: 'tank' },
   // round hut with a thatched cone roof
@@ -82,9 +82,10 @@ export default {
   sky: ['#8fc0e0', '#d8e6d6', '#eef0dc'],
   theme: { vignette: 0.06, far: '#a8c2b3', mid: '#9cbd7c' },
   art: { bg: 'assets/maps/village-bg.webp', fg: 'assets/maps/village-fg.webp', scale: 1.25, far: 'assets/maps/village-far.webp', mid: 'assets/maps/village-mid.webp' },
+  ambience: 'village',
   shapes,
   planks: [[2118, 680, 204, 10, 'steel']],
-  pits: [[1722, 1798, 1040], [2952, 3000, 960]],
+  pits: [[1722, 1798, 1040, 'the well'], [2952, 3000, 960, 'the gorge']],
   spawns: [
     [60, 950], [360, 900], [360, 1000], [700, 700], [700, 990], [940, 850], [1100, 950], [1280, 700],
     [1500, 900], [1760, 650], [1950, 900], [2220, 450], [2380, 800], [2650, 400], [2650, 800], [2650, 680], [2650, 1000], [2915, 800],
@@ -97,9 +98,11 @@ export default {
   decor: [
     { k: 'abyss', x0: 2930, x1: 3000, y0: 980, y1: 1300 },
     { k: 'abyss', x0: 1722, x1: 1798, y0: 1040, y1: 1300 },
+    { k: 'danger', x: 2918, probe: 850 },
     { k: 'banyanCanopy', x0: 1180, x1: 1880, y0: 470, y1: 790 },
     { k: 'roots', x0: 1240, x1: 1810, branches: [[1236, 1490, 790, 800], [1546, 1812, 742, 740]] },
     { k: 'ladder', x: 506, y0: 920, y1: 1080 },
+    { k: 'ladder', x: 742, y0: 856, y1: 1066, inside: true },
     { k: 'charpai', x: 380, y: 920 },
     { k: 'pots', x: 270, probe: 1000 },
     { k: 'handpump', x: 560, probe: 1000 },

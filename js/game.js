@@ -182,7 +182,14 @@ function updateSoldier(s, dt) {
     }
   }
   handlePickups(s);
-  if (s.y > G.map.h + 200) kill(s, null, 'fall', false);
+  if (s.y > G.map.h + 200) {
+    // name the drop in the kill feed ("Fell into the well")
+    const cx = s.x + s.w / 2;
+    const pit = (G.map.pits || []).find((q) => cx >= q[0] - 20 && cx <= q[1] + 20);
+    s.fellInto = pit && pit[3] ? pit[3] : null;
+    kill(s, null, 'fall', false);
+    if (s === G.player) message(s.fellInto ? `YOU FELL INTO ${s.fellInto.toUpperCase()}` : 'YOU FELL', '#ff8a5c', 2.2, 26);
+  }
 }
 
 // ---------------- Match flow ----------------
@@ -274,7 +281,7 @@ function spawnWaveBot() {
   b.gunCap = W.cap;
   G.soldiers.push(b);
   spawnSoldier(b);
-  b.nades = { frag: W.nades, prox: 0, gas: 0 };
+  b.nades = { frag: 0, prox: 0, gas: 0 };
   b.spawnProt = 1;
 }
 

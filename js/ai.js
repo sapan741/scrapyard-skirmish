@@ -1,9 +1,126 @@
 import { G } from './state.js';
 import { SKILL, WEAPONS, BOT_PACE } from './config.js';
 import { rand, clamp, angDiff, pick } from './util.js';
-import { los } from './physics.js';
+import { los, overlapSolid, pointInSolid } from './physics.js';
 import { isEnemy, center, curW } from './combat.js';
 
+
+// ---------- Navigation grid ----------
+// Open space is split into 36 px cells where a soldier fits. When a goal is behind a wall,
+// bots path-find over this grid (they can fly, so any open neighbour is reachable) and
+// steer to the furthest waypoint they can see, instead of pushing into the wall.
+const NC = 36;
+function navGrid(map) {
+  if (map._nav) return map._nav;
+  const cols = Math.ceil(map.w / NC);
+  const rows = Math.ceil(map.h / NC);
+  const free = new Uint8Array(cols * rows);
+  // floor[i]: a soldier in this cell would be standing on (or just above) solid ground
+  const floor = new Uint8Array(cols * rows);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = c * NC + NC / 2;
+      const y = r * NC + NC / 2;
+      if (y < 24) continue;
+      if (overlapSolid(x - 12, y - 21, 24, 42)) continue;
+      // over a deadly drop: risky (costly) below the rim, closed near the bottom and in water
+      const pit = (map.pits || []).find((q) => x >= q[0] - 6 && x <= q[1] + 6);
+      if (pit && (y > pit[2] + 380 || (map.water && y > map.water[2] - 30))) continue;
+      free[r * cols + c] = pit && y > pit[2] - 20 ? 2 : 1;
+      if (overlapSolid(x - 10, y + 21, 20, NC)) floor[r * cols + c] = 1;
+    }
+  }
+  map._nav = { cols, rows, free, floor };
+  return map._nav;
+}
+
+function navCell(N, x, y) {
+  const c0 = Math.floor(x / NC);
+  const r0 = Math.floor(y / NC);
+  for (let rad = 0; rad <= 2; rad++) {
+    for (let dr = -rad; dr <= rad; dr++) {
+      for (let dc = -rad; dc <= rad; dc++) {
+        if (Math.max(Math.abs(dr), Math.abs(dc)) !== rad) continue;
+        const r = r0 + dr;
+        const c = c0 + dc;
+        if (r >= 0 && c >= 0 && r < N.rows && c < N.cols && N.free[r * N.cols + c]) return r * N.cols + c;
+      }
+    }
+  }
+  return -1;
+}
+
+// A* over the grid; returns cell indices from start to goal, or null.
+function navPath(N, s, g) {
+  const { cols, free } = N;
+  const n = free.length;
+  const gs = new Float32Array(n).fill(1e9);
+  const from = new Int32Array(n).fill(-1);
+  const closed = new Uint8Array(n);
+  const gr = Math.floor(g / cols);
+  const gc = g % cols;
+  const h = (i) => { const dr = Math.abs(Math.floor(i / cols) - gr); const dc = Math.abs((i % cols) - gc); return Math.max(dr, dc) + 0.41 * Math.min(dr, dc); };
+  const heap = [[h(s), s]];
+  gs[s] = 0;
+  let steps = 0;
+  while (heap.length && steps++ < 6000) {
+    // pop min
+    let bi = 0;
+    for (let k = 1; k < heap.length; k++) if (heap[k][0] < heap[bi][0]) bi = k;
+    const [, cur] = heap[bi];
+    heap[bi] = heap[heap.length - 1];
+    heap.pop();
+    if (closed[cur]) continue;
+    if (cur === g) {
+      const path = [];
+      for (let i = g; i !== -1; i = from[i]) path.push(i);
+      return path.reverse();
+    }
+    closed[cur] = 1;
+    const r = Math.floor(cur / cols);
+    const c = cur % cols;
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (!dr && !dc) continue;
+        const rr = r + dr;
+        const cc = c + dc;
+        if (rr < 0 || cc < 0 || rr >= N.rows || cc >= cols) continue;
+        const ni = rr * cols + cc;
+        if (!free[ni] || closed[ni]) continue;
+        if (dr && dc && (!free[r * cols + cc] || !free[rr * cols + c])) continue;
+        // walking along a floor is cheaper than flying, so routes hug the ground
+        const ng = gs[cur] + (dr && dc ? 1.41 : 1) + (dr < 0 ? 0.8 : 0) + (N.floor[ni] ? 0 : 2) + (free[ni] === 2 ? 3 : 0);
+        if (ng < gs[ni]) { gs[ni] = ng; from[ni] = cur; heap.push([ng + h(ni), ni]); }
+      }
+    }
+  }
+  return null;
+}
+
+// clear for a whole body moving in a straight line (head, middle and feet)
+function bodyClear(b, x, y) {
+  const c = center(b);
+  return los(c.x, b.y + 4, x, y - 17) && los(c.x, c.y, x, y) && los(c.x, b.y + b.h - 4, x, y + 17);
+}
+
+function navNext(b, gx, gy) {
+  const N = navGrid(G.map);
+  const c = center(b);
+  const s = navCell(N, c.x, c.y);
+  const g = navCell(N, gx, gy);
+  if (s < 0 || g < 0 || s === g) return null;
+  const path = navPath(N, s, g);
+  if (!path || path.length < 2) return null;
+  // the furthest waypoint (within a few steps) the bot can move to in a straight line
+  let pick = path[1];
+  for (let k = Math.min(path.length - 1, 9); k >= 1; k--) {
+    const i = path[k];
+    const x = (i % N.cols) * NC + NC / 2;
+    const y = Math.floor(i / N.cols) * NC + NC / 2;
+    if (bodyClear(b, x, y)) { pick = i; break; }
+  }
+  return { x: (pick % N.cols) * NC + NC / 2, y: Math.floor(pick / N.cols) * NC + NC / 2, floor: !!N.floor[pick] };
+}
 
 // Navigation over natural terrain, computed a few times per second and cached on the bot.
 function clearColumn(x, y0, y1) {
@@ -43,6 +160,12 @@ function findDrop(b, gx) {
 
 function planRoute(b, A, gx, gy) {
   const c = center(b);
+  // goal hidden behind terrain: follow the navigation grid around it
+  if (!G.noNav && !bodyClear(b, gx, gy)) {
+    const wp = navNext(b, gx, gy);
+    // jet only to go up, or to hold height across a gap with no floor under the waypoint
+    if (wp) return { tx: wp.x, ty: wp.y, jet: wp.y < c.y - 20 || (!b.onGround && !wp.floor && wp.y < c.y + 40), nav: true };
+  }
   const dy = gy - c.y;
   if (dy < -60) {
     if (clearColumn(c.x, b.y - 4, gy)) return { tx: gx, jet: true };
@@ -78,37 +201,27 @@ function chooseGoal(b, A) {
     }
     if (best) { setItem(A, best); return; }
   }
-  // Weak weapon: grab something better nearby.
-  const p = b.weapons[0];
-  const rank = p ? WEAPONS[p.key].rank : -1;
-  const empty = p && p.mag === 0 && p.res === 0;
-  if (rank <= 2 || empty) {
-    let best = null;
-    let bd = 900;
-    for (const sp of G.spots) {
-      if (sp.kind !== 'weapon' || !sp.active || sp === A.ignore || WEAPONS[sp.key].rank <= rank || WEAPONS[sp.key].rank > (b.gunCap ?? 9)) continue;
-      const d = Math.hypot(sp.x - c.x, sp.y - c.y);
-      if (d < bd) { bd = d; best = sp; }
-    }
-    for (const dr of G.drops) {
-      if (dr === A.ignore || WEAPONS[dr.key].rank <= rank || WEAPONS[dr.key].rank > (b.gunCap ?? 9)) continue;
-      const d = Math.hypot(dr.x - c.x, dr.y - c.y);
-      if (d < bd) { bd = d; best = dr; }
-    }
-    if (best && !(A.target && A.vis && Math.hypot(A.target.x - b.x, A.target.y - b.y) < 350)) {
-      setItem(A, best);
-      return;
-    }
-  }
+  // Bots keep the gun they spawn with (no weapon pickups); ammo boxes still refill it.
   if (A.target) {
     A.mode = 'hunt';
-    A.goalX = A.target.x + A.target.w / 2;
-    A.goalY = A.target.y + A.target.h / 2;
+    const T = A.target;
+    A.goalX = T.x + T.w / 2;
+    A.goalY = T.y + T.h / 2;
+    // an enemy in the air: head for the ground under it (and shoot up once it is in sight)
+    // rather than chasing it through the sky
+    if (!T.onGround) {
+      let y = T.y + T.h;
+      const lim = Math.min(G.map.h, y + 500);
+      while (y < lim && !pointInSolid(A.goalX, y)) y += 8;
+      if (y < lim) A.goalY = y - 22;
+    }
     return;
   }
   A.mode = 'wander';
   if (A.wanderT <= 0 || Math.abs(A.goalX - c.x) < 40) {
-    const sp = pick(G.map.spawns);
+    // mostly wander to places at about the bot's own height, so it walks more than it flies
+    const level = G.map.spawns.filter((p) => Math.abs(p.y - (b.y + b.h)) < 140);
+    const sp = level.length && Math.random() < 0.8 ? pick(level) : pick(G.map.spawns);
     A.goalX = sp.x;
     A.goalY = sp.y - 20;
     A.wanderT = rand(4, 8);
@@ -173,9 +286,11 @@ export function botThink(b, dt) {
     }
     // climb to fight a target that is above or flying: hold roughly its height,
     // with a gap so the bot does not bob on the threshold
+    // climb only for a target clearly above (on a ledge, or flying high); otherwise fight
+    // from the ground and let the jetpack rest
     const above = b.y - T.y;
-    if (above > 90 || (!T.onGround && above > 30)) A.climb = true;
-    else if (above < -10) A.climb = false;
+    if (above > 150 || (!T.onGround && above > 130)) A.climb = true;
+    else if (above < 40) A.climb = false;
     if (A.climb) jet = true;
     if (A.dodgeT > 0) jet = true;
   } else {
@@ -183,6 +298,13 @@ export function botThink(b, dt) {
     const dxr = R.tx - c.x;
     mx = Math.abs(dxr) > 12 ? Math.sign(dxr) : 0;
     jet = R.jet === 'near' ? Math.abs(dxr) < 26 || (!b.onGround && Math.abs(dxr) < 70) : !!R.jet;
+    // the next waypoint is straight below but we are standing on something: step off its edge
+    if (R.nav && mx === 0 && !jet && b.onGround && R.ty > c.y + 30) {
+      const feet = b.y + b.h + 4;
+      const openR = !pointInSolid(c.x + 18, feet);
+      const openL = !pointInSolid(c.x - 18, feet);
+      mx = openR ? 1 : openL ? -1 : (A.stepDir || (A.stepDir = Math.random() < 0.5 ? -1 : 1));
+    }
     if (jet && b.hitCeil && A.sideT <= 0) { A.sideT = 1.5; A.sideDir = Math.random() < 0.5 ? -1 : 1; }
     if (A.sideT > 0) mx = A.sideDir;
   }
@@ -196,7 +318,7 @@ export function botThink(b, dt) {
   if (mx !== 0) {
     if (Math.abs(b.x - A.lastX) > 4) { A.lastX = b.x; A.stuckT = 0; }
     else A.stuckT += dt;
-    if (b.hitWall === Math.sign(mx) || A.stuckT > 0.6) jet = !A.fuelLock;
+    if (b.hitWall === Math.sign(mx) || A.stuckT > 1.1) jet = !A.fuelLock;
     if (A.stuckT > 1.8) { A.sideT = 1.4; A.sideDir = -Math.sign(mx); A.stuckT = 0; }
   } else A.stuckT = 0;
 
@@ -214,15 +336,30 @@ export function botThink(b, dt) {
     const ahead = c.x + (mx || Math.sign(b.vx)) * 46 + b.vx * 0.25;
     // standing at the edge of a drop: only step off with enough fuel to fly back
     if (b.onGround && !over && ahead > px0 - 4 && ahead < px1 + 4 && feet < ptop + 10) {
-      if (b.fuel < 45 || A.fuelLock) mx = 0;
-      else jet = true;
+      if (b.fuel < 45 || A.fuelLock) {
+        // not enough fuel to fly across: back off from the edge for a bit, come back later
+        const away = c.x < (px0 + px1) / 2 ? -1 : 1;
+        mx = away;
+        A.sideT = 1.2;
+        A.sideDir = away;
+      } else jet = true;
     }
     // look ahead by the fall speed, so a bot dropping fast starts braking early enough
     const soon = feet + Math.max(0, b.vy) * 0.5;
     if (soon < ptop - 70) continue;
     if (over || (ahead > px0 - 4 && ahead < px1 + 4)) {
-      jet = b.fuel > 0 && (!A.fuelLock || b.vy > 0 || feet > ptop - 30);
-      if (over) mx = c.x < (px0 + px1) / 2 ? -1 : 1;
+      // in the air over the drop: keep flying; standing on its lip: just step away from it
+      if (!b.onGround) {
+        // a floor within reach just past the edge: drop onto it rather than burn the last fuel
+        const lx = c.x + (c.x < (px0 + px1) / 2 ? -1 : 1) * 30;
+        let land = false;
+        if (b.fuel < 45 || A.fuelLock) for (let yy = feet + 4; yy < feet + 170; yy += 6) if (pointInSolid(lx, yy)) { land = true; break; }
+        jet = b.fuel > 0 && !land && (!A.fuelLock || b.vy > 0 || feet > ptop - 30);
+      }
+      // on the lip with plenty of fuel it may take off across; otherwise back away
+      const canFly = b.onGround && b.fuel >= 45 && !A.fuelLock;
+      if (over && !canFly) mx = c.x < (px0 + px1) / 2 ? -1 : 1;
+      if (over && canFly && jet === false && mx !== 0) jet = true;
     }
   }
   I.mx = mx;
@@ -247,7 +384,7 @@ export function botThink(b, dt) {
     if (A.burstT <= -sk.pause) A.burstT = sk.burst * (0.7 + Math.random() * 0.6);
     const inBurst = A.burstT > 0;
     I.fire = ready && inBurst && !tooCloseForRocket && Math.abs(angDiff(b.aim, desired)) < 0.3 && dist < def.range;
-    if (ready && b.nadeCD <= 0 && dist > 160 && dist < 480 && Math.random() < sk.nade * dt) I.nade = true;
+    // bots do not throw grenades
     if (I.fire && def.proj !== 'flame' && dist < 300 && Math.random() < 0.3 * dt) I.crouch = b.onGround;
   } else {
     I.fire = false;
@@ -256,7 +393,7 @@ export function botThink(b, dt) {
     if (w && w.mag < def.mag * 0.5 && w.res !== 0 && b.reloadT <= 0) I.reload = true;
   }
 
-  if (G.time - b.lastHurt < 0.15 && A.dodgeT <= 0 && Math.random() < 0.08) A.dodgeT = rand(0.3, 0.7);
+  if (G.time - b.lastHurt < 0.15 && A.dodgeT <= 0 && Math.random() < 0.03) A.dodgeT = rand(0.2, 0.4);
 
   if (w && w.mag === 0 && w.res === 0) {
     const other = b.weapons[1 - b.cur];

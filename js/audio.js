@@ -176,15 +176,109 @@ export const Snd = {
     this.jet.low.frequency.setTargetAtTime(45 + 25 * k, t, 0.1);
   },
 
-  // Wind and birds while a match is running.
+  // Wind and a few background sounds while a match is running, chosen by the map:
+  // village koels and sparrows, a hawk over the fort, drips and pigeons in the stepwell,
+  // crows, a station chime and a distant train horn at the rail yard.
   setAmbience(on, dt = 0) {
     if (!this.amb) return;
-    this.amb.g.gain.setTargetAtTime(on && !this.muted ? 0.05 : 0, this.ac.currentTime, 0.5);
+    const kind = (G.map && G.map.ambience) || '';
+    const wind = { fort: 0.08, stepwell: 0.03, village: 0.045, rail: 0.035 }[kind] ?? 0.05;
+    this.amb.g.gain.setTargetAtTime(on && !this.muted ? wind : 0, this.ac.currentTime, 0.5);
     if (!on || this.muted) return;
-    this.birdT -= dt;
-    if (this.birdT <= 0) {
-      this.birdT = 3 + Math.random() * 6;
-      try { this.bird((Math.random() - 0.5) * 1.6); } catch (e) { /* ignore */ }
+    const T = this.ambT || (this.ambT = { a: 2, b: 8 });
+    T.a -= dt;
+    T.b -= dt;
+    const pan = () => (Math.random() - 0.5) * 1.6;
+    try {
+      if (T.a <= 0) {
+        if (kind === 'village') { T.a = 3 + Math.random() * 5; if (Math.random() < 0.45) this.koel(pan()); else this.bird(pan()); }
+        else if (kind === 'fort') { T.a = 5 + Math.random() * 8; if (Math.random() < 0.4) this.hawk(pan()); else this.bird(pan()); }
+        else if (kind === 'stepwell') { T.a = 1.2 + Math.random() * 3; this.drip(pan()); }
+        else if (kind === 'rail') { T.a = 4 + Math.random() * 6; this.crow(pan()); }
+        else { T.a = 3 + Math.random() * 6; this.bird(pan()); }
+      }
+      if (T.b <= 0) {
+        if (kind === 'stepwell') { T.b = 9 + Math.random() * 10; this.pigeon(pan()); }
+        else if (kind === 'rail') { T.b = 22 + Math.random() * 25; if (Math.random() < 0.5) this.chime(); else this.horn(pan()); }
+        else T.b = 30;
+      }
+    } catch (e) { /* ambience is optional */ }
+  },
+
+  // a koel: a rising two-note call, repeated a little higher each time
+  koel(pan) {
+    const t = this.ac.currentTime;
+    const out = this.out(pan, 0.5);
+    const n = 2 + ((Math.random() * 2) | 0);
+    for (let i = 0; i < n; i++) {
+      const st = t + i * 0.62;
+      const b = 640 + i * 70;
+      this.tone(out, 'sine', b, b * 1.35, 0.045, 0.2, st);
+      this.tone(out, 'sine', b * 1.3, b * 1.62, 0.05, 0.3, st + 0.22);
+    }
+  },
+  // a kite or hawk circling high: a long falling whistle
+  hawk(pan) {
+    const t = this.ac.currentTime;
+    const out = this.out(pan, 0.6);
+    this.tone(out, 'sine', 2900, 2500, 0.03, 0.12, t);
+    this.tone(out, 'sine', 2600, 1700, 0.035, 0.7, t + 0.13);
+  },
+  drip(pan) {
+    const t = this.ac.currentTime;
+    const out = this.out(pan, 0.9);
+    const f = 900 + Math.random() * 700;
+    this.tone(out, 'sine', f, f * 0.45, 0.05, 0.07, t);
+    if (Math.random() < 0.4) this.tone(out, 'sine', f * 1.3, f * 0.6, 0.03, 0.05, t + 0.09);
+  },
+  pigeon(pan) {
+    const t = this.ac.currentTime;
+    const out = this.out(pan, 0.5);
+    this.tone(out, 'sine', 430, 400, 0.05, 0.22, t);
+    this.tone(out, 'sine', 470, 360, 0.06, 0.4, t + 0.26);
+    this.tone(out, 'sine', 410, 380, 0.04, 0.22, t + 0.75);
+  },
+  crow(pan) {
+    const t = this.ac.currentTime;
+    const out = this.out(pan, 0.35);
+    const n = 1 + ((Math.random() * 3) | 0);
+    for (let i = 0; i < n; i++) {
+      const st = t + i * 0.34;
+      this.tone(out, 'sawtooth', 640, 520, 0.02, 0.2, st);
+      this.noiseHit(out, 'bandpass', 1300, 0.04, 0.2, st, 2.5);
+    }
+  },
+  // a station chime: three soft bell notes
+  chime() {
+    const t = this.ac.currentTime;
+    const out = this.out(0, 0.7);
+    [[784, 0], [659, 0.42], [523, 0.84]].forEach(([f, d]) => {
+      this.tone(out, 'sine', f, f * 0.995, 0.045, 1.1, t + d);
+      this.tone(out, 'sine', f * 2.76, f * 2.7, 0.01, 0.4, t + d);
+    });
+  },
+  // a distant two-tone train horn with a soft swell
+  horn(pan) {
+    const ac = this.ac;
+    const t = ac.currentTime;
+    const out = this.out(pan, 0.7);
+    const lp = ac.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 900;
+    lp.connect(out);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.03, t + 0.25);
+    g.gain.setValueAtTime(0.03, t + 1.3);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.8);
+    g.connect(lp);
+    for (const f of [233, 294]) {
+      const o = ac.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = f;
+      o.connect(g);
+      o.start(t);
+      o.stop(t + 1.9);
     }
   },
 

@@ -31,6 +31,13 @@ function foliage(K, cx, cy, rx, ry, cols, n = 14) {
 
 export const PROPS = {
   // darkness filling a deadly drop, so it reads as bottomless
+  // a warning board on a post next to a deadly drop
+  danger(K, d) {
+    const y = d.y != null ? d.y : K.floorBelow(d.x, d.probe);
+    const t = d.text || 'DANGER';
+    const w = 14 + t.length * 11;
+    return { bg: `<path d="M${d.x} ${y + 2} L${d.x} ${y - 70}" stroke="#5a3a20" stroke-width="5"/><rect x="${f1(d.x - w / 2)}" y="${y - 96}" width="${w}" height="30" rx="3" fill="#d9322a" ${ink(2.2)}/><rect x="${f1(d.x - w / 2 + 4)}" y="${y - 92}" width="${w - 8}" height="22" rx="2" fill="none" stroke="#ffffff" stroke-width="1.6"/><text x="${d.x}" y="${y - 75}" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="15" text-anchor="middle" fill="#ffffff">${t}</text>` };
+  },
   abyss(K, d) {
     const g = K.id('ab');
     K.defs.push(`<linearGradient id="${g}" gradientUnits="userSpaceOnUse" x1="0" y1="${d.y0}" x2="0" y2="${d.y1}"><stop offset="0" stop-color="#1a0f08" stop-opacity="0"/><stop offset="0.45" stop-color="#1a0f08" stop-opacity="0.75"/><stop offset="1" stop-color="#0a0604" stop-opacity="1"/></linearGradient>`);
@@ -125,10 +132,8 @@ export const PROPS = {
     s += '</g>';
     return { fg: s };
   },
-  flag(K, d) {
-    const top = d.y - d.h;
-    return { bg: `<path d="M${d.x} ${d.y} L${d.x} ${top}" stroke="#5a3a20" stroke-width="4"/><path d="M${d.x} ${top + 2} Q${d.x + 26} ${top + 6} ${d.x + 48} ${top + 2} L${d.x + 40} ${top + 16} L${d.x + 48} ${top + 30} Q${d.x + 26} ${top + 26} ${d.x} ${top + 30} Z" fill="#e8762b" ${ink(1.8)}/>` };
-  },
+  // flags and kites are drawn live by the game (render.js drawLive)
+  flag() { return {}; },
   bridgeRopes(K, d) {
     const sag = 14;
     const m = (d.x0 + d.x1) / 2;
@@ -143,7 +148,7 @@ export const PROPS = {
   },
   torch(K, d) {
     const g = glowDef(K, '#ffb54a');
-    return { bg: `<circle cx="${d.x}" cy="${d.y}" r="70" fill="url(#${g})"/><path d="M${d.x - 3} ${d.y + 22} L${d.x + 3} ${d.y + 22} L${d.x + 5} ${d.y} L${d.x - 5} ${d.y} Z" fill="#5a3a20" ${ink(1.4)}/><path d="M${d.x} ${d.y - 16} Q${d.x + 8} ${d.y - 4} ${d.x} ${d.y + 2} Q${d.x - 8} ${d.y - 4} ${d.x} ${d.y - 16} Z" fill="#ffcf5c" stroke="#e07a22" stroke-width="1.6"/>` };
+    return { bg: `<circle cx="${d.x}" cy="${d.y}" r="70" fill="url(#${g})"/><path d="M${d.x - 3} ${d.y + 22} L${d.x + 3} ${d.y + 22} L${d.x + 5} ${d.y} L${d.x - 5} ${d.y} Z" fill="#5a3a20" ${ink(1.4)}/><rect x="${d.x - 7}" y="${d.y - 2}" width="14" height="5" fill="#3a2a1a"/>` };
   },
   lamp(K, d) {
     const g = glowDef(K, '#ffd58a');
@@ -185,7 +190,7 @@ export const PROPS = {
     let s = '';
     for (let x = d.x0 + K.rr(20, 80); x < d.x1; x += K.rr(90, 220)) {
       const y = K.floorBelow(x | 0, 0);
-      if (y > 3000 || K.solid(x, y - 20)) continue;
+      if (y > 3000 || K.solid(x, y - 20) || (K.natural && !K.natural(x, y + 4))) continue;
       // open sky above only (no shrubs inside rooms)
       let open = true;
       for (let yy = y - 6; yy > 0; yy -= 10) if (K.solid(x, yy)) { open = false; break; }
@@ -310,7 +315,7 @@ export const PROPS = {
     let s = '';
     for (let x = d.x0 + 6; x < d.x1; x += 9) {
       const y = K.floorBelow(x | 0, 0);
-      if (y > 3000) continue;
+      if (y > 3000 || (K.natural && !K.natural(x, y + 4))) continue;
       const h = K.rr(26, 40);
       s += `<path d="M${x} ${y + 2} Q${f1(x + K.rr(-3, 3))} ${f1(y - h / 2)} ${f1(x + K.rr(-4, 4))} ${f1(y - h)}" fill="none" stroke="${d.kind === 'mustard' ? '#6f8f3a' : '#a89a48'}" stroke-width="2"/>`;
       s += d.kind === 'mustard' ? `<circle cx="${f1(x)}" cy="${f1(y - h)}" r="4.5" fill="#f2cf2c"/>` : `<ellipse cx="${f1(x)}" cy="${f1(y - h)}" rx="2.6" ry="7" fill="#d8b856"/>`;
@@ -327,9 +332,7 @@ export const PROPS = {
     s += `<path d="M${d.x0} ${y0 - 30} L${d.x1} ${y0 - 30} M${d.x0} ${y0 - 14} L${d.x1} ${y0 - 14}" stroke="#8a6a3c" stroke-width="3"/>`;
     return { bg: s };
   },
-  kite(K, d) {
-    return { bg: `<path d="M${d.x} ${d.y - 22} L${d.x + 18} ${d.y} L${d.x} ${d.y + 22} L${d.x - 18} ${d.y} Z" fill="${d.c}" ${ink(1.6)}/><path d="M${d.x} ${d.y - 22} L${d.x} ${d.y + 22} M${d.x - 18} ${d.y} L${d.x + 18} ${d.y}" stroke="${shade(d.c, -0.3)}" stroke-width="1.2"/><path d="M${d.x} ${d.y + 22} q-10 14 0 26 q10 12 -2 24" fill="none" stroke="${d.c}" stroke-width="2"/><path d="M${d.x} ${d.y} Q${d.x + 140} ${d.y + 200} ${d.x + 220} ${d.y + 520}" fill="none" stroke="#ffffff" stroke-width="1" opacity="0.6"/>` };
-  },
+  kite() { return {}; },
   // ---------------------------------------------------------------- rail yard
   rails(K, d) {
     let s = '';

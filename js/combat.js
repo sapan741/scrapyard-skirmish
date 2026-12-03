@@ -137,7 +137,8 @@ export function spawnSoldier(s) {
   giveWeapon(s, 0, starterFor(s));
   giveWeapon(s, 1, 'pistol');
   s.cur = 0;
-  s.nades = { frag: 2, prox: 1, gas: 1 };
+  // bots carry no grenades
+  s.nades = s.bot ? { frag: 0, prox: 0, gas: 0 } : { frag: 2, prox: 1, gas: 1 };
   s.aim = s.x < G.map.w / 2 ? 0 : Math.PI;
   s.facing = Math.cos(s.aim) >= 0 ? 1 : -1;
   if (s.ai) { s.ai.target = null; s.ai.seeSince = -1; s.ai.stuckT = 0; s.ai.lastX = s.x; }
@@ -362,7 +363,7 @@ export function kill(v, a, key, head) {
   } else if (G.mode === 'ffa') {
     v.kills = Math.max(0, v.kills - 1);
   }
-  G.feed.push({ aid: a ? a.id : 0, vid: v.id, a: realKill ? a.name : null, ac: realKill ? a.color : null, v: v.name, vc: v.color, w: weaponLabel(key), k: key, head, t: 6 });
+  G.feed.push({ aid: a ? a.id : 0, vid: v.id, a: realKill ? a.name : null, ac: realKill ? a.color : null, v: v.name, vc: v.color, w: key === 'fall' && v.fellInto ? `Fell into ${v.fellInto}` : weaponLabel(key), k: key, head, t: 6 });
   if (G.feed.length > 6) G.feed.shift();
 
   const pw = v.weapons[0];
@@ -710,9 +711,10 @@ export function takeWeapon(s, it) {
   const mag = isSpot ? def.mag : it.mag;
   const res = isSpot ? def.reserve : it.res;
   const same = s.weapons.findIndex((w) => w && w.key === key);
+  let added = 0;
   if (same >= 0) {
     const w = s.weapons[same];
-    if (w.res >= 0) w.res = Math.min(w.res + mag + Math.max(0, res), def.reserve * 2);
+    if (w.res >= 0) { const before = w.res; w.res = Math.min(w.res + mag + Math.max(0, res), def.reserve * 2); added = w.res - before; }
   } else {
     const slot = s.weapons[0] == null ? 0 : s.weapons[1] == null ? 1 : s.cur;
     const old = s.weapons[slot];
@@ -732,7 +734,7 @@ export function takeWeapon(s, it) {
   }
   if (s === G.player) {
     Snd.play('pickup', 0.9);
-    message(def.name.toUpperCase(), '#bfe9ff', 0.9, 20);
+    message(same >= 0 ? `+${added} ${def.name.toUpperCase()} AMMO` : def.name.toUpperCase(), same >= 0 ? '#ffe08a' : '#bfe9ff', 0.9, 20);
   }
 }
 
@@ -757,7 +759,7 @@ export function handlePickups(s) {
       if (s === G.player) { Snd.play('health', 0.9); message(`+${heal} HP`, '#7dff9a', 0.9, 20); }
     } else if (sp.kind === 'ammo' && needsAmmo(s)) {
       for (const w of s.weapons) if (w && w.res >= 0) w.res = Math.max(w.res, WEAPONS[w.key].reserve);
-      for (const t of NADE_TYPES) s.nades[t] = Math.min(NADES[t].max, s.nades[t] + 1);
+      if (!s.bot) for (const t of NADE_TYPES) s.nades[t] = Math.min(NADES[t].max, s.nades[t] + 1);
       sp.active = false;
       sp.timer = sp.respawn;
       if (s === G.player) { Snd.play('pickup', 0.9); message('AMMO', '#ffe08a', 0.9, 20); }
@@ -766,19 +768,20 @@ export function handlePickups(s) {
   const it = nearWeapon(s);
   if (s === G.player) G.pickPrompt = it;
   if (!it) return;
+  // the same gun you already carry: take its bullets straight away (no swap prompt)
+  const same = s.weapons.find((w) => w && w.key === it.key);
+  if (same) {
+    if (s === G.player) G.pickPrompt = null;
+    // only when there is room for more bullets; with full ammo the gun stays where it is
+    if (same.res >= 0 && same.res < WEAPONS[it.key].reserve * 2) takeWeapon(s, it);
+    return;
+  }
+  // bots keep the gun they spawned with
+  if (s.bot) return;
   if (s.weapons[0] == null || s.weapons[1] == null) {
     if (!s.weapons.some((w) => w && w.key === it.key)) { takeWeapon(s, it); return; }
   }
-  if (s.bot) {
-    if (s.gunCap != null && WEAPONS[it.key].rank > s.gunCap) return;
-    const p = s.weapons[0];
-    const pr = p ? WEAPONS[p.key].rank : -1;
-    const lowAmmo = p && p.mag === 0 && p.res === 0;
-    if (WEAPONS[it.key].rank > pr || lowAmmo || (p && p.key === it.key && p.res < WEAPONS[p.key].reserve / 2)) {
-      s.cur = 0;
-      takeWeapon(s, it);
-    }
-  } else if (s.in.pick) {
+  if (s.in.pick) {
     s.in.pick = false;
     takeWeapon(s, it);
   }

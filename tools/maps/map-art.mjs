@@ -31,6 +31,11 @@ function paintMap(key) {
   const pal = PALETTES[key];
   const solid = (x, y) => x >= 0 && x < W && y >= 0 && y < H + 40 && solidAt(map.terrain, x, y);
   const K = makeKit(key.length * 977 + 13, solid);
+  // is this point inside natural ground (earth or rock), rather than a building or a tree?
+  const pip = (pts, x, y) => { let k = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i]; const [xj, yj] = pts[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) k = !k; } return k; };
+  const nat = def.shapes.filter((s) => !s.carve && !s.ghost && NATURAL.has(s.mat));
+  const built = def.shapes.filter((s) => !s.carve && !s.ghost && !NATURAL.has(s.mat));
+  K.natural = (x, y) => nat.some((s) => pip(s.pts, x, y)) && !built.some((s) => pip(s.pts, x, y));
 
   const shapes = def.shapes.filter((s) => !s.ghost);
   const ghosts = def.shapes.filter((s) => s.ghost);
@@ -86,7 +91,7 @@ function paintMap(key) {
     if (!fn) { console.warn('no prop', d.k); return { d, out: {} }; }
     return { d, out: fn(K, d, map) };
   });
-  for (const { d, out } of props) if (out.bg && !INSIDE.has(d.k)) bg.push(out.bg);
+  for (const { d, out } of props) if (out.bg && !INSIDE.has(d.k) && !d.inside) bg.push(out.bg);
   // scenery shapes painted with their material behind the soldiers, outlined in ink
   for (const g of ghosts) {
     const c = K.id('c');
@@ -105,7 +110,7 @@ function paintMap(key) {
 
   // ---------------- props ----------------
   for (const { d, out } of props) {
-    if (out.bg && INSIDE.has(d.k)) bg.push(out.bg);
+    if (out.bg && (INSIDE.has(d.k) || d.inside)) bg.push(out.bg);
     if (out.fg) fg.push(out.fg);
   }
 

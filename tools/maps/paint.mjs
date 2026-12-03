@@ -251,8 +251,9 @@ export function interior(K, kind, pts, theme = {}) {
     case 'room':
     case 'hall':
     case 'office':
+    case 'limeroom':
     case 'mudroom': {
-      const base = kind === 'office' ? '#b9a27a' : kind === 'mudroom' ? '#8e6440' : wall;
+      const base = kind === 'office' ? '#b9a27a' : kind === 'mudroom' ? '#8e6440' : kind === 'limeroom' ? '#a9bcc8' : wall;
       let s = plaster(K, b, base, { dado: shade(base, -0.25), dadoH: Math.min(30, (y1 - y0) * 0.25), blotch: 0.05 });
       // arched niches along the back wall
       if (kind !== 'office' && y1 - y0 > 70) for (let x = x0 + 40; x < x1 - 40; x += 90) s += niche(x, y1 - Math.min(30, (y1 - y0) * 0.25) - 8, Math.min(46, (y1 - y0) * 0.45), shade(base, -0.3));
