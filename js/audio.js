@@ -182,7 +182,7 @@ export const Snd = {
   setAmbience(on, dt = 0) {
     if (!this.amb) return;
     const kind = (G.map && G.map.ambience) || '';
-    const wind = { fort: 0.08, stepwell: 0.03, village: 0.045, rail: 0.035 }[kind] ?? 0.05;
+    const wind = { fort: 0.08, stepwell: 0.03, village: 0.045, rail: 0.035, jungle: 0.07, caves: 0.075, city: 0.065 }[kind] ?? 0.05;
     this.amb.g.gain.setTargetAtTime(on && !this.muted ? wind : 0, this.ac.currentTime, 0.5);
     if (!on || this.muted) return;
     const T = this.ambT || (this.ambT = { a: 2, b: 8 });
@@ -195,6 +195,8 @@ export const Snd = {
         else if (kind === 'fort') { T.a = 5 + Math.random() * 8; if (Math.random() < 0.4) this.hawk(pan()); else this.bird(pan()); }
         else if (kind === 'stepwell') { T.a = 1.2 + Math.random() * 3; this.drip(pan()); }
         else if (kind === 'rail') { T.a = 4 + Math.random() * 6; this.crow(pan()); }
+        else if (kind === 'jungle') { T.a = 1.5 + Math.random() * 3.5; const r = Math.random(); if (r < 0.3) this.koel(pan()); else if (r < 0.4) this.hawk(pan()); else this.bird(pan()); }
+        else if (kind === 'caves') { T.a = 1.5 + Math.random() * 3; if (Math.random() < 0.6) this.drip(pan()); else this.bird(pan()); }
         else { T.a = 3 + Math.random() * 6; this.bird(pan()); }
       }
       if (T.b <= 0) {

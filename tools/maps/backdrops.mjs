@@ -47,6 +47,43 @@ function house(x, y, w, h, col, roof = 'flat', trim) {
 }
 
 export const BACKDROPS = {
+  // a hazy coast with a golden skyline of domes and towers
+  goldcity(K, map, def) {
+    const W = map.w + 2400;
+    const [far, mid] = [def.theme.far, def.theme.mid];
+    let a = '';
+    a += ridge(K, W, 500, 90, shade(far, 0.16), 0.8).svg;
+    const r2 = ridge(K, W, 610, 30, far, 1.4);
+    a += r2.svg + `<rect x="0" y="640" width="${W}" height="120" fill="${far}"/>`;
+    for (let x = 300; x < W; x += K.rr(500, 900)) {
+      for (let k = 0; k < 4; k++) a += house(x + k * 56, r2.at(x) + 6, 50, K.rr(30, 60), shade(far, -0.06), K.rnd() < 0.5 ? 'dome' : 'flat', shade('#e2b04a', -0.05));
+    }
+    let b = '';
+    const m1 = ridge(K, W, 664, 14, mid, 2);
+    b += m1.svg + `<rect x="0" y="680" width="${W}" height="80" fill="${mid}"/>`;
+    for (let x = 60; x < W; x += K.rr(120, 240)) b += tree(K, x, m1.at(x) + 6, K.rr(1.2, 1.8), shade(mid, -0.25), K.rnd() < 0.6 ? 'palm' : 'round');
+    for (let x = 200; x < W; x += K.rr(400, 700)) b += house(x, m1.at(x) + 8, 70, 46, '#e0b45a', 'dome', '#f2cc6a');
+    return { far: layer(W, 0.5, a), mid: layer(W, 0.6, b) };
+  },
+  // misty green mountains and dense forest (also used by the caves map)
+  jungle(K, map, def) {
+    const W = map.w + 2400;
+    const [far, mid] = [def.theme.far, def.theme.mid];
+    let a = '';
+    // tall peaks
+    for (let x = -100; x < W; x += K.rr(260, 420)) {
+      const h = K.rr(220, 380); const w = K.rr(240, 380);
+      a += `<path d="M${f1(x)} 640 L${f1(x + w * 0.45)} ${f1(640 - h)} L${f1(x + w * 0.55)} ${f1(640 - h + 14)} L${f1(x + w)} 640 Z" fill="${shade(far, 0.18)}"/>`;
+    }
+    const r2 = ridge(K, W, 560, 70, far, 1.3);
+    a += r2.svg + `<rect x="0" y="640" width="${W}" height="120" fill="${far}"/>`;
+    for (let x = 40; x < W; x += K.rr(40, 90)) a += tree(K, x, r2.at(x) + 10, K.rr(0.9, 1.4), shade(far, -0.12));
+    let b = '';
+    const m1 = ridge(K, W, 650, 26, mid, 2);
+    b += m1.svg + `<rect x="0" y="680" width="${W}" height="80" fill="${mid}"/>`;
+    for (let x = 20; x < W; x += K.rr(50, 110)) b += tree(K, x, m1.at(x) + 8, K.rr(1.5, 2.3), shade(mid, K.rr(-0.3, -0.12)), K.rnd() < 0.15 ? 'palm' : 'round');
+    return { far: layer(W, 0.5, a), mid: layer(W, 0.6, b) };
+  },
   fort(K, map, def) {
     const W = map.w + 2400;
     const [far, mid] = [def.theme.far, def.theme.mid];

@@ -5,7 +5,7 @@
 //   <key>-far.webp  distant scenery (slow parallax)
 //   <key>-mid.webp  nearer scenery
 // The SVG sources go to tools/maps/out/ for inspection.
-// Run from the repo root: node tools/maps/map-art.mjs [village|fort|stepwell|railyard ...]
+// Run from the repo root: node tools/maps/map-art.mjs [village|jungle|stepwell|goldcity ...]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import puppeteer from 'puppeteer-core';
 import sharp from 'sharp';
@@ -15,11 +15,13 @@ import { makeKit, material, interior, D, L, f1, bb, INK, shade, mix } from './pa
 import { PROPS } from './props.mjs';
 import { BACKDROPS } from './backdrops.mjs';
 
-const KEYS = { village: 'Village', fort: 'Hill Fort', stepwell: 'Stepwell', railyard: 'Rail Yard' };
+const KEYS = { village: 'Village', jungle: 'Jungle Kingdom', stepwell: 'Stepwell', goldcity: 'Golden City' };
 const PALETTES = {
   village: { grass: ['#5c9a44', '#76b052', '#4a8236'], rim: '#cfe39a', earth: ['#b98b57', '#9a6e44', '#795333'], cave: ['#4e3a2a', '#30241a'], roomWall: '#9b6b45' },
   fort: { grass: ['#9a9a48', '#b4ad55', '#7f7f3a'], rim: '#f3d39d', rock: ['#c98f5e', '#ab6d45', '#82502f'], cave: ['#5a3d2a', '#3b281b'], roomWall: '#a8673e' },
-  stepwell: { grass: ['#a3a04c', '#bcb65c', '#8a873f'], rim: '#f5dfae', earth: ['#d4ad78', '#b88b58', '#93693f'], cave: ['#5c4632', '#3a2c1f'], roomWall: '#9a7a52' },
+  stepwell: { grass: ['#5c9a44', '#76b052', '#4a8236'], rim: '#cfe39a', earth: ['#b3804f', '#956640', '#744e31'], stone: '#dcbf8a', cave: ['#5c4632', '#3a2c1f'], roomWall: '#9a7a52' },
+  jungle: { grass: ['#3f8a3a', '#56a24a', '#2f702c'], rim: '#b9e08a', earth: ['#9a6e46', '#7c5636', '#5d3f27'], rock: ['#8e8b7c', '#757262', '#59574a'], cave: ['#463a2e', '#2a221a'], roomWall: '#8a6a48' },
+  goldcity: { grass: ['#6f9a44', '#86b052', '#5a8236'], rim: '#f6e7b8', rock: ['#a89a84', '#8c7f6b', '#6c6252'], cave: ['#4a3d31', '#2e261f'], roomWall: '#a8783e' },
   railyard: { grass: ['#7d9a48', '#94b056', '#66803a'], rim: '#e8e2d2', cave: ['#4a3d31', '#2e261f'], roomWall: '#a08a64' },
 };
 const NATURAL = new Set(['rock', 'earth']);
@@ -67,9 +69,27 @@ function paintMap(key) {
   for (const s of planks) body.push(paintShape(s));
   // material darkens towards caves and rooms, so they read as cut into it
   for (const s of [...early, ...late]) {
+    if (s.tunnel) continue;
     const natural = s.bg === 'cave' || s.bg === 'cellar' || s.bg === 'wellshaft' || s.bg === 'well';
     body.push(`<path d="${D(s.pts)}" fill="none" stroke="#2a160b" stroke-width="${natural ? 30 : 14}" stroke-linejoin="round" opacity="${natural ? 0.28 : 0.2}"/>`);
   }
+  // tunnels: a band of rock, masonry or concrete lining around each one, a soft shadow where
+  // the lining meets the soil, and a lit bevel on its inner edge
+  const LINE = { rock: [26, 'liningRock'], stone: [20, 'liningStone'], concrete: [16, 'liningConcrete'] };
+  const tunnels = [...early, ...late].filter((s) => s.tunnel);
+  for (const s of tunnels) {
+    const [T] = LINE[s.tunnel];
+    body.push(`<path d="${D(s.pts)}" fill="none" stroke="#120c08" stroke-width="${T * 2 + 10}" stroke-linejoin="round" opacity="0.22"/>`);
+  }
+  for (const s of tunnels) {
+    const [T, mat] = LINE[s.tunnel];
+    const mk = K.id('ln');
+    K.defs.push(`<mask id="${mk}" maskUnits="userSpaceOnUse" x="-50" y="-50" width="${W + 100}" height="${H + 200}"><path d="${D(s.pts)}" fill="none" stroke="#fff" stroke-width="${T * 2}" stroke-linejoin="round"/></mask>`);
+    const [a, b2, c, d] = bb(s.pts);
+    const box = [[a - T, b2 - T], [c + T, b2 - T], [c + T, d + T], [a - T, d + T]];
+    body.push(`<g mask="url(#${mk})">${material(K, mat, box, pal)}</g>`);
+  }
+  for (const s of tunnels) body.push(`<path d="${D(s.pts)}" fill="none" stroke="${s.tunnel === 'concrete' ? '#c9ccc8' : '#a3a5a9'}" stroke-width="7" stroke-linejoin="round" opacity="0.5"/>`);
   // lit top edges: grass on natural ground open to the sky, a light coping on built tops
   body.push(tops(K, [...base, ...overs, ...planks], pal, map));
   fg.push(`<g mask="url(#${maskId})">${body.join('')}</g>`);
@@ -102,9 +122,12 @@ function paintMap(key) {
   K.defs.push(`<clipPath id="${unionId}">${[...base, ...overs].map((s) => `<path d="${D(s.pts)}"/>`).join('')}</clipPath>`);
   const inner = [];
   for (const s of [...early, ...late]) {
+    if (s.bg === 'open') continue; // a hole you see straight through
     const c = K.id('c');
     K.defs.push(`<clipPath id="${c}"><path d="${D(s.pts)}"/></clipPath>`);
-    inner.push(`<g clip-path="url(#${c})">${interior(K, s.bg, s.pts, pal)}${[56, 34, 18].map((wd) => `<path d="${D(s.pts)}" fill="none" stroke="#140b05" stroke-width="${wd}" stroke-linejoin="round" opacity="0.18"/>`).join('')}</g>`);
+    const kind = s.tunnel === 'rock' ? 'tunnelRock' : s.tunnel === 'stone' && s.bg !== 'cellar' ? 'tunnelStone' : s.bg;
+    const ao = s.tunnel ? '#050506' : '#140b05';
+    inner.push(`<g clip-path="url(#${c})">${interior(K, kind, s.pts, pal)}${[56, 34, 18].map((wd) => `<path d="${D(s.pts)}" fill="none" stroke="${ao}" stroke-width="${wd}" stroke-linejoin="round" opacity="${s.tunnel ? 0.22 : 0.18}"/>`).join('')}</g>`);
   }
   bg.push(`<g clip-path="url(#${unionId})">${inner.join('')}</g>`);
 
@@ -116,7 +139,7 @@ function paintMap(key) {
 
   const svg = (parts, w = W, h = H) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs>${K.defs.join('')}</defs>${parts.join('\n')}</svg>`;
   const layers = { fg: svg(fg), bg: svg(bg) };
-  const bd = BACKDROPS[key](K, map, def);
+  const bd = BACKDROPS[def.backdrop === 'green' ? 'village' : (def.backdrop || key)](K, map, def);
   return { W, H, layers, backdrops: bd, scale: def.art.scale, svgFor: svg };
 }
 
