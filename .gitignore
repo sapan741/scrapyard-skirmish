@@ -9,3 +9,4 @@ upload-key*
 secrets.txt
 dist/
 store/portals/*.mp4
+tools/maps/out/

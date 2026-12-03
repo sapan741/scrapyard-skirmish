@@ -1,4 +1,4 @@
-export const VERSION = '3.40.0';
+export const VERSION = '3.41.0';
 
 export const PHYS = {
   GRAV: 1375,
@@ -15,6 +15,7 @@ export const PHYS = {
   FUEL_REGEN_GROUND: 60,
   FUEL_REGEN_AIR: 16,
   FUEL_DELAY: 0.45,
+  DRY_GLIDE: 0.8, // seconds of eased fall after the jetpack runs dry
 };
 
 // Simulation speed presets; timers (respawn, match clock) always run in real seconds.
@@ -99,9 +100,13 @@ export const SURV_COLOR = '#8f9aa5';
 // Weapons kept in the code but not offered in the game for now.
 export const RETIRED = ['rail'];
 
-export const SURV_POOL = [
-  [1, ['pistol', 'smg']],
-  [2, ['shotgun', 'assault', 'akm']],
-  [4, ['sniper', 'flamer']],
-  [6, ['rocket']],
+// Quick Play waves: you against bots that get more numerous and better armed each wave.
+// bots: how many in the wave; guns: what they spawn with; cap: best gun rank they may pick up;
+// skill: added to the chosen difficulty; nades: grenades each bot carries.
+export const WAVES = [
+  { bots: 1, guns: ['pistol'], cap: 0, skill: -1, nades: 0 },
+  { bots: 2, guns: ['pistol', 'smg'], cap: 2, skill: -1, nades: 0 },
+  { bots: 3, guns: ['smg', 'shotgun', 'assault'], cap: 4, skill: 0, nades: 1 },
+  { bots: 4, guns: ['assault', 'akm', 'shotgun', 'smg'], cap: 4, skill: 0, nades: 1 },
+  { bots: 6, guns: ['assault', 'akm', 'shotgun', 'sniper', 'flamer', 'rocket'], cap: 9, skill: 1, nades: 2 },
 ];
