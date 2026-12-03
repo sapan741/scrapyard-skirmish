@@ -69,8 +69,12 @@ export function tunnel(g, s, r0, r1) {
     for (let x = a; x <= b; x += 30) g.lineTo(x, y + 3 * Math.sin(x / 40 + y));
     g.stroke();
   }
+  // everything below is back-wall decoration you can fly through, so it stays faint and
+  // has no ink outline: only solid rock gets the dark edge line
+  g.save();
+  g.globalAlpha = 0.42;
   if (h > w * 1.4) {
-    // shaft: ladder up one side, cross braces
+    // shaft: a ladder up one side (no braces across the shaft: they read as platforms)
     const lx = a + 12;
     g.strokeStyle = '#8a5a35';
     g.lineWidth = 4;
@@ -84,10 +88,7 @@ export function tunnel(g, s, r0, r1) {
     g.beginPath();
     for (let y = y0 + 8; y < y1; y += 16) { g.moveTo(lx, y); g.lineTo(lx + 18, y); }
     g.stroke();
-    g.strokeStyle = 'rgba(46,47,46,0.6)';
-    g.lineWidth = 1;
-    g.stroke();
-    for (let y = y0 + 90; y < y1 - 40; y += 150) timber(g, a, y, w, 10);
+    g.restore();
     return;
   }
   // tunnel: timber frames with a lantern on every other beam
@@ -95,14 +96,16 @@ export function tunnel(g, s, r0, r1) {
   for (let x = Math.ceil((a + 70) / 150) * 150; x < b - 40; x += 150, n++) {
     timber(g, x - 7, y0, 14, h);
     timber(g, x - 30, y0 + 2, 60, 12);
-    if (n % 2 === 0) lantern(g, x, y0 + 14);
+    if (n % 2 === 0) { g.globalAlpha = 1; lantern(g, x, y0 + 14); g.globalAlpha = 0.42; }
   }
+  g.restore();
 }
 function timber(g, x, y, w, h) {
   const gr = g.createLinearGradient(x, 0, x + w, 0);
   gr.addColorStop(0, '#9a6a40');
   gr.addColorStop(1, '#74492b');
-  rect(g, x, y, w, h, gr, INK, 2);
+  g.fillStyle = gr;
+  g.fillRect(x, y, w, h);
   g.strokeStyle = 'rgba(46,30,20,0.4)';
   g.lineWidth = 1;
   g.beginPath();
