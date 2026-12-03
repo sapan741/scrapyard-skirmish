@@ -1660,7 +1660,7 @@ export function renderMenuScene(t, map) {
   const span = Math.max(1, map.w - cam.vw);
   cam.x = cam.vw / 2 + (Math.sin(t * 0.05) * 0.5 + 0.5) * span;
   // drift across the floating islands and open sky rather than the mountain's interior
-  cam.y = clamp(map.h * 0.45, cam.vh / 2, map.h - cam.vh / 2);
+  cam.y = clamp(map.h * 0.5, cam.vh / 2, map.h - cam.vh / 2);
   const { W, H } = view;
   drawSky();
   drawBackdropLayers();

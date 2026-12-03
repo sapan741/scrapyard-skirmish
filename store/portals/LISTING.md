@@ -32,12 +32,12 @@ Jetpack arena shooter: fly, fight and blast your way to the top of the scoreboar
 
 Strap on a jetpack and jump into fast 2D arena battles.
 
-Fly over rooftops, through mine tunnels and across floating jungle islands while you fight bots or friends online. Grab guns from the map, from pistols and SMGs to sniper rifles, rocket launchers and flamethrowers, and throw frag grenades, mines and gas. Rockets bounce off nearby walls, explosions throw up dirt and smoke, and every gun has its own zoom.
+Fly over a sandstone fort, down a deep stepwell, through a village and across a rail yard while you fight bots or friends online. Grab guns from the map, from pistols and SMGs to sniper rifles, rocket launchers and flamethrowers, and throw frag grenades, mines and gas. Rockets bounce off nearby walls, explosions throw up dirt and smoke, and every gun has its own zoom.
 
 Features:
-- Deathmatch against bots and 2 vs 2 Team Battle
+- Quick Play waves against bots, from one bot with a pistol up to six
 - Online rooms: create a room and share the code with friends
-- Four maps: Jungle Ridge, Scrap Canyon, Rooftops and Chem Factory
+- Four maps with an Indian feel: Village, Hill Fort, Stepwell and Rail Yard
 - A short training course that teaches the controls
 - Unlock guns, skins and colours as you level up, plus a daily reward and a battle pass
 - Plays on phones (touch sticks) and computers (keyboard and mouse)

@@ -1,5 +1,6 @@
 // Procedural art: textures, glow sprites and pre-rendered backdrops.
 // Everything is generated once and cached, so per-frame drawing stays cheap.
+import { mapArt } from './terrain.js';
 
 let canvasFactory = (w, h) => {
   const c = document.createElement('canvas');
@@ -411,6 +412,37 @@ function palmSilhouette(g, x, base, h, col, r) {
   }
 }
 
+
+// Soft drifting clouds tinted by the map's sky.
+const cloudCache = new Map();
+function cloudLayer(map) {
+  if (cloudCache.has(map.name)) return cloudCache.get(map.name);
+  const r = rng(map.name.length * 131 + 9);
+  const skyLow = map.sky[2];
+  const { c: cc, g: cg } = makeCanvas(1024 * RES, 260 * RES);
+  cg.scale(RES, RES);
+  for (let i = 0; i < 14; i++) {
+    const x = r() * 1024;
+    const y = 60 + r() * 140;
+    const w = 120 + r() * 220;
+    const gr = cg.createRadialGradient(x, y, 0, x, y, w / 2);
+    gr.addColorStop(0, hexA(skyLow, 0.22));
+    gr.addColorStop(1, hexA(skyLow, 0));
+    cg.fillStyle = gr;
+    cg.save();
+    cg.translate(x, y);
+    cg.scale(1, 0.28);
+    cg.translate(-x, -y);
+    cg.beginPath();
+    cg.arc(x, y, w / 2, 0, Math.PI * 2);
+    cg.fill();
+    cg.restore();
+  }
+
+  cloudCache.set(map.name, cc);
+  return cc;
+}
+
 const backdropCache = new Map();
 
 
@@ -424,6 +456,18 @@ export function backdrop(map) {
   const r = rng(map.name.length * 131 + 7);
   const [skyTop, skyMid, skyLow] = map.sky;
   const T = map.theme || {};
+
+  // painted scenery for maps with art layers; until the images load, sky and clouds only
+  if (map.art && map.art.far) {
+    const out = { layers: [], x0, clouds: cloudLayer(map), sky: [skyTop, skyMid, skyLow], flat: false };
+    const a = mapArt(map);
+    if (!a || !a.ready) return out;
+    const LW = map.w + 2400;
+    if (a.far) out.layers.push({ canvas: a.far, f: 0.22, baseRow: 120, hz: 0.5, fill: T.far, H: 760, res: a.far.width / LW });
+    if (a.mid) out.layers.push({ canvas: a.mid, f: 0.48, baseRow: 80, hz: 0.74, fill: T.mid, H: 760, res: a.mid.width / LW });
+    backdropCache.set(map.name, out);
+    return out;
+  }
 
   if (T.jungle) {
     // Far: hazy hills crowned by the silhouettes of a scrapyard: cranes, sheds, gears.
@@ -920,26 +964,7 @@ export function backdrop(map) {
     layers.push({ canvas: c, f: 0.48, baseRow: 80, hz: 0.74, fill: col, H });
   }
 
-  // Clouds.
-  const { c: cc, g: cg } = makeCanvas(1024 * RES, 260 * RES);
-  cg.scale(RES, RES);
-  for (let i = 0; i < 14; i++) {
-    const x = r() * 1024;
-    const y = 60 + r() * 140;
-    const w = 120 + r() * 220;
-    const gr = cg.createRadialGradient(x, y, 0, x, y, w / 2);
-    gr.addColorStop(0, hexA(skyLow, 0.22));
-    gr.addColorStop(1, hexA(skyLow, 0));
-    cg.fillStyle = gr;
-    cg.save();
-    cg.translate(x, y);
-    cg.scale(1, 0.28);
-    cg.translate(-x, -y);
-    cg.beginPath();
-    cg.arc(x, y, w / 2, 0, Math.PI * 2);
-    cg.fill();
-    cg.restore();
-  }
+  const cc = cloudLayer(map);
 
   const out = { layers, x0, clouds: cc, sky: [skyTop, skyMid, skyLow], flat: false };
   backdropCache.set(map.name, out);

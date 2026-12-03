@@ -607,7 +607,7 @@ function initEditor() {
 }
 
 // ---------- map picker ----------
-const MAP_NOTES = ['Big ridge, open sky and a tunnel', 'Open sky over a mine with a big cavern', 'City roofs, rooms and a helipad', 'Factory hall, yards and sludge pits'];
+const MAP_NOTES = ['Mud houses, a giant banyan tree and a haveli', 'Sandstone fort, tunnels and a deep ravine', 'A deep stepwell with stone galleries', 'Station, a stopped train and an overbridge'];
 
 // Small preview of a map: sky, rock and the tunnels cut into it.
 function drawMapThumb(cv, m) {

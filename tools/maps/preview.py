@@ -1,0 +1,25 @@
+import sys
+from PIL import Image
+key, W, H, sky = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4].split(',')
+S = 0.5
+w, h = int(W*S), int(H*S)
+def hexc(c): return tuple(int(c[i:i+2],16) for i in (1,3,5))+(255,)
+top, bot = Image.new('RGBA',(w,h),hexc(sky[0])), Image.new('RGBA',(w,h),hexc(sky[2]))
+im = Image.composite(bot, top, Image.linear_gradient('L').resize((w,h)))
+for name, hz in [('far', 0.42), ('mid', 0.6)]:
+    L = Image.open(f'assets/maps/{key}-{name}.webp').convert('RGBA')
+    lw = int((W+2400)*S); L = L.resize((lw, int(760*S)))
+    y = int(h*hz) - L.height + int(120*S)
+    im.alpha_composite(L.crop((int(1200*S), 0, int(1200*S)+w, L.height)), (0, max(-L.height, y)))
+for n in ('bg','fg'):
+    L = Image.open(f'assets/maps/{key}-{n}.webp').convert('RGBA').resize((w,h))
+    im.alpha_composite(L)
+im.convert('RGB').save(f'/tmp/prev-{key}.png')
+print(im.size)
+
+# thumbnail for the map picker: a 16:9 crop of the whole-map preview, 640x360
+crops = {'village': (345, 0, 2656, 1300), 'fort': (55, 0, 2545, 1400), 'stepwell': (0, 150, 2400, 1500), 'railyard': (480, 0, 2613, 1200)}
+idx = {'village': 0, 'fort': 1, 'stepwell': 2, 'railyard': 3}
+if key in crops:
+    x0, y0, x1, y1 = [int(v * S) for v in crops[key]]
+    im.crop((x0, y0, x1, y1)).convert('RGB').resize((640, 360), Image.LANCZOS).save(f'assets/maps/map-{idx[key]}.jpg', quality=86)

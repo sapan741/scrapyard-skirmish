@@ -924,25 +924,33 @@ function factoryShape(g, s, T, R, r) {
 }
 
 // Draw the visible part of the terrain, creating chunk images on demand.
-// Painted art layers for maps that have them ({ bg, fg, scale }): bg is the back wall of caves,
-// fg the solid rock. Until both images load, the procedural chunks are drawn instead.
+// Painted art layers for maps that have them ({ bg, fg, far, mid, scale }): bg is the back
+// wall of rooms and caves, fg the solid ground and buildings, far/mid the parallax scenery.
+// Only the current map's images are kept, so phones never hold more than one map's art.
+// Until they load, the procedural chunks are drawn instead.
 const artCache = new Map();
 export function loadMapArt(map) {
-  if (!map.art || typeof Image === 'undefined') return Promise.resolve(null);
+  if (!map || !map.art || typeof Image === 'undefined') return Promise.resolve(null);
   let a = artCache.get(map.art);
   if (!a) {
-    const img = (src) => new Promise((res) => { const i = new Image(); i.decoding = 'async'; i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
-    a = { ready: false, bg: null, fg: null };
-    a.done = Promise.all([img(map.art.bg), img(map.art.fg)]).then(([bg, fg]) => { a.bg = bg; a.fg = fg; a.ready = !!(bg && fg); return a; });
+    for (const k of [...artCache.keys()]) if (k !== map.art) artCache.delete(k);
+    const img = (src) => !src ? Promise.resolve(null) : new Promise((res) => { const i = new Image(); i.decoding = 'async'; i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+    a = { ready: false, bg: null, fg: null, far: null, mid: null };
+    a.done = Promise.all([img(map.art.bg), img(map.art.fg), img(map.art.far), img(map.art.mid)]).then(([bg, fg, far, mid]) => {
+      Object.assign(a, { bg, fg, far, mid, ready: !!(bg && fg), settled: true });
+      return a;
+    });
     artCache.set(map.art, a);
   }
   return a.done;
 }
+export const mapArt = (map) => (map && map.art && artCache.get(map.art)) || null;
 
 function drawArt(ctx, map, view) {
   const a = artCache.get(map.art);
   if (!a || !a.ready) return false;
   const k = map.art.scale || 1;
+  const kb = map.art.bgScale || 1;
   const x0 = Math.max(0, Math.floor(view.x0));
   const y0 = Math.max(0, Math.floor(view.y0));
   const x1 = Math.min(map.w, Math.ceil(view.x1));
@@ -950,7 +958,7 @@ function drawArt(ctx, map, view) {
   if (x1 <= x0 || y1 <= y0) return true;
   const w = x1 - x0;
   const h = y1 - y0;
-  ctx.drawImage(a.bg, x0 * k, y0 * k, w * k, h * k, x0, y0, w, h);
+  ctx.drawImage(a.bg, x0 * kb, y0 * kb, w * kb, h * kb, x0, y0, w, h);
   ctx.drawImage(a.fg, x0 * k, y0 * k, w * k, h * k, x0, y0, w, h);
   return true;
 }
@@ -959,6 +967,9 @@ export function drawTerrain(ctx, map, view, makeCanvas, budget = 2) {
   if (map.art) {
     if (drawArt(ctx, map, view)) return budget;
     loadMapArt(map);
+    // still loading: draw nothing for these few frames; if the art failed, fall back
+    const a = artCache.get(map.art);
+    if (!a || !a.settled) return budget;
   }
   const R = map.render;
   const c0 = Math.max(0, Math.floor(view.x0 / CHUNK));

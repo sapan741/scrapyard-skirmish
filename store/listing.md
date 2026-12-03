@@ -11,12 +11,12 @@ Thrust Squad
 Jetpack arena shooter. Fly, fight and outgun bots in fast 2D battles.
 
 **Full description** (4000 max)
-Strap on a jetpack and drop into Jungle Ridge, a battlefield of floating rock islands, cliffs, tunnels and open sky.
+Strap on a jetpack and fight across four maps with an Indian feel: a village with a giant banyan tree, a sandstone hill fort, a deep old stepwell and a small-town rail yard.
 
 Thrust Squad is a fast 2D arena shooter built for one-thumb movement and one-thumb aiming. Fly, crouch, take cover, throw grenades and outplay smart bots that hunt for weapons and fight back.
 
 GAME MODES
-- Quick Play: deathmatch against 3 bots. First to 20 kills wins.
+- Quick Play: you against waves of bots, from one bot with a pistol up to six well-armed ones.
 - Team Battle: 2 vs 2, Red against Blue.
 - Survival: endless waves that get tougher every round. How long can you last?
 

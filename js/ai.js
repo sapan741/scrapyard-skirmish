@@ -183,7 +183,7 @@ export function botThink(b, dt) {
     const dxr = R.tx - c.x;
     mx = Math.abs(dxr) > 12 ? Math.sign(dxr) : 0;
     jet = R.jet === 'near' ? Math.abs(dxr) < 26 || (!b.onGround && Math.abs(dxr) < 70) : !!R.jet;
-    if (jet && b.hitCeil && A.sideT <= 0) { A.sideT = 0.8; A.sideDir = Math.random() < 0.5 ? -1 : 1; }
+    if (jet && b.hitCeil && A.sideT <= 0) { A.sideT = 1.5; A.sideDir = Math.random() < 0.5 ? -1 : 1; }
     if (A.sideT > 0) mx = A.sideDir;
   }
 
@@ -197,7 +197,7 @@ export function botThink(b, dt) {
     if (Math.abs(b.x - A.lastX) > 4) { A.lastX = b.x; A.stuckT = 0; }
     else A.stuckT += dt;
     if (b.hitWall === Math.sign(mx) || A.stuckT > 0.6) jet = !A.fuelLock;
-    if (A.stuckT > 1.8) { A.sideT = 0.9; A.sideDir = -Math.sign(mx); A.stuckT = 0; }
+    if (A.stuckT > 1.8) { A.sideT = 1.4; A.sideDir = -Math.sign(mx); A.stuckT = 0; }
   } else A.stuckT = 0;
 
   // climb out of toxic sludge
@@ -210,11 +210,16 @@ export function botThink(b, dt) {
   // pits: never drop in; hop over one ahead, climb out of one below the rim
   for (const [px0, px1, ptop] of G.map.pits || []) {
     const feet = b.y + b.h;
+    const over = b.x + b.w > px0 - 4 && b.x < px1 + 4;
+    const ahead = c.x + (mx || Math.sign(b.vx)) * 46 + b.vx * 0.25;
+    // standing at the edge of a drop: only step off with enough fuel to fly back
+    if (b.onGround && !over && ahead > px0 - 4 && ahead < px1 + 4 && feet < ptop + 10) {
+      if (b.fuel < 45 || A.fuelLock) mx = 0;
+      else jet = true;
+    }
     // look ahead by the fall speed, so a bot dropping fast starts braking early enough
     const soon = feet + Math.max(0, b.vy) * 0.5;
     if (soon < ptop - 70) continue;
-    const over = b.x + b.w > px0 - 4 && b.x < px1 + 4;
-    const ahead = c.x + (mx || Math.sign(b.vx)) * 46 + b.vx * 0.25;
     if (over || (ahead > px0 - 4 && ahead < px1 + 4)) {
       jet = b.fuel > 0 && (!A.fuelLock || b.vy > 0 || feet > ptop - 30);
       if (over) mx = c.x < (px0 + px1) / 2 ? -1 : 1;
