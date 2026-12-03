@@ -30,6 +30,81 @@ function foliage(K, cx, cy, rx, ry, cols, n = 14) {
 }
 
 export const PROPS = {
+  // a free-standing stone gateway: two pillars, a lintel (solid shape) and a small dome
+  stoneGateway(K, d) {
+    const { x0, x1, y, top } = d;
+    let s = '';
+    for (const x of [x0 + 22, x1 - 22]) {
+      s += `<rect x="${x - 20}" y="${top}" width="40" height="${y - top}" fill="#a9a497" ${ink(2)}/>`;
+      for (let yy = top + 26; yy < y; yy += 26) s += `<path d="M${x - 20} ${yy} h40" stroke="#7d796d" stroke-width="1.6"/>`;
+      s += `<rect x="${x - 26}" y="${y - 16}" width="52" height="16" fill="#8f8a7d" ${ink(1.6)}/><rect x="${x - 26}" y="${top}" width="52" height="12" fill="#bdb8aa" ${ink(1.6)}/>`;
+    }
+    return { bg: s };
+  },
+  // the great carved gateway at the foot of the mountain: pillars, a stepped arch frame,
+  // a cornice with a carved rosette, plain banners and steps up to the opening
+  carvedGate(K, d) {
+    const { x0, x1, y, top, ax0, ax1, atop } = d;
+    const cx = (x0 + x1) / 2;
+    const stone = '#b8ab8e'; const dark = '#8a7d63'; const lite = '#d8ccb0';
+    let s = '';
+    // the arch frame around the opening (drawn as a thick ring so the opening stays clear)
+    const ring = (o) => `M${ax0 - o} ${y} L${ax0 - o} ${atop} Q${ax0 - o} ${atop - 70 - o} ${cx} ${atop - 70 - o} Q${ax1 + o} ${atop - 70 - o} ${ax1 + o} ${atop} L${ax1 + o} ${y}`;
+    s += `<path d="${ring(30)}" fill="none" stroke="${stone}" stroke-width="44" ${'stroke-linejoin="round"'}/>`;
+    s += `<path d="${ring(52)}" fill="none" stroke="#3a3328" stroke-width="3"/><path d="${ring(8)}" fill="none" stroke="#3a3328" stroke-width="3"/>`;
+    for (let k = 0; k < 9; k++) { const a = Math.PI - (k / 8) * Math.PI; s += `<path d="M${f1(cx + Math.cos(a) * ((ax1 - ax0) / 2 + 8))} ${f1(atop - Math.sin(a) * 78)} L${f1(cx + Math.cos(a) * ((ax1 - ax0) / 2 + 52))} ${f1(atop - Math.sin(a) * 122)}" stroke="${dark}" stroke-width="2"/>`; }
+    // side pillars
+    for (const x of [x0 + 26, x1 - 26]) {
+      s += `<rect x="${x - 24}" y="${top + 60}" width="48" height="${y - top - 60}" fill="${stone}" ${ink(2)}/>`;
+      s += `<rect x="${x - 30}" y="${top + 50}" width="60" height="16" fill="${lite}" ${ink(1.6)}/><rect x="${x - 30}" y="${y - 18}" width="60" height="18" fill="${dark}" ${ink(1.6)}/>`;
+      for (let yy = top + 90; yy < y - 20; yy += 30) s += `<path d="M${x - 14} ${yy} h28" stroke="${dark}" stroke-width="2"/>`;
+    }
+    // cornice across the top with a carved rosette in the middle
+    s += `<rect x="${x0}" y="${top + 20}" width="${x1 - x0}" height="32" fill="${lite}" ${ink(2)}/><rect x="${x0 + 30}" y="${top}" width="${x1 - x0 - 60}" height="22" fill="${stone}" ${ink(1.8)}/>`;
+    s += `<circle cx="${cx}" cy="${top - 6}" r="30" fill="${stone}" ${ink(2)}/><circle cx="${cx}" cy="${top - 6}" r="18" fill="${lite}" ${ink(1.6)}/>`;
+    for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; s += `<ellipse cx="${f1(cx + Math.cos(a) * 24)}" cy="${f1(top - 6 + Math.sin(a) * 24)}" rx="6" ry="4" transform="rotate(${f1((a * 180) / Math.PI)} ${f1(cx + Math.cos(a) * 24)} ${f1(top - 6 + Math.sin(a) * 24)})" fill="${dark}"/>`; }
+    // plain banners hanging either side
+    for (const bx of [x0 + 80, x1 - 80]) {
+      s += `<path d="M${bx - 22} ${top + 60} L${bx + 22} ${top + 60} L${bx + 22} ${top + 170} L${bx} ${top + 190} L${bx - 22} ${top + 170} Z" fill="#d9532c" ${ink(1.8)}/>`;
+      s += `<path d="M${bx - 22} ${top + 74} h44 M${bx - 22} ${top + 156} h44" stroke="#f2c14a" stroke-width="4"/><path d="M${bx} ${top + 96} l14 18 l-14 18 l-14 -18 Z" fill="#f2c14a"/>`;
+    }
+    return { fg: s };
+  },
+  // a short stone lantern post
+  stoneLantern(K, d) {
+    const { x, y } = d;
+    return { bg: `<rect x="${x - 12}" y="${y - 64}" width="24" height="64" fill="#a9a497" ${ink(1.8)}/><rect x="${x - 18}" y="${y - 82}" width="36" height="20" fill="#bdb8aa" ${ink(1.6)}/><rect x="${x - 8}" y="${y - 78}" width="16" height="12" fill="#f3c25a"/><path d="M${x - 20} ${y - 82} L${x} ${y - 100} L${x + 20} ${y - 82} Z" fill="#8f8a7d" ${ink(1.6)}/>` };
+  },
+  // an arched niche in a cave wall with two small oil lamps
+  niche(K, d) {
+    const { x, y } = d;
+    let s = `<path d="M${x - 60} ${y} L${x - 60} ${y - 90} Q${x - 60} ${y - 140} ${x} ${y - 140} Q${x + 60} ${y - 140} ${x + 60} ${y - 90} L${x + 60} ${y} Z" fill="#6e6252" ${ink(2)}/>`;
+    s += `<path d="M${x - 44} ${y} L${x - 44} ${y - 84} Q${x - 44} ${y - 122} ${x} ${y - 122} Q${x + 44} ${y - 122} ${x + 44} ${y - 84} L${x + 44} ${y} Z" fill="#3f362c"/>`;
+    s += `<rect x="${x - 50}" y="${y - 30}" width="100" height="30" fill="#8f8270" ${ink(1.6)}/>`;
+    for (const dx of [-26, 26]) s += `<path d="M${x + dx - 10} ${y - 30} Q${x + dx} ${y - 22} ${x + dx + 10} ${y - 30} Z" fill="#b5652e"/><path d="M${x + dx} ${y - 32} q-4 -8 0 -14 q4 6 0 14" fill="#ffd36a"/>`;
+    return { bg: s };
+  },
+  crates(K, d) {
+    let s = '';
+    for (const [x, w] of d.at) s += `<rect x="${x}" y="${d.y - w}" width="${w}" height="${w}" fill="#a8743e" ${ink(1.6)}/><path d="M${x} ${d.y - w} L${x + w} ${d.y} M${x + w} ${d.y - w} L${x} ${d.y}" stroke="#7a5028" stroke-width="2.4"/>`;
+    return { fg: s };
+  },
+  // stalactites hanging from the cave ceiling above each point, and stalagmites below it
+  stalactites(K, d) {
+    let s = ''; let g = '';
+    for (let x = d.x0; x < d.x1; x += K.rr(34, 70)) {
+      const c = K.ceilAbove(x | 0, d.y);
+      if (d.y - c < 600 && c > 0) {
+        const L = K.rr(20, 64); const w = K.rr(8, 18);
+        s += `<path d="M${f1(x - w)} ${c - 4} L${f1(x + K.rr(-3, 3))} ${f1(c + L)} L${f1(x + w)} ${c - 4} Z" fill="${K.pick(['#6f6b5f', '#7d796c', '#63605a'])}" ${ink(1.6)}/>`;
+      }
+      if (d.floor && K.rnd() < 0.35) {
+        const f = K.floorBelow(x | 0, d.y);
+        if (f - d.y < 600) { const L = K.rr(14, 34); const w = K.rr(8, 14); g += `<path d="M${f1(x - w)} ${f + 2} L${f1(x)} ${f1(f - L)} L${f1(x + w)} ${f + 2} Z" fill="#6b675b" ${ink(1.4)}/>`; }
+      }
+    }
+    return { fg: s, bg: g };
+  },
   // a small wooden fishing boat on the water
   boat(K, d) {
     const { x, y } = d;

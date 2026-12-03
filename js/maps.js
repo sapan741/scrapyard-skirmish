@@ -5,6 +5,7 @@ import village from './maps/village.js';
 import jungle from './maps/jungle.js';
 import stepwell from './maps/stepwell.js';
 import goldcity from './maps/goldcity.js';
+import caves from './maps/caves.js';
 
 function surfaceAt(T, x, fromY) {
   let y = Math.max(0, fromY);
@@ -64,7 +65,7 @@ function build(raw) {
     art: def.art || null,
     water: def.water || null,
     ambience: def.ambience || '',
-    pool: def.pool || null,
+    pools: def.pools || (def.pool ? [def.pool] : []),
     // animated touches drawn live over the art (see drawLive in render.js)
     live: (def.decor || []).filter((d) => LIVE.has(d.k)).map((d) => ({ ...d })),
     skyTop: def.skyTop || 0,
@@ -76,7 +77,7 @@ function build(raw) {
 
 // ---------- The four maps, each in its own file under js/maps/ ----------
 // Their shapes are shared with tools/maps/map-art.mjs, which paints the art layers.
-export const MAPS = [village, jungle, stepwell, goldcity].map((d) => build(d));
+export const MAPS = [village, jungle, stepwell, goldcity, caves].map((d) => build(d));
 
 // ---------- Training ground: one flat lane, left to right, one lesson per stop ----------
 // Not in the map picker; the training mode loads it directly.

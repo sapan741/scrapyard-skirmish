@@ -11,7 +11,7 @@ Thrust Squad
 Jetpack arena shooter. Fly, fight and outgun bots in fast 2D battles.
 
 **Full description** (4000 max)
-Strap on a jetpack and fight across four maps with an Indian feel: a village with a giant banyan tree, a sandstone hill fort, a deep old stepwell and a small-town rail yard.
+Strap on a jetpack and fight across five maps with an Indian feel: a village with a giant banyan tree, a jungle kingdom with a treehouse and a cliff palace, a grand stepwell, a golden city by the sea, and a mountain of caves with a two-tier waterfall.
 
 Thrust Squad is a fast 2D arena shooter built for one-thumb movement and one-thumb aiming. Fly, crouch, take cover, throw grenades and outplay smart bots that hunt for weapons and fight back.
 
