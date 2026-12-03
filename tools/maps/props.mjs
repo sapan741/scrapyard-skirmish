@@ -30,6 +30,118 @@ function foliage(K, cx, cy, rx, ry, cols, n = 14) {
 }
 
 export const PROPS = {
+  // a small wooden fishing boat on the water
+  boat(K, d) {
+    const { x, y } = d;
+    return { bg: `<path d="M${x - 60} ${y - 18} L${x + 60} ${y - 18} Q${x + 50} ${y + 6} ${x + 30} ${y + 8} L${x - 34} ${y + 8} Q${x - 54} ${y + 4} ${x - 60} ${y - 18} Z" fill="#8a5a2c" ${ink(2)}/><path d="M${x - 56} ${y - 12} L${x + 56} ${y - 12}" stroke="#d9a35a" stroke-width="4"/><path d="M${x} ${y - 18} L${x} ${y - 96}" stroke="#5a3a1c" stroke-width="5"/><path d="M${x + 4} ${y - 92} L${x + 46} ${y - 30} L${x + 4} ${y - 30} Z" fill="#f2e6c8" ${ink(1.6)}/>` };
+  },
+  // carved stone columns along a pillared tunnel or hall
+  columns(K, d) {
+    let s = '';
+    for (let x = d.x0 + 50; x < d.x1 - 30; x += 130) {
+      s += `<rect x="${x - 13}" y="${d.y0}" width="26" height="${d.y1 - d.y0}" fill="#b49a72" ${ink(1.6)}/>`;
+      s += `<rect x="${x - 19}" y="${d.y0}" width="38" height="12" fill="#cdb48a" ${ink(1.4)}/><rect x="${x - 19}" y="${d.y1 - 12}" width="38" height="12" fill="#cdb48a" ${ink(1.4)}/>`;
+      for (let y = d.y0 + 26; y < d.y1 - 20; y += 22) s += `<path d="M${x - 13} ${y} h26" stroke="#8e7652" stroke-width="1.4"/>`;
+    }
+    return { bg: s };
+  },
+  // heaps of gold coins, chests and jars in the treasury
+  treasure(K, d) {
+    let s = '';
+    for (let x = d.x0 + 20; x < d.x1 - 20; x += K.rr(70, 110)) {
+      const w = K.rr(50, 80); const h = K.rr(18, 30);
+      s += `<path d="M${f1(x - w / 2)} ${d.y} Q${f1(x)} ${f1(d.y - h * 2)} ${f1(x + w / 2)} ${d.y} Z" fill="#f1c044" ${ink(1.6)}/>`;
+      for (let i = 0; i < 6; i++) s += `<circle cx="${f1(x + K.rr(-w / 3, w / 3))}" cy="${f1(d.y - K.rr(2, h * 0.8))}" r="3" fill="#fff0a0"/>`;
+      if (K.rnd() < 0.5) s += `<rect x="${f1(x + w / 2 - 6)}" y="${d.y - 26}" width="34" height="26" fill="#7a4a26" ${ink(1.6)}/><rect x="${f1(x + w / 2 - 6)}" y="${d.y - 26}" width="34" height="8" fill="#d9a63a"/>`;
+    }
+    return { bg: s };
+  },
+  // the open sea towards the horizon
+  sea(K, d) {
+    const g = K.id('sea');
+    K.defs.push(`<linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fd0e6"/><stop offset="1" stop-color="#3f93bd"/></linearGradient>`);
+    return { bg: `<rect x="${d.x0}" y="${d.y0}" width="${d.x1 - d.x0}" height="${d.y1 - d.y0}" fill="url(#${g})"/>` };
+  },
+  // plain wooden posts holding up a roof or a deck
+  posts(K, d) {
+    let s = '';
+    for (const x of d.xs) s += `<rect x="${x - 5}" y="${d.y0}" width="10" height="${d.y1 - d.y0}" fill="#7a4e2a" ${ink(1.6)}/>`;
+    return { bg: s };
+  },
+  // timber props along a mine-style tunnel: two posts and a cap beam every few metres
+  timbers(K, d) {
+    let s = '';
+    for (let x = d.x0 + 40; x < d.x1 - 20; x += 150) {
+      s += `<rect x="${x - 6}" y="${d.y0 + 8}" width="12" height="${d.y1 - d.y0 - 8}" fill="#6e4524" ${ink(1.6)}/>`;
+      s += `<rect x="${x + 58}" y="${d.y0 + 8}" width="12" height="${d.y1 - d.y0 - 8}" fill="#6e4524" ${ink(1.6)}/>`;
+      s += `<rect x="${x - 14}" y="${d.y0 + 4}" width="92" height="14" fill="#86562c" ${ink(1.6)}/>`;
+      s += `<path d="M${x + 6} ${d.y0 + 18} L${x + 24} ${d.y0 + 36} M${x + 58} ${d.y0 + 18} L${x + 40} ${d.y0 + 36}" stroke="#5a381c" stroke-width="5"/>`;
+    }
+    return { bg: s };
+  },
+  // a waterfall: a painted sheet of water down a cliff, with foam where it lands
+  waterfall(K, d) {
+    const g = K.id('wf');
+    K.defs.push(`<linearGradient id="${g}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5fb6d8"/><stop offset="0.5" stop-color="#9fdcef"/><stop offset="1" stop-color="#4fa2c6"/></linearGradient>`);
+    let s = `<path d="M${d.x0} ${d.y0} L${d.x1} ${d.y0} L${d.x1 + 6} ${d.y1} L${d.x0 - 6} ${d.y1} Z" fill="url(#${g})" opacity="0.92" ${ink(1.8)}/>`;
+    for (let x = d.x0 + 6; x < d.x1 - 2; x += 9) s += `<path d="M${x} ${d.y0 + 4} L${f1(x + K.rr(-2, 2))} ${d.y1 - 6}" stroke="#e6f7ff" stroke-width="${f1(K.rr(1.2, 2.6))}" opacity="0.7"/>`;
+    for (let i = 0; i < 10; i++) s += `<circle cx="${f1(K.rr(d.x0 - 20, d.x1 + 20))}" cy="${f1(d.y1 - K.rr(2, 14))}" r="${f1(K.rr(6, 12))}" fill="#f2fbff" opacity="0.85"/>`;
+    return { bg: s };
+  },
+  // the stepwell's grand entrance above ground (behind the soldiers): a stone facade with
+  // stepped sides, a row of arches, side towers and a parapet; the domes are solid shapes
+  stepwellPavilion(K, d) {
+    const { x0, x1, y, top } = d;
+    const cx = (x0 + x1) / 2;
+    let s = '';
+    // stepped sides
+    for (let k = 0; k < 4; k++) {
+      const h = 30 + k * 34;
+      s += `<rect x="${x0 - 70 + k * 18}" y="${y - h}" width="40" height="${h}" fill="#d9bc88" ${ink(1.8)}/>`;
+      s += `<rect x="${x1 + 30 - k * 18}" y="${y - h}" width="40" height="${h}" fill="#d9bc88" ${ink(1.8)}/>`;
+    }
+    s += `<rect x="${x0}" y="${top}" width="${x1 - x0}" height="${y - top}" fill="#e2c48e" ${ink(2.2)}/>`;
+    for (let yy = top + 24; yy < y; yy += 24) s += `<path d="M${x0} ${yy} L${x1} ${yy}" stroke="#b89a66" stroke-width="1.6"/>`;
+    // arches: a big central one and smaller ones either side
+    const arch = (ax, aw, ah, col) => `<path d="M${f1(ax - aw / 2)} ${y} L${f1(ax - aw / 2)} ${f1(y - ah * 0.6)} Q${f1(ax - aw / 2)} ${f1(y - ah)} ${f1(ax)} ${f1(y - ah)} Q${f1(ax + aw / 2)} ${f1(y - ah)} ${f1(ax + aw / 2)} ${f1(y - ah * 0.6)} L${f1(ax + aw / 2)} ${y} Z" fill="${col}" ${ink(2)}/>`;
+    s += arch(cx, 130, 130, '#7a5c3c');
+    for (const dx of [-330, -200, 200, 330]) s += arch(cx + dx, 70, 92, '#86684a');
+    // upper row of small windows and the parapet
+    for (let ax = x0 + 60; ax < x1 - 40; ax += 70) if (Math.abs(ax - cx) > 90) s += `<rect x="${ax - 10}" y="${top + 26}" width="20" height="26" rx="8" fill="#86684a" ${ink(1.4)}/>`;
+    s += `<rect x="${x0 - 8}" y="${top - 10}" width="${x1 - x0 + 16}" height="12" fill="#f0dcb0" ${ink(1.8)}/>`;
+    for (let x = x0; x < x1; x += 22) s += `<rect x="${x}" y="${top - 22}" width="10" height="12" fill="#e2c48e" ${ink(1.2)}/>`;
+    // side towers
+    for (const tx of [x0 + 20, x1 - 120]) s += `<rect x="${tx}" y="${top - 30}" width="100" height="${y - top + 30}" fill="#e7cb96" ${ink(2)}/><rect x="${tx + 36}" y="${top + 10}" width="28" height="40" rx="12" fill="#86684a" ${ink(1.4)}/>`;
+    return { bg: s };
+  },
+  // stone stair treads along a ramp
+  stairSteps(K, d) {
+    let s = '';
+    for (const [[xa, ya], [xb, yb]] of d.segs) {
+      const n = Math.max(2, Math.round(Math.abs(yb - ya) / 12));
+      const pts = [];
+      for (let i = 0; i < n; i++) {
+        const t0 = i / n; const t1 = (i + 1) / n;
+        const x = xa + (xb - xa) * t0; const y = ya + (yb - ya) * t0;
+        const x2 = xa + (xb - xa) * t1; const y2 = ya + (yb - ya) * t1;
+        if (yb > ya) { pts.push([x, y], [x2, y]); } else { pts.push([x, y], [x, y2]); }
+      }
+      pts.push([xb, yb]);
+      s += `<path d="${L(pts.map(([x, y]) => [x, y + 3]))}" fill="none" stroke="#9c7f55" stroke-width="2.4"/>`;
+      s += `<path d="${L(pts.map(([x, y]) => [x, y + 1]))}" fill="none" stroke="#f3e2bb" stroke-width="2"/>`;
+    }
+    return { fg: s };
+  },
+  pergola(K, d) {
+    let s = '';
+    for (const x of [d.x0 + 8, d.x1 - 8]) s += `<rect x="${x - 4}" y="${d.y - 86}" width="8" height="86" fill="#7a4a26" ${ink(1.4)}/>`;
+    s += `<path d="M${d.x0 - 12} ${d.y - 82} L${d.x1 + 12} ${d.y - 96} L${d.x1 + 12} ${d.y - 86} L${d.x0 - 12} ${d.y - 72} Z" fill="#a8763e" ${ink(1.6)}/>`;
+    return { bg: s };
+  },
+  barrel(K, d) {
+    const x = d.x; const y = d.y;
+    return { fg: `<path d="M${x - 14} ${y} Q${x - 18} ${y - 18} ${x - 14} ${y - 36} L${x + 14} ${y - 36} Q${x + 18} ${y - 18} ${x + 14} ${y} Z" fill="#9a6a3a" ${ink(1.8)}/><path d="M${x - 16} ${y - 10} h32 M${x - 16} ${y - 26} h32" stroke="#4a4a4a" stroke-width="3"/>` };
+  },
   // darkness filling a deadly drop, so it reads as bottomless
   // a warning board on a post next to a deadly drop
   danger(K, d) {
@@ -214,9 +326,10 @@ export const PROPS = {
   },
   water(K, d) {
     const [deep, top, rip] = d.murky ? ['#5d5a3c', '#8b8656', '#a39e6c'] : ['#2f6f73', '#6fb4ad', '#7fc2ba'];
-    let s = `<rect x="${d.x0 - 2}" y="${d.y}" width="${d.x1 - d.x0 + 4}" height="400" fill="${deep}" opacity="0.92"/>`;
+    const dh = d.h || 400;
+    let s = `<rect x="${d.x0 - 2}" y="${d.y}" width="${d.x1 - d.x0 + 4}" height="${dh}" fill="${deep}" opacity="0.92"/>`;
     s += `<rect x="${d.x0 - 2}" y="${d.y}" width="${d.x1 - d.x0 + 4}" height="10" fill="${top}"/>`;
-    for (let i = 0; i < (d.x1 - d.x0) / 28; i++) { const x = K.rr(d.x0 + 4, Math.max(d.x0 + 6, d.x1 - 60)); const y = d.y + K.rr(22, 110); s += `<path d="M${f1(x)} ${f1(y)} q14 -6 28 0 q14 6 28 0" fill="none" stroke="${rip}" stroke-width="2.4" opacity="0.7"/>`; }
+    for (let i = 0; i < (d.x1 - d.x0) / 28; i++) { const x = K.rr(d.x0 + 4, Math.max(d.x0 + 6, d.x1 - 60)); const y = d.y + K.rr(Math.min(12, dh / 3), Math.min(110, dh - 6)); s += `<path d="M${f1(x)} ${f1(y)} q14 -6 28 0 q14 6 28 0" fill="none" stroke="${rip}" stroke-width="2.4" opacity="0.7"/>`; }
     s += `<path d="M${d.x0} ${d.y} L${d.x1} ${d.y}" stroke="${INK}" stroke-width="2.4"/>`;
     return { fg: s };
   },

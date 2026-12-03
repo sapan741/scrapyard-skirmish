@@ -18,8 +18,8 @@ im.convert('RGB').save(f'/tmp/prev-{key}.png')
 print(im.size)
 
 # thumbnail for the map picker: a 16:9 crop of the whole-map preview, 640x360
-crops = {'village': (345, 0, 2656, 1300), 'fort': (55, 0, 2545, 1400), 'stepwell': (0, 150, 2400, 1500), 'railyard': (480, 0, 2613, 1200)}
-idx = {'village': 0, 'fort': 1, 'stepwell': 2, 'railyard': 3}
+crops = {'village': (345, 0, 2656, 1300), 'jungle': (300, 200, 2700, 1550), 'stepwell': (500, 150, 2900, 1500), 'goldcity': (150, 50, 2290, 1254)}
+idx = {'village': 0, 'jungle': 1, 'stepwell': 2, 'goldcity': 3}
 if key in crops:
     x0, y0, x1, y1 = [int(v * S) for v in crops[key]]
     im.crop((x0, y0, x1, y1)).convert('RGB').resize((640, 360), Image.LANCZOS).save(f'assets/maps/map-{idx[key]}.jpg', quality=86)

@@ -205,13 +205,30 @@ function drawLive(m) {
       ctx.globalCompositeOperation = 'lighter';
       glow('255,200,120', d.x, y, 90, 0.18 + 0.08 * flick(t * 0.7, i));
       ctx.globalCompositeOperation = 'source-over';
+    } else if (d.k === 'waterfall') {
+      if (!inView(d.x0, d.y0, d.x1 - d.x0, d.y1 - d.y0)) continue;
+      // falling streaks and spray where it lands
+      ctx.fillStyle = 'rgba(235,250,255,0.6)';
+      const span = d.y1 - d.y0;
+      for (let k = 0; k < (d.x1 - d.x0) / 7; k++) {
+        const x = d.x0 + 4 + ((k * 7.3) % (d.x1 - d.x0 - 8));
+        const y = d.y0 + ((t * (260 + (k % 4) * 40) + k * 97) % span);
+        ctx.fillRect(x, y, 2.2, 26 + (k % 3) * 10);
+      }
+      ctx.fillStyle = 'rgba(240,252,255,0.45)';
+      for (let k = 0; k < 9; k++) {
+        const a = t * 3 + k * 1.7;
+        ctx.beginPath();
+        ctx.arc(d.x0 + ((k * 23 + t * 30) % (d.x1 - d.x0 + 40)) - 20, d.y1 - 8 - Math.abs(Math.sin(a)) * 18, 7 + (k % 3) * 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else if (d.k === 'water') {
       if (!inView(d.x0, d.y - 10, d.x1 - d.x0, 140)) continue;
       ctx.strokeStyle = d.murky ? 'rgba(200,196,140,0.5)' : 'rgba(190,240,235,0.55)';
       ctx.lineWidth = 2.2;
       for (let k = 0; k < (d.x1 - d.x0) / 50; k++) {
         const x = d.x0 + ((k * 53 + t * (14 + (k % 3) * 6)) % (d.x1 - d.x0 - 40));
-        const y = d.y + 18 + ((k * 37) % 90);
+        const y = d.y + (d.h ? 6 + ((k * 37) % Math.max(4, d.h - 14)) : 18 + ((k * 37) % 90));
         const a = 0.5 + 0.5 * Math.sin(t * 2 + k);
         ctx.globalAlpha = a;
         ctx.beginPath();
@@ -277,6 +294,17 @@ function drawLive(m) {
     }
   }
   ctx.restore();
+}
+
+// the front of a shallow pool's water, drawn over soldiers so they look like they are wading
+function drawPoolFront() {
+  const P = G.map && G.map.pool;
+  if (!P || !inView(P[0], P[2] - 10, P[1] - P[0], P[3] - P[2] + 20)) return;
+  ctx.fillStyle = 'rgba(52,150,160,0.55)';
+  ctx.fillRect(P[0], P[2], P[1] - P[0], P[3] - P[2]);
+  ctx.fillStyle = 'rgba(190,240,235,0.7)';
+  const t = G.time;
+  for (let x = P[0]; x < P[1]; x += 24) ctx.fillRect(x + Math.sin(t * 2 + x * 0.05) * 3, P[2] + Math.sin(t * 3 + x * 0.1) * 1.2, 14, 2.4);
 }
 
 function ceilY(m, x, y) {
@@ -1746,6 +1774,7 @@ export function renderWorld() {
   drawCorpses();
   for (const s of G.soldiers) if (s.alive && s !== G.player && inView(s.x, s.y, s.w, s.h)) drawSoldier(s);
   if (G.player && G.player.alive) drawSoldier(G.player);
+  drawPoolFront();
   drawFlames();
   drawProjectiles();
   drawParticles();

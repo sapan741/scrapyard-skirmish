@@ -145,6 +145,15 @@ export function material(K, mat, pts, palette = {}) {
       return blocks(K, b, { base: '#b4ab9a', mortar: '#857d6d', bw: 40, bh: 20, vary: 0.06 });
     case 'brick':
       return blocks(K, b, { base: '#b85d40', mortar: '#e0c9a8', bw: 24, bh: 12, vary: 0.08 });
+    // golden facade: warm gold blocks with bright trim lines
+    case 'gold':
+      return blocks(K, b, { base: '#e8b84a', mortar: '#b8862a', bw: 56, bh: 28, vary: 0.06, band: 5 })
+        + `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="10" fill="#fff0b8"/><rect x="${x0}" y="${y0 + 10}" width="${x1 - x0}" height="4" fill="#a8741e"/>`;
+    case 'goldDome':
+      return gradient(K, b, ['#ffe58a', '#f0b83c', '#c98a1e'])
+        + Array.from({ length: Math.round((x1 - x0) / 16) }, (_, i) => `<path d="M${f1(x0 + 8 + i * 16)} ${y0} L${f1(x0 + 8 + i * 16)} ${y1}" stroke="#b07a1c" stroke-width="1.6" opacity="0.6"/>`).join('')
+        + `<ellipse cx="${f1(x0 + (x1 - x0) * 0.35)}" cy="${f1(y0 + (y1 - y0) * 0.35)}" rx="${f1((x1 - x0) * 0.12)}" ry="${f1((y1 - y0) * 0.18)}" fill="#fff6cc" opacity="0.7"/>`
+        + `<rect x="${x0}" y="${y1 - 12}" width="${x1 - x0}" height="12" fill="#b8862a"/>`;
     case 'dome':
       return plaster(K, b, palette.dome || '#eedfbd', { blotch: 0.03 })
         + Array.from({ length: Math.round((x1 - x0) / 16) }, (_, i) => `<path d="M${f1(x0 + 8 + i * 16)} ${y0} L${f1(x0 + 8 + i * 16)} ${y1}" stroke="#c9b48a" stroke-width="1.6" opacity="0.7"/>`).join('')
@@ -202,6 +211,37 @@ export function material(K, mat, pts, palette = {}) {
       return `<rect x="${x0 - 2}" y="${y0 - 2}" width="${x1 - x0 + 4}" height="${y1 - y0 + 4}" fill="#6f817a"/>`;
     case 'tin':
       return `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="#9aa4aa"/>` + Array.from({ length: Math.ceil((x1 - x0) / 10) }, (_, i) => `<path d="M${x0 + i * 10} ${y0} L${x0 + i * 10} ${y1}" stroke="#7d878d" stroke-width="2"/>`).join('');
+    // grey boulders bedded in soil
+    case 'boulders': {
+      let s = '';
+      for (let i = 0; i < area / 700; i++) {
+        const x = K.rr(x0, x1); const y = K.rr(y0, y1); const r = K.rr(12, 26);
+        const pts = []; const m = 6 + ((K.rnd() * 3) | 0);
+        for (let k = 0; k < m; k++) { const a = (k / m) * Math.PI * 2 + K.rnd() * 0.3; const q = r * K.rr(0.75, 1.1); pts.push([x + Math.cos(a) * q * 1.3, y + Math.sin(a) * q]); }
+        s += `<path d="${D(pts)}" fill="${K.pick(['#8d8e8f', '#7a7b7d', '#9b9c9b', '#6c6d70'])}" stroke="#3e3f42" stroke-width="1.8" stroke-linejoin="round"/>`;
+      }
+      return `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="#6f6f70"/>` + s;
+    }
+    // dressed grey stone for tunnel portals
+    case 'portal':
+      return blocks(K, b, { base: '#8e8f8b', mortar: '#4f504c', bw: 30, bh: 15, vary: 0.07 })
+        + `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="8" fill="#a9aaa5"/><rect x="${x0}" y="${y1 - 26}" width="${x1 - x0}" height="26" fill="#1a1a1a" opacity="0.18"/>`;
+    // linings around tunnels: hard fractured rock, charcoal masonry, poured concrete
+    case 'liningRock': {
+      let s = gradient(K, b, ['#6f7074', '#5a5b60', '#46474b']);
+      const n = area / 420;
+      for (let i = 0; i < n; i++) {
+        const x = K.rr(x0, x1); const y = K.rr(y0, y1); const r = K.rr(7, 15);
+        const pts = []; const m = 5 + ((K.rnd() * 3) | 0);
+        for (let k = 0; k < m; k++) { const a = (k / m) * Math.PI * 2 + K.rnd() * 0.4; const q = r * K.rr(0.7, 1.15); pts.push([x + Math.cos(a) * q * 1.3, y + Math.sin(a) * q]); }
+        s += `<path d="${D(pts)}" fill="${K.pick(['#7d7e82', '#66676b', '#55565a', '#8a8b8e'])}" stroke="#36373a" stroke-width="1.3" stroke-linejoin="round"/>`;
+      }
+      return s;
+    }
+    case 'liningStone':
+      return blocks(K, b, { base: '#5e6065', mortar: '#34363a', bw: 30, bh: 15, vary: 0.08 });
+    case 'liningConcrete':
+      return `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="#9c9f9c"/>` + Array.from({ length: Math.ceil((x1 - x0) / 120) }, (_, i) => `<path d="M${x0 + i * 120} ${y0} L${x0 + i * 120} ${y1}" stroke="#7d807d" stroke-width="2"/>`).join('');
     default:
       return `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="#999"/>`;
   }
@@ -236,11 +276,57 @@ export function interior(K, kind, pts, theme = {}) {
   const area = (x1 - x0) * (y1 - y0);
   const wall = theme.roomWall || '#7a5236';
   switch (kind) {
+    // the back wall of the stepwell: sandstone courses with rows of arched galleries
+    case 'wellFacade': {
+      let s = blocks(K, b, { base: '#d9bb86', mortar: '#a88a5c', bw: 48, bh: 24, vary: 0.05 });
+      const rows = [[620, 690], [730, 790], [840, 900], [930, 1000]];
+      rows.forEach(([ta, tb], i) => {
+        const n = 4 + i;
+        const span = (x1 - x0) * (0.86 - i * 0.12);
+        const cx = (x0 + x1) / 2;
+        const w = span / n;
+        for (let k = 0; k < n; k++) {
+          const ax = cx - span / 2 + k * w + w * 0.18;
+          const aw = w * 0.64;
+          s += `<path d="M${f1(ax)} ${tb} L${f1(ax)} ${f1(ta + (tb - ta) * 0.4)} Q${f1(ax)} ${ta} ${f1(ax + aw / 2)} ${ta} Q${f1(ax + aw)} ${ta} ${f1(ax + aw)} ${f1(ta + (tb - ta) * 0.4)} L${f1(ax + aw)} ${tb} Z" fill="#6a5238" stroke="#4a3a26" stroke-width="2.4"/>`;
+        }
+        s += `<rect x="${x0}" y="${tb}" width="${x1 - x0}" height="8" fill="#e9d2a2" opacity="0.9"/>`;
+      });
+      return s + `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="url(#${depthGrad(K, b)})"/>`;
+    }
+    // back wall of a main tunnel cut through hard rock: charcoal stone, faint beds and cracks
+    case 'tunnelRock': {
+      let s = gradient(K, b, ['#4a4c51', '#393b3f', '#2b2d30']);
+      for (let i = 0; i < area / 2600; i++) s += `<ellipse cx="${f1(K.rr(x0, x1))}" cy="${f1(K.rr(y0, y1))}" rx="${f1(K.rr(18, 40))}" ry="${f1(K.rr(10, 22))}" fill="${K.pick(['#55575c', '#43454a'])}" stroke="#26282b" stroke-width="1.6" opacity="0.55"/>`;
+      s += strata(K, b, ['#5a5c61', '#2a2c2f'], 0.22, [26, 44], 0.02);
+      for (let i = 0; i < area / 7000; i++) {
+        let x = K.rr(x0, x1); let y = K.rr(y0, y1);
+        const p = [[x, y]];
+        for (let k = 0; k < 3; k++) { x += K.rr(-14, 14); y += K.rr(6, 16); p.push([x, y]); }
+        s += `<path d="${L(p)}" fill="none" stroke="#1b1c1e" stroke-width="1.6" opacity="0.6"/>`;
+      }
+      for (let i = 0; i < area / 9000; i++) s += `<ellipse cx="${f1(K.rr(x0, x1))}" cy="${f1(K.rr(y0, y1))}" rx="${f1(K.rr(10, 26))}" ry="${f1(K.rr(5, 12))}" fill="#5c5e63" opacity="0.25"/>`;
+      return s;
+    }
+    // back wall of a lined passage or shaft: charcoal masonry with support arches
+    case 'tunnelStone': {
+      let s = blocks(K, b, { base: '#4a4d51', mortar: '#303236', bw: 40, bh: 20, vary: 0.06 });
+      const wide = x1 - x0 > y1 - y0;
+      if (wide) {
+        for (let x = x0 + 90; x < x1 - 40; x += 180) {
+          s += `<rect x="${x - 9}" y="${y0}" width="18" height="${y1 - y0}" fill="#5a5d62"/><path d="M${x - 9} ${y0} L${x - 9} ${y1} M${x + 9} ${y0} L${x + 9} ${y1}" stroke="#2a2c30" stroke-width="2"/>`;
+          if (x + 180 < x1) s += `<path d="M${x + 9} ${y0 + 26} Q${x + 90} ${y0 - 4} ${x + 171} ${y0 + 26}" fill="none" stroke="#5a5d62" stroke-width="8"/>`;
+        }
+      } else {
+        for (let y = y0 + 60; y < y1; y += 90) s += `<path d="M${x0} ${y} L${x1} ${y - 30}" stroke="#5a5d62" stroke-width="6"/>`;
+      }
+      return s + `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="url(#${depthGrad(K, b)})"/>`;
+    }
     case 'cave':
     case 'cellar':
     case 'wellshaft': {
       const base = kind === 'cave' ? (theme.cave || ['#5a3d2a', '#3b281b']) : ['#4b3a2c', '#2f241b'];
-      let s = gradient(K, b, base) + strata(K, b, ['#ffd9a8'], 0.05, [20, 30], 0.01);
+      let s = kind === 'cellar' ? interior(K, 'tunnelStone', pts, theme) : gradient(K, b, base) + strata(K, b, ['#ffd9a8'], 0.05, [20, 30], 0.01);
       if (kind === 'cellar') for (let i = 0; i < (x1 - x0) / 120; i++) s += sack(K, K.rr(x0 + 30, x1 - 30), K.floorBelow(K.rr(x0 + 30, x1 - 30) | 0, (y0 + y1) / 2));
       return s;
     }
@@ -278,7 +364,7 @@ export function interior(K, kind, pts, theme = {}) {
     case 'gallery':
       return gradient(K, b, ['#a88d65', '#6f5a40']) + Array.from({ length: Math.floor((x1 - x0) / 70) }, (_, i) => niche(x0 + 50 + i * 70, y1 - 14, 60, '#5a4733')).join('');
     case 'subway':
-      return `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="#9fa7a3"/>` + blocksTile(x0, y0, x1, y1) + `<rect x="${x0}" y="${y1 - 26}" width="${x1 - x0}" height="26" fill="#6f7471"/>`;
+      return `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="#8e9491"/>` + blocksTile(x0, y0, x1, y1) + `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="12" fill="#5d6260"/><rect x="${x0}" y="${y1 - 26}" width="${x1 - x0}" height="26" fill="#5f6462"/>` + `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="url(#${depthGrad(K, b)})"/>`;
     case 'coach':
       return `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="#9dbbd0"/>` + Array.from({ length: Math.floor((x1 - x0) / 56) }, (_, i) => {
         const x = x0 + 14 + i * 56;
@@ -291,9 +377,16 @@ export function interior(K, kind, pts, theme = {}) {
   }
 }
 
+// a soft top-to-bottom darkening used over interior walls
+function depthGrad(K, [x0, y0, x1, y1]) {
+  const g = K.id('dg');
+  K.defs.push(`<linearGradient id="${g}" gradientUnits="userSpaceOnUse" x1="0" y1="${y0}" x2="0" y2="${y1}"><stop offset="0" stop-color="#000" stop-opacity="0.05"/><stop offset="1" stop-color="#000" stop-opacity="0.35"/></linearGradient>`);
+  return g;
+}
+
 function blocksTile(x0, y0, x1, y1) {
   let s = '';
-  for (let y = y0; y < y1 - 26; y += 16) s += `<path d="M${x0} ${y} L${x1} ${y}" stroke="#bfc6c2" stroke-width="1.2"/>`;
+  for (let y = y0; y < y1 - 26; y += 16) s += `<path d="M${x0} ${y} L${x1} ${y}" stroke="#a4aaa7" stroke-width="1.2"/>`;
   return s;
 }
 

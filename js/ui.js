@@ -607,7 +607,7 @@ function initEditor() {
 }
 
 // ---------- map picker ----------
-const MAP_NOTES = ['Mud houses, a giant banyan tree and a haveli', 'Sandstone fort, tunnels and a deep ravine', 'A deep stepwell with stone galleries', 'Station, a stopped train and an overbridge'];
+const MAP_NOTES = ['Mud houses, a giant banyan tree and a haveli', 'A treehouse, a cliff palace and a deep gorge', 'A grand stepwell with a shallow pool', 'A golden palace, a treasury and the sea'];
 
 // Small preview of a map: sky, rock and the tunnels cut into it.
 function drawMapThumb(cv, m) {

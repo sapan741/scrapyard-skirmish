@@ -2,9 +2,9 @@
 // Shapes: { pts, carve? }  planks: [x, y, w, h]  spawns/spots: [x, probeY, ...] placed on the first surface below probeY.
 import { makeMask, rasterPoly, solidAt, groundPoly, prepareTerrain, bboxOf } from './terrain.js';
 import village from './maps/village.js';
-import fort from './maps/fort.js';
+import jungle from './maps/jungle.js';
 import stepwell from './maps/stepwell.js';
-import railyard from './maps/railyard.js';
+import goldcity from './maps/goldcity.js';
 
 function surfaceAt(T, x, fromY) {
   let y = Math.max(0, fromY);
@@ -18,7 +18,7 @@ function surfaceBelow(T, x, fromY, hw = 13) {
   return Math.min(surfaceAt(T, x - hw, fromY), surfaceAt(T, x, fromY), surfaceAt(T, x + hw, fromY));
 }
 
-const LIVE = new Set(['torch', 'lamp', 'lantern', 'water', 'flag', 'kite']);
+const LIVE = new Set(['torch', 'lamp', 'lantern', 'water', 'waterfall', 'flag', 'kite']);
 
 function build(raw) {
   // squash everything vertically by yScale: shapes, planks, spawns, pickups and the map height
@@ -64,6 +64,7 @@ function build(raw) {
     art: def.art || null,
     water: def.water || null,
     ambience: def.ambience || '',
+    pool: def.pool || null,
     // animated touches drawn live over the art (see drawLive in render.js)
     live: (def.decor || []).filter((d) => LIVE.has(d.k)).map((d) => ({ ...d })),
     skyTop: def.skyTop || 0,
@@ -75,7 +76,7 @@ function build(raw) {
 
 // ---------- The four maps, each in its own file under js/maps/ ----------
 // Their shapes are shared with tools/maps/map-art.mjs, which paints the art layers.
-export const MAPS = [village, fort, stepwell, railyard].map((d) => build(d));
+export const MAPS = [village, jungle, stepwell, goldcity].map((d) => build(d));
 
 // ---------- Training ground: one flat lane, left to right, one lesson per stop ----------
 // Not in the map picker; the training mode loads it directly.

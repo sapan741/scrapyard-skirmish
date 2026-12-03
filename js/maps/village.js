@@ -53,7 +53,7 @@ const shapes = [
   // the village well: low rim walls and the shaft
   { pts: rect(1700, 1004, 1722, 1046), mat: 'plinth' },
   { pts: rect(1798, 1004, 1820, 1046), mat: 'plinth' },
-  { pts: rect(1722, 1030, 1798, B + 40), carve: true, bg: 'wellshaft' },
+  { pts: rect(1722, 1030, 1798, B + 40), carve: true, bg: 'wellshaft', tunnel: 'stone' },
   // bullock cart bed (wheels are drawn only, you can crawl under)
   { pts: rect(1880, 994, 2012, 1010), over: true, mat: 'wood' },
   // overhead water tank on its tower, with a catwalk
@@ -68,10 +68,13 @@ const shapes = [
   { pts: rect(2864, 656, 2910, 726), carve: true, bg: 'room' },
   { pts: rect(2810, 640, 2860, 790), carve: true, bg: 'room' },
   // cellar under the haveli, a hatch into it, and the tunnel out to the fields
-  { pts: rect(2480, 956, 2860, 1080), carve: true, bg: 'cellar' },
-  { pts: rect(2700, 890, 2758, 962), carve: true, bg: 'cellar' },
-  { pts: smoothLoop([[2050, 1000], [2200, 1006], [2350, 994], [2490, 962], [2490, 1078], [2350, 1112], [2200, 1124], [2050, 1116]]), carve: true, bg: 'cellar' },
+  { pts: rect(2480, 956, 2860, 1080), carve: true, bg: 'cellar', tunnel: 'stone' },
+  { pts: rect(2700, 890, 2758, 962), carve: true, bg: 'cellar', tunnel: 'stone' },
+  // main rock tunnel: runs deep under the slope (thick roof) and climbs into the cellar
+  { pts: smoothLoop([[2046, 1000], [2100, 1028], [2170, 1080], [2260, 1106], [2360, 1100], [2440, 1060], [2496, 966], [2496, 1080], [2444, 1140], [2360, 1206], [2260, 1214], [2170, 1196], [2100, 1150], [2046, 1118]]), carve: true, bg: 'cave', tunnel: 'rock' },
   { pts: dome(2600, 2700, 500, 40, 12), over: true, mat: 'dome' },
+  // stone portal over the tunnel mouth
+  { pts: [[2026, 1000], [2026, 972], [2046, 956], [2130, 956], [2178, 994], [2182, 1074], [2150, 1062], [2110, 1036], [2070, 1012], [2046, 1000]], over: true, mat: 'portal' },
 ];
 
 export default {
