@@ -171,7 +171,12 @@ export function botThink(b, dt) {
       if (A.strafeT <= 0) { A.strafeDir = Math.random() < 0.5 ? -1 : 1; A.strafeT = rand(0.5, 1.4) / BOT_PACE; }
       mx = A.strafeDir * 0.8;
     }
-    if (T.y < b.y - 220) jet = true;
+    // climb to fight a target that is above or flying: hold roughly its height,
+    // with a gap so the bot does not bob on the threshold
+    const above = b.y - T.y;
+    if (above > 90 || (!T.onGround && above > 30)) A.climb = true;
+    else if (above < -10) A.climb = false;
+    if (A.climb) jet = true;
     if (A.dodgeT > 0) jet = true;
   } else {
     const R = A.route || { tx: A.goalX, jet: false };

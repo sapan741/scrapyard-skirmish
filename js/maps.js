@@ -124,13 +124,15 @@ const jungle = build({
   ],
 });
 
-// ---------- Scrap Canyon: compact tunnel warren ----------
-// One rock mass under a thin strip of sky, cut through by three levels of tunnels joined
-// by shafts. Small and mirrored, so fights are close and there is always cover.
-const CW = 1200;
-const CH = 780;
+// ---------- Scrap Canyon: open sky over a mine ----------
+// A wide band of open sky for jetpack fights over a rock mass. The mine below has
+// tall tunnels on three levels, all opening into one big central cavern, and wide
+// shafts from the sky down the middle and both sides. Mirrored.
+const CW = 1400;
+const CH = 1000;
 const cm = CW / 2;
-const crust = (x) => 150 + 12 * Math.sin(x / 85) + 8 * Math.sin(x / 37 + 1.3) - (x < 90 || x > CW - 90 ? 30 : 0);
+const CTOP = 360; // top of the rock; the sky above is open air
+const crust = (x) => CTOP + 12 * Math.sin(x / 85) + 8 * Math.sin(x / 37 + 1.3) - (x < 90 || x > CW - 90 ? 26 : 0);
 // soft-edged rectangle for carving tunnels and shafts
 function hole(x0, x1, y0, y1, seed) {
   const r = rng(seed);
@@ -144,6 +146,8 @@ function hole(x0, x1, y0, y1, seed) {
 }
 const cut = (x0, x1, y0, y1, seed) => ({ pts: hole(x0, x1, y0, y1, seed), carve: true });
 const cutPair = (x0, x1, y0, y1, seed) => [cut(x0, x1, y0, y1, seed), { pts: mirrorPts(hole(x0, x1, y0, y1, seed), CW), carve: true }];
+// a shaft mouth cut clean through the crust to the sky (roof [-1, -1] = no roof anywhere)
+const mouth = (x0, x1) => ({ pts: [[x0, 0], [x1, 0], [x1, CTOP + 70], [x0, CTOP + 70]], carve: true, roof: [-1, -1] });
 
 const canyon = build({
   name: 'Scrap Canyon',
@@ -153,34 +157,39 @@ const canyon = build({
   skyTop: 60,
   sky: ['#8fbcd9', '#e2cfae', '#f0e0c6'],
   theme: { desert: true, far: '#d2ae8a', mid: '#bf9673', detail: '#a87e5e', windows: false, vignette: 0.08 },
-  // mine carts on the tunnel rails and crates [x, kind, probeY]
-  props: [[300, 'cart', 600], [CW - 300, 'cart', 600], [470, 'crates', 410], [CW - 470, 'crates', 410], [230, 'crates', 210], [CW - 230, 'crates', 210]],
+  // mine carts on the bottom tunnel rails and crates [x, kind, probeY]
+  props: [[330, 'cart', 860], [CW - 330, 'cart', 860], [300, 'crates', 480], [CW - 300, 'crates', 480]],
   shapes: [
     { pts: groundPoly(0, CW, CH + 10, crust) },
-    // three tunnel levels
-    cut(120, CW - 120, 230, 316, 3),
-    cut(40, CW - 40, 426, 512, 5),
-    cut(120, CW - 120, 622, 708, 7),
-    // central chamber on the middle level, reached from the sky through a drop shaft
-    cut(460, 740, 392, 540, 9),
-    cut(560, 640, 40, 400, 11),
-    // shafts: open-topped at the sides, inner ones between the levels; the mouths through
-    // the crust are cut clean to the sky (roof [-1, -1] = no roof anywhere)
-    ...cutPair(118, 200, 40, 708, 15),
-    ...[[118, 200], [CW - 200, CW - 118], [560, 640]].map(([a, b]) => ({ pts: [[a, 0], [b, 0], [b, 196], [a, 196]], carve: true, roof: [-1, -1] })),
-    ...cutPair(340, 410, 300, 440, 17),
-    ...cutPair(268, 338, 500, 636, 19),
+    // three tall tunnel levels
+    cut(120, CW - 120, 440, 560, 3),
+    cut(40, CW - 40, 620, 740, 5),
+    cut(120, CW - 120, 800, 920, 7),
+    // the big central cavern joins all three levels
+    cut(470, CW - 470, 410, 920, 9),
+    // shafts: a wide one from the sky into the cavern, and one down each side
+    mouth(cm - 110, cm + 110),
+    ...cutPair(120, 220, 300, 920, 15),
+    mouth(120, 220), mouth(CW - 220, CW - 120),
+    // short shafts between the side tunnels
+    ...cutPair(340, 420, 520, 640, 17),
+    ...cutPair(260, 340, 700, 820, 19),
   ],
-  planks: [],
+  // ledges in the sky for cover and footing during air fights
+  planks: [
+    [230, 240, 150, 14], [CW - 380, 240, 150, 14],
+    [cm - 90, 150, 180, 14],
+    [560, 690, 90, 14], [CW - 650, 690, 90, 14],
+  ],
   spawns: [
-    [cm - 250, 0], [cm + 250, 0], [cm, 450],
-    ...[[250, 250], [480, 250], [80, 450], [250, 450], [400, 450], [250, 650], [480, 650]].flatMap(([x, y]) => [[x, y], [CW - x, y]]),
+    [cm - 300, 0], [cm + 300, 0], [cm, 860],
+    ...[[90, 0], [300, 480], [520, 660], [80, 660], [300, 860], [560, 860]].flatMap(([x, y]) => [[x, y], [CW - x, y]]),
   ],
   spots: [
-    [cm - 140, 0, 'weapon', 'sniper'], [cm, 650, 'weapon', 'rocket'],
-    [300, 250, 'weapon', 'shotgun'], [CW - 300, 250, 'weapon', 'smg'],
-    [420, 650, 'weapon', 'assault'], [CW - 420, 650, 'weapon', 'flamer'],
-    [70, 450, 'health'], [CW - 70, 450, 'health'],
+    [cm, 120, 'weapon', 'sniper'], [cm, 860, 'weapon', 'rocket'],
+    [350, 480, 'weapon', 'shotgun'], [CW - 350, 480, 'weapon', 'smg'],
+    [420, 860, 'weapon', 'assault'], [CW - 420, 860, 'weapon', 'flamer'],
+    [70, 660, 'health'], [CW - 70, 660, 'health'],
   ],
 });
 
