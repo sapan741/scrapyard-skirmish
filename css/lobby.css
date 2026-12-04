@@ -106,30 +106,11 @@
   box-shadow: 0 2px 0 var(--rust-lo), 0 0 0 2px rgba(0, 0, 0, 0.3);
 }
 .badge.hidden { display: none; }
-.stage { height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
-#hero { flex: 1 1 auto; min-height: 0; max-height: 37vh; width: auto; max-width: 100%; aspect-ratio: 1 / 1; filter: drop-shadow(0 14px 18px rgba(0, 0, 0, 0.45)); }
-.hero-bar { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 100%; }
-.hero-pick { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; max-width: min(740px, 100%); }
-.hero-card {
-  display: flex; align-items: center; gap: 5px; padding: 3px 8px 3px 3px;
-  border-radius: 10px; border: 2px solid rgba(255, 255, 255, 0.22);
-  background: linear-gradient(180deg, rgba(52, 66, 74, 0.88), rgba(26, 34, 38, 0.92));
-  color: var(--bone); font: inherit; cursor: pointer;
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
-}
-.hero-card canvas { width: 28px; height: 28px; border-radius: 6px; background: rgba(12, 18, 22, 0.5); }
-.hero-card b { display: block; font-family: var(--display); font-size: 13.5px; line-height: 1.05; text-align: left; }
-.hero-card small { display: block; font-size: 10px; color: var(--mist); line-height: 1.05; text-align: left; }
+.stage { height: 100%; min-height: 0; display: grid; place-items: center; }
+#hero { height: 100%; max-height: 100%; width: auto; max-width: 100%; aspect-ratio: 1 / 1; filter: drop-shadow(0 14px 18px rgba(0, 0, 0, 0.45)); }
 @media (max-height: 480px) {
-  #hero { max-height: 31vh; }
   .side { gap: 7px; }
-  .hero-pick { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; max-width: 92vw; padding-bottom: 2px; }
-  .hero-card { flex: 0 0 auto; }
 }
-.hero-card.on { border-color: var(--amber); background: linear-gradient(180deg, #5e4c24, #382c14); box-shadow: 0 0 0 2px rgba(242, 169, 59, 0.3), 0 3px 0 rgba(0, 0, 0, 0.5); }
-.hero-card.on b { color: var(--amber-hi); }
-.hero-soon { padding: 4px 9px; border-radius: 9px; border: 1px dashed rgba(255, 255, 255, 0.22); font-size: 11px; font-weight: 600; color: var(--mist); background: rgba(16, 22, 26, 0.48); }
-.hero-info { font-size: 12px; font-weight: 600; color: #f6e7c8; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85); text-align: center; }
 
 .lobby-bottom { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: stretch; }
 .loadout { display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 6px; text-align: left; }
