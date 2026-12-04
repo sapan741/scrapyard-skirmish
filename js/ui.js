@@ -2,7 +2,7 @@
 import { G, view } from './state.js';
 import { MAPS } from './maps.js';
 import { ROCK, CAVE } from './terrain.js';
-import { WEAPONS, PLAYER_COLORS, VERSION } from './config.js';
+import { WEAPONS, PLAYER_COLORS, VERSION, HEROES, BUILT_HEROES, HERO_ORDER, heroOf } from './config.js';
 import { escapeHtml } from './util.js';
 import { Snd } from './audio.js';
 import { drawHero, drawGunIcon, setMenuSkin } from './render.js';
@@ -138,17 +138,72 @@ export function tickUI(t) {
   }
 }
 
+function paintHeroHead(cv, id) {
+  if (!cv) return;
+  const g = cv.getContext('2d');
+  const w = cv.width;
+  const h = cv.height;
+  g.clearRect(0, 0, w, h);
+  const im = IMG[`${id}.head`];
+  if (im && !im.stub && im.naturalWidth) {
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = 'high';
+    const k = Math.min((w - 4) / im.naturalWidth, (h - 4) / im.naturalHeight);
+    const dw = im.naturalWidth * k;
+    const dh = im.naturalHeight * k;
+    g.drawImage(im, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  }
+}
+
+function selectHero(id) {
+  const h = HEROES[id];
+  if (!h || !h.built) return;
+  settings.hero = h.id;
+  settings.skin = h.id;
+  setMenuSkin(h.id);
+  saveSettings();
+  Snd.play('ui', 0.8);
+  renderLobbyHeroes();
+  renderChars();
+  refreshLobby();
+}
+
+function renderLobbyHeroes() {
+  const box = $('lobby-heroes');
+  if (!box) return;
+  const cur = heroOf(settings.hero || settings.skin).id;
+  if (!box.children.length) {
+    const cards = BUILT_HEROES.map((id) => {
+      const h = HEROES[id];
+      return `<button type="button" class="hero-card" data-hero="${h.id}"><canvas width="72" height="72"></canvas><span><b>${escapeHtml(h.name)}</b><small>${escapeHtml(h.role)}</small></span></button>`;
+    }).join('');
+    const soonCount = HERO_ORDER.length - BUILT_HEROES.length;
+    box.innerHTML = cards + (soonCount > 0 ? `<span class="hero-soon">+${soonCount} warriors soon</span>` : '');
+  }
+  for (const el of box.querySelectorAll('.hero-card')) {
+    const id = el.dataset.hero;
+    el.classList.toggle('on', id === cur);
+    paintHeroHead(el.querySelector('canvas'), id);
+  }
+  const h = HEROES[cur];
+  const info = $('hero-info');
+  if (info && h) info.textContent = h.summary;
+}
+
 // ---------- lobby ----------
 function refreshLobby() {
   const P = profile();
+  const h = heroOf(settings.hero || settings.skin);
+  setMenuSkin(h.id);
+  renderLobbyHeroes();
   $('train-badge').classList.toggle('hidden', !!P.trained);
   const L = levelInfo();
   $('pc-name').textContent = settings.name || 'Player';
-  $('pc-rank').textContent = L.rank;
+  $('pc-rank').textContent = `${h.name} - ${L.rank}`;
   $('pc-level').textContent = L.level;
   $('pc-xp').style.width = `${Math.round((L.into / L.need) * 100)}%`;
   document.querySelectorAll('#coin-count, .coin-count').forEach((el) => { el.textContent = P.coins.toLocaleString('en-US'); });
-  $('loadout-name').textContent = WEAPONS[P.loadout].name;
+  $('loadout-name').textContent = WEAPONS[h.weapon].name;
   // modes hidden on the home screen, or a lost mode, fall back to Quick Play
   if (!document.querySelector(`.mode[data-mode="${settings.mode}"]:not([hidden])`)) settings.mode = document.querySelector('.mode[data-mode]:not([hidden])').dataset.mode;
   document.querySelectorAll('.mode').forEach((b) => b.classList.toggle('on', b.dataset.mode === settings.mode));
@@ -160,8 +215,8 @@ function refreshLobby() {
   $('daily-badge').classList.toggle('hidden', !ready);
   $('daily-label').textContent = ready ? 'Free reward' : 'Come back tomorrow';
   requestAnimationFrame(() => {
-    paintGun($('loadout-gun'), P.loadout);
-    paintGun($('tile-gun'), 'assault');
+    paintGun($('loadout-gun'), h.weapon);
+    paintGun($('tile-gun'), h.weapon);
     paintCrate($('tile-crate'), ready);
   });
 }
@@ -422,15 +477,18 @@ export function initUI(opts) {
     settings.name = nameInput.value.replace(/[^\w .-]/g, '').slice(0, 12);
     saveSettings();
   });
-  setMenuSkin(settings.skin);
+  setMenuSkin(settings.hero || settings.skin);
+  const lobbyHeroes = $('lobby-heroes');
+  if (lobbyHeroes) {
+    lobbyHeroes.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-hero]');
+      if (b) selectHero(b.dataset.hero);
+    });
+  }
   $('chars').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    settings.skin = b.dataset.v;
-    setMenuSkin(settings.skin);
-    saveSettings();
-    Snd.play('ui', 0.7);
-    renderChars();
+    selectHero(b.dataset.v);
   });
   const colors = $('colors');
   colors.innerHTML = PLAYER_COLORS.map((c) => `<button type="button" data-v="${c}" style="background:${c}" aria-label="Colour ${c}"></button>`).join('');

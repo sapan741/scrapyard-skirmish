@@ -1,5 +1,5 @@
 import { G, cam, message } from './state.js';
-import { BODY, MATCH, WEAPONS, NADES, NADE_TYPES, SKILL, MELEE, GUN_VIEW } from './config.js';
+import { BODY, MATCH, WEAPONS, NADES, NADE_TYPES, SKILL, MELEE, GUN_VIEW, HEROES, BUILT_HEROES, heroOf } from './config.js';
 import { rand, pick } from './util.js';
 import { segRect, rayWall, los, overlapSolid, boxPhys, pointInSolid } from './physics.js';
 import { Snd } from './audio.js';
@@ -63,30 +63,37 @@ export function volAt(x, y) {
 }
 
 export function makeSoldier(o) {
+  const h = o.hero && HEROES[o.hero] && HEROES[o.hero].built ? HEROES[o.hero] : (o.hero === null ? null : heroOf(o.hero));
+  const hpMul = h ? h.hp / 100 : 1;
+  const baseMaxHp = o.maxHp || Math.round((o.bot ? MATCH.botHp : MATCH.playerHp) * hpMul);
+  const maxFuel = h ? h.fuel : 100;
   return {
     id: G.nextId++,
     name: o.name,
     color: o.color,
     team: o.team,
     bot: !!o.bot,
-    skin: o.skin || null,
+    hero: h ? h.id : null,
+    skin: o.skin || (h ? h.id : null),
     skill: o.skill ?? 1,
     x: 0, y: 0, vx: 0, vy: 0, w: BODY.W, h: BODY.H,
     crouch: false, onGround: false, hitWall: 0, hitCeil: false,
-    maxHp: o.maxHp || (o.bot ? MATCH.botHp : MATCH.playerHp), hp: o.maxHp || (o.bot ? MATCH.botHp : MATCH.playerHp), fuel: 100, fuelWait: 0,
+    maxHp: baseMaxHp, hp: baseMaxHp, maxFuel, fuel: maxFuel, fuelWait: 0,
     alive: false, respawnT: 0.5, spawnProt: 0,
     aim: 0, facing: 1,
     weapons: [null, null], cur: 0,
     reloadT: 0, reloadDur: 1, fireCD: 0, latch: false,
     nades: { frag: 2, prox: 1, gas: 1 }, nadeType: 'frag', nadeCD: 0,
     meleeCD: 0, meleeAnim: 0, dashT: 0,
+    abilityCD: 0, abilityMaxCD: h && h.ability ? h.ability.cd : 0,
+    braceT: 0, slamming: false, slamT: 0, slamHit: false, leapCD: 0, wallFuelCD: 0, chargeT: 0,
     lastHurt: -9, burnT: 0, burnBy: null, stunT: 0,
     kills: 0, deaths: 0, streak: 0, bestStreak: 0, shots: 0, hits: 0,
     lastShot: -9, lastKillT: -9, multi: 0,
     walk: 0, jetting: false, wasJetting: false, thrust: 0, thrustAng: 0, lean: 0,
     lives: o.lives ?? Infinity,
     primary: o.primary || null,
-    in: { mx: 0, jet: false, fire: false, crouch: false, nade: false, melee: false, reload: false, swap: false, pick: false },
+    in: { mx: 0, jet: false, fire: false, crouch: false, nade: false, melee: false, reload: false, swap: false, pick: false, ability: false },
     ai: o.bot ? { t: 0, target: null, vis: false, seeSince: -1, lastT: null, goalX: 0, goalY: 0, strafeT: 0, strafeDir: 1, dodgeT: 0, stuckT: 0, lastX: 0, fuelLock: false, err: 0, errT: 0, errTarget: 0, sideT: 0, sideDir: 1, mode: 'hunt', wanderT: 0 } : null,
   };
 }
@@ -98,6 +105,7 @@ export function giveWeapon(s, slot, key, mag, res) {
 
 function starterFor(s) {
   if (s.primary) return s.primary;
+  if (s.hero && HEROES[s.hero] && HEROES[s.hero].weapon) return HEROES[s.hero].weapon;
   if (!s.bot) return 'assault';
   return pick(['smg', 'assault', 'shotgun', 'smg', 'assault', 'akm']);
 }
@@ -127,10 +135,11 @@ export function spawnSoldier(s) {
   s.y = p.y - BODY.H - 0.5;
   s.vx = 0; s.vy = 0;
   s.w = BODY.W; s.h = BODY.H; s.crouch = false;
-  s.hp = s.maxHp; s.fuel = 100; s.fuelWait = 0;
+  s.hp = s.maxHp; s.fuel = s.maxFuel || 100; s.fuelWait = 0;
   s.alive = true; s.spawnProt = MATCH.spawnProt;
   s.thrust = 0; s.thrustAng = 0; s.lean = 0; s.jetting = false; s.wasJetting = false;
   s.reloadT = 0; s.fireCD = 0; s.burnT = 0; s.lastHurt = -9; s.latch = false;
+  s.abilityCD = 0; s.braceT = 0; s.slamming = false; s.slamT = 0; s.slamHit = false; s.leapCD = 0; s.wallFuelCD = 0; s.chargeT = 0;
   s.reloadT2 = 0; s.fireCD2 = 0; s.latch2 = false; s.reloadDur2 = 1;
   s.dual = false; // two guns carried, one in hand at a time
   s.weapons = [null, null];
@@ -245,6 +254,31 @@ export function tryFire(s) {
   if (d.hitscan) {
     s.shots++;
     railShot(s, sh, ang, d);
+  } else if (d.proj === 'gada') {
+    s.shots++;
+    s.meleeAnim = MELEE.anim;
+    const dir = Math.cos(ang) >= 0 ? 1 : -1;
+    s.vx += dir * 135;
+    for (const v of G.soldiers) {
+      if (!v.alive || v === s || !isEnemy(s, v) || v.spawnProt > 0) continue;
+      const vc = center(v);
+      const dx = (vc.x - sh.x) * dir;
+      const dy = Math.abs(vc.y - sh.y);
+      if (dx < -10 || dx > 76 || dy > 44) continue;
+      s.hits++;
+      hurt(v, d.closeDmg, s, 'gada', { kx: dir * 420, ky: -190 });
+      particle({ type: 'ring', x: vc.x - dir * 6, y: vc.y - 4, vx: 0, vy: 0, life: 0.24, size: 40, color: '#ffd25a', g: 0 });
+      sparks(vc.x - dir * 6, vc.y - 4, 10, '#ffe278', 260);
+    }
+    G.bullets.push({
+      x: sh.x + Math.cos(ang) * 14, y: sh.y + Math.sin(ang) * 14,
+      vx: Math.cos(ang) * d.speed, vy: Math.sin(ang) * d.speed,
+      life: d.life, dist: 0, range: d.range,
+      owner: s, key: w.key, dmg: d.dmg * (s.bot && d.botMult ? d.botMult : 1), kind: 'gada',
+      mx, my, hitIds: new Set(), returning: false,
+    });
+    sparks(mx, my, 7, '#ffe696', 200);
+    particle({ type: 'ring', x: mx, y: my, vx: 0, vy: 0, life: 0.16, size: 20, color: '#ffd25a', g: 0 });
   } else {
     const n = d.pellets || 1;
     s.shots += n;
@@ -254,11 +288,12 @@ export function tryFire(s) {
       G.bullets.push({
         x: sh.x + Math.cos(a) * 6, y: sh.y + Math.sin(a) * 6,
         vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-        life: d.proj === 'flame' ? d.life * rand(0.85, 1.1) : 9,
+        life: d.proj === 'flame' ? d.life * rand(0.85, 1.1) : d.proj === 'chakra' ? d.life : 9,
         dist: 0, range: d.range * (n > 1 ? rand(0.85, 1) : 1),
         owner: s, key: w.key, dmg: d.dmg * (s.bot && d.botMult ? d.botMult : 1), kind: d.proj || 'b',
         mx, my, // where the shot is drawn from; hits still trace from the shoulder
         sd: Math.random(), // per-shot seed for flicker
+        hitIds: d.proj === 'chakra' ? new Set() : null, returning: false, bounces: 0,
       });
     }
   }
@@ -308,6 +343,17 @@ export function hurt(v, dmg, a, key, o = {}) {
   if (v.spawnProt > 0 && a !== v) return;
   if (a && a !== v && !isEnemy(a, v)) return;
   if (a === v) dmg *= 0.5;
+  const h = v.hero ? HEROES[v.hero] : null;
+  let kx = o.kx || 0;
+  let ky = o.ky || 0;
+  if (v.braceT > 0 && a !== v) {
+    dmg *= 1 - (h && h.ability ? h.ability.dr : 0.45);
+    kx = 0; ky = 0;
+  } else if (h && h.passive && h.passive.id === 'ironpelt') {
+    if (['rocket', 'frag', 'prox', 'gas', 'slam'].includes(key)) dmg *= 1 - h.passive.splashDR;
+    kx *= h.passive.knockMult;
+    ky *= h.passive.knockMult;
+  }
   const shown = Math.min(dmg, Math.max(1, v.hp)); // a one-punch kill shows the health it took
   v.hp -= dmg;
   v.lastHurt = G.time;
@@ -332,12 +378,67 @@ export function hurt(v, dmg, a, key, o = {}) {
     if (!o.silent && G.time - (G.lastHurtSnd || -9) > 0.25) { G.lastHurtSnd = G.time; Snd.play('hurt', 0.8); }
     if (G.hooks.buzz && !o.silent) G.hooks.buzz(dmg > 40 ? 'heavy' : 'light');
   }
-  if (o.kx) { v.vx += o.kx; v.vy += o.ky || 0; }
+  if (kx || ky) { v.vx += kx; v.vy += ky; }
   if (v.hp <= 0) kill(v, a, key, !!o.head);
+}
+
+export function triggerAbility(s) {
+  if (!s.alive || s.abilityCD > 0 || !s.hero) return false;
+  const h = HEROES[s.hero];
+  if (!h || !h.ability) return false;
+  s.abilityCD = h.ability.cd;
+  s.spawnProt = 0;
+  const ab = h.ability;
+  if (ab.id === 'vault_slam') {
+    const dir = Math.cos(s.aim) >= 0 ? 1 : -1;
+    s.vx = dir * Math.max(250, Math.abs(s.vx));
+    s.vy = -ab.launch;
+    s.onGround = false;
+    s.slamming = true;
+    s.slamT = 0.85;
+    s.slamHit = false;
+    sparks(s.x + s.w / 2, s.y + s.h, 8, '#ffe278', 220);
+    particle({ type: 'ring', x: s.x + s.w / 2, y: s.y + s.h, vx: 0, vy: 0, life: 0.2, size: 32, color: '#ffd25a', g: 0 });
+    Snd.play('leap', s === G.player ? 0.9 : volAt(s.x, s.y) * 0.6, s.x);
+    return true;
+  }
+  if (ab.id === 'earthen_brace') {
+    s.braceT = ab.dur;
+    particle({ type: 'ring', x: s.x + s.w / 2, y: s.y + s.h / 2, vx: 0, vy: 0, life: 0.28, size: 42, color: '#e8a248', g: 0 });
+    sparks(s.x + s.w / 2, s.y + s.h / 2, 10, '#f4b438', 180);
+    Snd.play('brace', s === G.player ? 0.9 : volAt(s.x, s.y) * 0.6, s.x);
+    return true;
+  }
+  return false;
+}
+
+export function landVaultSlam(s) {
+  if (!s.slamming || s.slamHit) return;
+  s.slamming = false;
+  s.slamHit = true;
+  const h = HEROES[s.hero] || HEROES.langur;
+  const ab = h.ability;
+  const cx = s.x + s.w / 2;
+  const cy = s.y + s.h - 4;
+  for (const v of G.soldiers) {
+    if (!v.alive || v === s || !isEnemy(s, v)) continue;
+    const vc = center(v);
+    const d = Math.hypot(vc.x - cx, vc.y - cy);
+    if (d > ab.radius || !los(cx, cy - 8, vc.x, vc.y)) continue;
+    const nx = (vc.x - cx) / (d || 1);
+    const f = 1 - (d / ab.radius) * 0.45;
+    hurt(v, ab.dmg * f, s, 'slam', { kx: nx * 320, ky: -ab.pop });
+  }
+  particle({ type: 'ring', x: cx, y: cy, vx: 0, vy: 0, life: 0.26, size: ab.radius * 0.72, color: '#ffd25a', g: 0 });
+  sparks(cx, cy, 12, '#ffe278', 300);
+  smoke(cx, cy, 4, 8, 'rgba(200,180,140,');
+  shakeAt(cx, cy, 7);
+  Snd.play('slam', s === G.player ? 0.95 : volAt(cx, cy) * 0.65, cx);
 }
 
 export function weaponLabel(key) {
   if (key === 'melee') return 'Melee';
+  if (key === 'slam') return 'Vault Slam';
   if (key === 'fall') return 'Fell';
   if (key === 'burn') return 'Flamer';
   if (key === 'toxic') return 'Sludge';
@@ -537,9 +638,31 @@ export function updateBullets(dt) {
       b.vx *= 1 - 1.5 * dt;
       b.vy *= 1 - 1.5 * dt;
     }
+    if (b.kind === 'chakra') {
+      if (!b.returning && b.dist >= b.range * 0.5) {
+        b.returning = true;
+        b.hitIds && b.hitIds.clear();
+        b.vx = -b.vx;
+        b.vy = -b.vy;
+      } else if (b.returning && b.owner && b.owner.alive) {
+        const oc = center(b.owner);
+        const dxo = oc.x - b.x;
+        const dyo = oc.y - b.y;
+        const distO = Math.hypot(dxo, dyo);
+        if (distO < 22) {
+          sparks(oc.x, oc.y, 4, '#ffe278', 120);
+          B.splice(i, 1);
+          continue;
+        }
+        const spC = Math.hypot(b.vx, b.vy) || WEAPONS.chakra.speed;
+        b.vx = (dxo / distO) * spC;
+        b.vy = (dyo / distO) * spC;
+      }
+    }
     if (b.life <= 0 || b.dist >= b.range) {
       if (b.kind === 'rocket') explode(b.x, b.y, b.owner, 'rocket');
       else if (b.kind === 'b' && b.dist >= b.range) sparks(b.x, b.y, 2, '#d8d2c0', 60);
+      else if ((b.kind === 'chakra' || b.kind === 'gada' || b.kind === 'trishul') && b.dist >= b.range) sparks(b.x, b.y, 4, '#ffd866', 100);
       B.splice(i, 1);
       continue;
     }
@@ -556,6 +679,7 @@ export function updateBullets(dt) {
     let hitS = null;
     for (const s of G.soldiers) {
       if (!s.alive || s === b.owner || !isEnemy(b.owner, s)) continue;
+      if (b.hitIds && b.hitIds.has(s.id)) continue;
       const t = segRect(b.x, b.y, dx, dy, s.x, s.y, s.w, s.h);
       if (t >= 0 && t < tHit) { tHit = t; hitS = s; }
     }
@@ -573,8 +697,38 @@ export function updateBullets(dt) {
           const head = !flame && hy < hitS.y + BODY.HEAD;
           if (flame) { hitS.burnT = Math.max(hitS.burnT, 1.6); hitS.burnBy = b.owner; }
           if (b.owner) b.owner.hits++;
-          hurt(hitS, b.dmg * (head ? d.headMult || 1.5 : 1), b.owner, b.key, { head, silent: flame, kx: b.vx * 0.02, ky: 0 });
-          if (!flame) sparks(hx, hy, 4, hitS.color, 180);
+          const kb = b.kind === 'trishul' ? 0.06 : b.kind === 'chakra' ? 0.035 : b.kind === 'gada' ? 0.14 : 0.02;
+          hurt(hitS, b.dmg * (head ? d.headMult || 1.5 : 1), b.owner, b.key, { head, silent: flame, kx: b.vx * kb, ky: b.kind === 'trishul' ? -45 : 0 });
+          if (!flame) sparks(hx, hy, b.kind === 'chakra' || b.kind === 'gada' ? 7 : 4, b.kind === 'trishul' ? '#b8f0ff' : '#ffd866', 200);
+          if (b.kind === 'chakra' || b.kind === 'gada') {
+            b.hitIds.add(hitS.id);
+            b.x = hx; b.y = hy;
+            continue;
+          }
+        }
+      } else if (b.kind === 'chakra') {
+        const n = (b.bounces || 0) < 1 ? wallNormal(hx, hy) : null;
+        if (n) {
+          const dot = b.vx * n[0] + b.vy * n[1];
+          b.vx = b.vx - 2 * dot * n[0];
+          b.vy = b.vy - 2 * dot * n[1];
+          b.x = bx + n[0] * 3;
+          b.y = by + n[1] * 3;
+          b.bounces = (b.bounces || 0) + 1;
+          b.hitIds && b.hitIds.clear();
+          b.mx = null; b.my = null;
+          sparks(hx, hy, 6, '#ffd25a', 180);
+          Snd.play('bounce', volAt(hx, hy), hx);
+          continue;
+        }
+        if (!b.returning) {
+          b.returning = true;
+          b.hitIds && b.hitIds.clear();
+          b.vx = -b.vx;
+          b.vy = -b.vy;
+          b.x = bx; b.y = by;
+          sparks(hx, hy, 5, '#ffd25a', 160);
+          continue;
         }
       } else if (b.kind === 'rocket') {
         const n = b.dist < ROCKET_BOUNCE_RANGE && (b.bounces || 0) < ROCKET_BOUNCES ? wallNormal(hx, hy) : null;

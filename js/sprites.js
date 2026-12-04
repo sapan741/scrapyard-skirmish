@@ -2,13 +2,14 @@
 // Outside a browser (headless tests, game server) every entry is a blank stand-in.
 const BASE = 'assets/sprites/';
 
-// Characters players can choose (our own vector art, rendered at 4x) and the skins bots wear.
-export const CHARS = ['trooper', 'nova', 'brute', 'ghost', 'cyber', 'ranger'];
-export const CHAR_NAMES = { trooper: 'Trooper', nova: 'Nova', brute: 'Brute', ghost: 'Ghost', cyber: 'Cyber', ranger: 'Ranger' };
-// Bots are friendly white robots in four eye-light colours.
+// Animal-warrior hero sprites (rendered at 4x) and fallback skins.
+export const HERO_SKINS = ['langur', 'bear'];
+export const CHARS = ['langur', 'bear'];
+export const CHAR_NAMES = { langur: 'Langur', bear: 'Bear' };
+// Bots also use animal-warrior hero skins; legacy trooper skins stay mapped cleanly if referenced.
 export const BOT_SKINS = ['robo_cyan', 'robo_lime', 'robo_pink', 'robo_amber'];
-export const SKINS = [...CHARS, ...BOT_SKINS];
-// All skins are our vector art at 4x; their images report their rig size.
+export const LEGACY_SKINS = ['trooper', 'nova', 'brute', 'ghost', 'cyber', 'ranger'];
+export const SKINS = [...CHARS, ...LEGACY_SKINS, ...BOT_SKINS];
 const HD_SKINS = SKINS;
 const HD = 4;
 const PARTS = ['head', 'head_hurt', 'head_focus', 'body_front', 'arm', 'hand', 'leg'];
@@ -16,11 +17,12 @@ const PARTS = ['head', 'head_hurt', 'head_focus', 'body_front', 'arm', 'hand', '
 const LIST = {
   flame: 'fx/flame.png',
 };
-for (const k of ['pistol', 'smg', 'assault', 'akm', 'shotgun', 'sniper', 'rocket', 'flamer', 'rail']) LIST[`gun_${k}`] = `guns/${k}.png`;
+for (const k of ['pistol', 'smg', 'assault', 'akm', 'shotgun', 'sniper', 'rocket', 'flamer', 'rail', 'gada', 'chakra', 'trishul']) LIST[`gun_${k}`] = `guns/${k}.png`;
 for (const k of ['frag', 'gas', 'prox']) LIST[`nade_${k}`] = `guns/nade_${k}.png`;
 export const SMOKE_FRAMES = 5;
 for (let i = 0; i < SMOKE_FRAMES; i++) LIST[`smoke${i}`] = `fx/smoke_${i}.png`;
 for (const s of SKINS) for (const p of PARTS) LIST[`${s}.${p}`] = `chars/${s}/${p}.png`;
+for (const s of HERO_SKINS) LIST[`${s}.tail`] = `chars/${s}/tail.png`;
 
 export const IMG = {};
 const browser = typeof Image !== 'undefined';

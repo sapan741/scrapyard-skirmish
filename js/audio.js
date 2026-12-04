@@ -632,6 +632,42 @@ export const Snd = {
         case 'pad': { const o = this.out(pan, 0.3); this.tone(o, 'triangle', 220, 880, 0.2 * v, 0.22, t); this.noiseHit(o, 'highpass', 2000, 0.12 * v, 0.15, t, 0.7); break; }
         case 'wave': { const o = this.out(0, 0.4); this.tone(o, 'triangle', 440, 440, 0.18 * v, 0.15, t); this.tone(o, 'triangle', 660, 660, 0.18 * v, 0.28, t + 0.15); break; }
         case 'ui': { const o = this.out(0, 0); this.tone(o, 'triangle', 700, 950, 0.08 * v, 0.05, t); break; }
+        case 'gada': {
+          const o = this.out(pan, 0.25);
+          this.noiseHit(o, 'bandpass', 620, 0.48 * v, 0.14, t, 1.1, 240);
+          this.tone(o, 'sine', 160, 58, 0.55 * v, 0.16, t);
+          break;
+        }
+        case 'chakra': {
+          const o = this.out(pan, 0.22);
+          this.tone(o, 'triangle', 720, 1280, 0.2 * v, 0.16, t);
+          this.noiseHit(o, 'bandpass', 2400, 0.22 * v, 0.14, t, 2.2, 3400);
+          break;
+        }
+        case 'trishul': {
+          const o = this.out(pan, 0.28);
+          this.noiseHit(o, 'bandpass', 1800, 0.36 * v, 0.16, t, 1.4, 900);
+          this.tone(o, 'sawtooth', 520, 190, 0.24 * v, 0.18, t);
+          break;
+        }
+        case 'slam': {
+          const o = this.out(pan, 0.4);
+          this.tone(o, 'sine', 120, 36, 0.72 * v, 0.28, t);
+          this.noiseHit(o, 'lowpass', 780, 0.65 * v, 0.22, t, 0.9, 180);
+          break;
+        }
+        case 'brace': {
+          const o = this.out(pan, 0.3);
+          this.tone(o, 'triangle', 260, 440, 0.25 * v, 0.22, t);
+          this.tone(o, 'sine', 130, 160, 0.32 * v, 0.26, t);
+          break;
+        }
+        case 'leap': {
+          const o = this.out(pan, 0.15);
+          this.noiseHit(o, 'bandpass', 950, 0.32 * v, 0.14, t, 1.3, 1900);
+          this.tone(o, 'triangle', 240, 540, 0.16 * v, 0.13, t);
+          break;
+        }
         default: break;
       }
     } catch (e) {

@@ -1,5 +1,5 @@
 import { G } from './state.js';
-import { SKILL, WEAPONS, BOT_PACE } from './config.js';
+import { SKILL, WEAPONS, BOT_PACE, HEROES } from './config.js';
 import { rand, clamp, angDiff, pick } from './util.js';
 import { los, overlapSolid, pointInSolid } from './physics.js';
 import { isEnemy, center, curW } from './combat.js';
@@ -307,22 +307,35 @@ export function botThink(b, dt) {
       const openL = !pointInSolid(c.x - 18, feet);
       mx = openR ? 1 : openL ? -1 : (A.stepDir || (A.stepDir = Math.random() < 0.5 ? -1 : 1));
     }
-    if (jet && b.hitCeil && A.sideT <= 0) { A.sideT = 1.5; A.sideDir = Math.random() < 0.5 ? -1 : 1; }
+    if (jet && b.hitCeil && A.sideT <= 0) { A.sideT = 1.5; A.sideDir = Math.random() < 0.5 ? -1 : 1; A.ceilT = 0.35; }
     if (A.sideT > 0) mx = A.sideDir;
   }
 
-  // Fuel discipline with hysteresis.
-  if (b.fuel < 6) A.fuelLock = true;
-  if (A.fuelLock && b.fuel > 95) A.fuelLock = false;
+  // Character movement flavor while preserving route climbing and pit/hazard safety below.
+  const h = b.hero ? HEROES[b.hero] : null;
+  if (h && h.moveType === 'high_leap' && !b.onGround && engaging && !A.climb && b.vy < -120) jet = false;
+  if (b.braceT > 0 && engaging && b.onGround && Math.abs(T.y - b.y) < 130) jet = false;
+  if (A.ceilT > 0) { A.ceilT -= dt; jet = false; }
+
+  // Fuel discipline with hysteresis (scaled to hero fuel capacity).
+  const mf = b.maxFuel || 100;
+  if (b.fuel < mf * 0.08) A.fuelLock = true;
+  if (A.fuelLock && b.fuel > mf * 0.68) A.fuelLock = false;
   if (A.fuelLock) jet = false;
 
-  // Stuck detection.
-  if (mx !== 0) {
-    if (Math.abs(b.x - A.lastX) > 4) { A.lastX = b.x; A.stuckT = 0; }
-    else A.stuckT += dt;
-    if (b.hitWall === Math.sign(mx) || A.stuckT > 1.1) jet = !A.fuelLock;
-    if (A.stuckT > 1.8) { A.sideT = 1.4; A.sideDir = -Math.sign(mx); A.stuckT = 0; }
-  } else A.stuckT = 0;
+  // Stuck detection (including hovering against ceilings or walls).
+  if (Math.hypot(b.x - A.lastX, b.y - (A.lastY ?? b.y)) > 6) {
+    A.lastX = b.x; A.lastY = b.y; A.stuckT = 0;
+  } else {
+    A.stuckT += dt * (mx !== 0 && b.hitWall === Math.sign(mx) ? 1.8 : 1);
+    if (mx !== 0 && (b.hitWall === Math.sign(mx) || A.stuckT > 1.1)) jet = !A.fuelLock;
+    if (A.stuckT > 1.8) {
+      A.sideT = 1.2;
+      A.sideDir = mx !== 0 ? -Math.sign(mx) : (Math.random() < 0.5 ? -1 : 1);
+      if (b.hitCeil) A.ceilT = 0.4;
+      A.stuckT = 0;
+    }
+  }
 
   // climb out of toxic sludge
   for (const hz of G.map.hazards) {
@@ -332,6 +345,7 @@ export function botThink(b, dt) {
     }
   }
   // pits: never drop in; hop over one ahead, climb out of one below the rim
+  let pitDanger = false;
   for (const [px0, px1, ptop] of G.map.pits || []) {
     const feet = b.y + b.h;
     const over = b.x + b.w > px0 - 4 && b.x < px1 + 4;
@@ -339,9 +353,10 @@ export function botThink(b, dt) {
     // walking on (or onto) a bridge or log across the drop is safe
     const onDeck = (x) => (G.map.planks || []).some((p) => x >= p[0] - 2 && x <= p[0] + p[2] + 2 && Math.abs(p[1] - feet) < 14);
     if (b.onGround && (onDeck(c.x) || onDeck(ahead))) continue;
+    if (over || (ahead > px0 - 40 && ahead < px1 + 40)) pitDanger = true;
     // standing at the edge of a drop: only step off with enough fuel to fly back
     if (b.onGround && !over && ahead > px0 - 4 && ahead < px1 + 4 && feet < ptop + 10) {
-      if (b.fuel < 45 || A.fuelLock) {
+      if (b.fuel < mf * 0.45 || A.fuelLock) {
         // not enough fuel to fly across: back off from the edge for a bit, come back later
         const away = c.x < (px0 + px1) / 2 ? -1 : 1;
         mx = away;
@@ -358,15 +373,25 @@ export function botThink(b, dt) {
         // a floor within reach just past the edge: drop onto it rather than burn the last fuel
         const lx = c.x + (c.x < (px0 + px1) / 2 ? -1 : 1) * 30;
         let land = false;
-        if (b.fuel < 45 || A.fuelLock) for (let yy = feet + 4; yy < feet + 170; yy += 6) if (pointInSolid(lx, yy)) { land = true; break; }
+        if (b.fuel < mf * 0.45 || A.fuelLock) for (let yy = feet + 4; yy < feet + 170; yy += 6) if (pointInSolid(lx, yy)) { land = true; break; }
         jet = b.fuel > 0 && !land && (!A.fuelLock || b.vy > 0 || feet > ptop - 30);
       }
       // on the lip with plenty of fuel it may take off across; otherwise back away
-      const canFly = b.onGround && b.fuel >= 45 && !A.fuelLock;
-      if (over && !canFly) mx = c.x < (px0 + px1) / 2 ? -1 : 1;
+      const canFly = b.onGround && b.fuel >= mf * 0.45 && !A.fuelLock;
+      if (over && !canFly) {
+        mx = c.x < (px0 + px1) / 2 ? -1 : 1;
+        if (b.hitWall && b.hitWall === mx) A.unpinT = 0.55;
+      }
       if (over && canFly && jet === false && mx !== 0) jet = true;
     }
   }
+  if (A.unpinT > 0) {
+    A.unpinT -= dt;
+    if (b.hitWall) A.unpinDir = -b.hitWall;
+    if (A.unpinDir) mx = A.unpinDir;
+    if (b.hitCeil) A.ceilT = 0.28;
+  }
+  if (A.ceilT > 0 && b.hitCeil) jet = false;
   I.mx = mx;
   I.jet = jet;
   I.crouch = false;
@@ -389,6 +414,14 @@ export function botThink(b, dt) {
     if (A.burstT <= -sk.pause) A.burstT = sk.burst * (0.7 + Math.random() * 0.6);
     const inBurst = A.burstT > 0;
     I.fire = ready && inBurst && !tooCloseForRocket && Math.abs(angDiff(b.aim, desired)) < 0.3 && dist < def.range;
+    // Use hero ability sensibly without risking pit falls
+    if (h && h.ability && (b.abilityCD || 0) <= 0 && ready && Math.random() < (0.8 + b.skill * 0.5) * dt) {
+      if (h.ability.id === 'vault_slam' && !pitDanger && dist > 45 && dist < 240 && Math.abs(tc.y - c.y) < 130) {
+        I.ability = true;
+      } else if (h.ability.id === 'earthen_brace' && b.onGround && (dist < 380 || G.time - b.lastHurt < 0.9)) {
+        I.ability = true;
+      }
+    }
     // bots do not throw grenades
     if (I.fire && def.proj !== 'flame' && dist < 300 && Math.random() < 0.3 * dt) I.crouch = b.onGround;
   } else {
