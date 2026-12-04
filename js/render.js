@@ -904,40 +904,77 @@ function drawSoldier(s) {
 
   drawJetpack(s, -drop - bob);
   const body = part('body_front');
-  const by = -46 + drop - bob * 0.5;
+  const wings = part('wings');
+  const horse = part('horse');
+  const by = -46 + drop - bob * 0.5 - (horse && horse.width ? 4 : 0);
+  const phaseId = (s.id || 1) * 1.7;
+  if (wings && wings.width) {
+    const flap = !s.onGround
+      ? Math.sin(t * 14 + phaseId) * 0.35 - 0.16
+      : Math.sin(t * 2.4 + phaseId) * 0.08;
+    ctx.save();
+    ctx.translate(-body.width / 2 + 5, by + 10);
+    ctx.rotate(flap);
+    ctx.drawImage(wings, -wings.width + 6, -wings.height * 0.72, wings.width, wings.height);
+    ctx.restore();
+  }
   const tail = part('tail');
   if (tail && tail.width) {
-    // Character tail drawn behind the torso, streaming dynamically during motion and leaps
-    const phaseId = (s.id || 1) * 1.7;
     const speedK = Math.min(1, Math.hypot(s.vx, s.vy) / 260);
-    const wag = !s.onGround
-      ? -0.5 - Math.min(0.45, (s.thrust || 0) * 0.35) + Math.sin(t * 10 + phaseId) * 0.14
-      : moving
-        ? -0.25 + Math.sin(ph * 1.2) * 0.22 * speedK
-        : Math.sin(t * 2.6 + phaseId) * 0.18 + Math.sin(t * 5.2 + phaseId) * 0.05;
+    const isStinger = skin === 'scorpion';
+    const wag = isStinger
+      ? Math.sin(t * 3.8 + phaseId) * 0.11 - (s.fireCD > 0 ? 0.12 : 0)
+      : !s.onGround
+        ? -0.5 - Math.min(0.45, (s.thrust || 0) * 0.35) + Math.sin(t * 10 + phaseId) * 0.14
+        : moving
+          ? -0.25 + Math.sin(ph * 1.2) * 0.22 * speedK
+          : Math.sin(t * 2.6 + phaseId) * 0.18 + Math.sin(t * 5.2 + phaseId) * 0.05;
     ctx.save();
-    ctx.translate(-body.width / 2 + 5, by + body.height - 6);
+    if (horse && horse.width) {
+      ctx.translate(-horse.width * 0.45, hipY - 5 + drop * 0.3);
+    } else if (isStinger) {
+      ctx.translate(-body.width / 2 + 4, by + body.height - 8);
+    } else {
+      ctx.translate(-body.width / 2 + 5, by + body.height - 6);
+    }
     ctx.rotate(wag);
-    ctx.drawImage(tail, -tail.width + 4, -tail.height * 0.65, tail.width, tail.height);
+    if (isStinger) {
+      ctx.drawImage(tail, -tail.width * 0.78, -tail.height * 0.82, tail.width, tail.height);
+    } else {
+      ctx.drawImage(tail, -tail.width * 0.78, -tail.height * 0.54, tail.width, tail.height);
+    }
     ctx.restore();
   }
-  for (const [i, hx] of [[1, -7], [0, 7]]) {
+  if (horse && horse.width) {
     const leg = part('leg');
-    ctx.save();
-    ctx.translate(hx, hipY);
-    ctx.rotate(-legs[i]);
-    ctx.drawImage(leg, -leg.width / 2, -2, leg.width, leg.height);
-    ctx.restore();
+    for (const [ang, hx] of [[legs[1], -14], [-legs[0] * 0.7, -9], [legs[0], 9], [-legs[1] * 0.7, 14]]) {
+      ctx.save();
+      ctx.translate(hx, hipY + 1);
+      ctx.rotate(-ang);
+      ctx.drawImage(leg, -leg.width / 2, -2, leg.width, leg.height);
+      ctx.restore();
+    }
+    ctx.drawImage(horse, -horse.width * 0.5, hipY - 12 + drop * 0.3, horse.width, horse.height);
+  } else {
+    for (const [i, hx] of [[1, -7], [0, 7]]) {
+      const leg = part('leg');
+      ctx.save();
+      ctx.translate(hx, hipY);
+      ctx.rotate(-legs[i]);
+      ctx.drawImage(leg, -leg.width / 2, -2, leg.width, leg.height);
+      ctx.restore();
+    }
   }
-  ctx.drawImage(body, -body.width / 2, by, body.width, body.height);
+  const bxOff = horse && horse.width ? 2 : 0;
+  ctx.drawImage(body, -body.width / 2 + bxOff, by, body.width, body.height);
   // belt in the soldier's own colour, so teams and FFA colours stay readable
   ctx.fillStyle = s.color;
-  ctx.fillRect(-body.width / 2 + 2, by + body.height - 9, body.width - 4, 5);
+  ctx.fillRect(-body.width / 2 + 2 + bxOff, by + body.height - 9, body.width - 4, 5);
   ctx.fillStyle = 'rgba(54,54,69,0.9)';
-  ctx.fillRect(-body.width / 2 + 2, by + body.height - 4, body.width - 4, 1.5);
+  ctx.fillRect(-body.width / 2 + 2 + bxOff, by + body.height - 4, body.width - 4, 1.5);
   const hurtNow = G.time - s.lastHurt < 0.3;
   const head = part(hurtNow ? 'head_hurt' : s.fireCD > 0 ? 'head_focus' : 'head');
-  ctx.drawImage(head, -head.width / 2 + 2, by - head.height + 11 - bob * 0.3, head.width, head.height);
+  ctx.drawImage(head, -head.width / 2 + 2 + bxOff, by - head.height + 11 - bob * 0.3, head.width, head.height);
   ctx.restore();
 
   if (s.braceT > 0) {
@@ -950,6 +987,49 @@ function drawSoldier(s) {
     ctx.arc(cx, s.y + s.h * 0.5, 29, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    ctx.restore();
+  }
+  if (s.bulwarkT > 0) {
+    // Bulwark Rush forward bronze shield arc
+    ctx.save();
+    ctx.strokeStyle = 'rgba(235,172,72,0.95)';
+    ctx.fillStyle = 'rgba(222,150,68,0.22)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    const ang0 = f > 0 ? -Math.PI * 0.42 : Math.PI * 0.58;
+    const ang1 = f > 0 ? Math.PI * 0.42 : Math.PI * 1.42;
+    ctx.arc(cx + f * 6, s.y + s.h * 0.52, 26, ang0, ang1);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx + f * 6, s.y + s.h * 0.52, 24, ang0, ang1);
+    ctx.fill();
+    ctx.restore();
+  }
+  if (s.stampedeT > 0) {
+    ctx.globalCompositeOperation = 'lighter';
+    glow('235,180,75', cx + f * 12, s.y + s.h * 0.55, 42, 0.45);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  if (s.pounceT > 0 || s.swoopT > 0) {
+    ctx.globalCompositeOperation = 'lighter';
+    glow(s.swoopT > 0 ? '255,110,45' : '255,170,65', cx, s.y + s.h * 0.55, 44, 0.55);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  if (s.venomT > 0) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(124,255,74,0.75)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(cx, s.y + s.h * 0.5, 19, t * 5, t * 5 + Math.PI * 1.3);
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (s.dazzleT > 0) {
+    ctx.save();
+    ctx.fillStyle = `rgba(255,235,120,${0.4 + 0.3 * Math.sin(t * 20)})`;
+    ctx.beginPath();
+    ctx.arc(cx, s.y + 8, 8, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
   if (s.slamming) {
@@ -1330,14 +1410,52 @@ function drawProjectiles() {
       ctx.arc(-6, 0, 22, -0.75, 0.75);
       ctx.stroke();
       ctx.restore();
-    } else if (b.kind === 'trishul') {
-      glow('190,235,255', b.x, b.y, 28, 0.6);
+    } else if (b.kind === 'trishul' || b.kind === 'warbow') {
+      glow(b.kind === 'warbow' ? '255,212,110' : '190,235,255', b.x, b.y, 26, 0.55);
       const ang = Math.atan2(b.vy, b.vx);
-      ctx.strokeStyle = 'rgba(180,235,255,0.55)';
+      ctx.strokeStyle = b.kind === 'warbow' ? 'rgba(255,220,120,0.75)' : 'rgba(180,235,255,0.55)';
       ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.moveTo(b.x, b.y);
-      ctx.lineTo(b.x - Math.cos(ang) * 44, b.y - Math.sin(ang) * 44);
+      ctx.lineTo(b.x - Math.cos(ang) * (b.kind === 'warbow' ? 28 : 44), b.y - Math.sin(ang) * (b.kind === 'warbow' ? 28 : 44));
+      ctx.stroke();
+    } else if (b.kind === 'katar') {
+      const ang = Math.atan2(b.vy, b.vx);
+      glow('255,190,85', b.x, b.y, 28, 0.65);
+      ctx.strokeStyle = 'rgba(255,232,160,0.95)';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(b.x - Math.cos(ang) * 24, b.y - Math.sin(ang) * 24);
+      ctx.stroke();
+    } else if (b.kind === 'mortar') {
+      glow('255,165,65', b.x, b.y, 38, 0.8);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = '#c88224';
+      ctx.strokeStyle = '#141216';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (b.kind === 'stinger') {
+      const ang = Math.atan2(b.vy, b.vx);
+      glow('124,255,74', b.x, b.y, 20, 0.6);
+      ctx.strokeStyle = '#7cff4a';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(b.x - Math.cos(ang) * 20, b.y - Math.sin(ang) * 20);
+      ctx.stroke();
+    } else if (b.kind === 'horncannon') {
+      const ang = Math.atan2(b.vy, b.vx);
+      glow('255,180,85', b.x, b.y, 24, 0.65);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = '#f0b868';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(b.x - Math.cos(ang) * 22, b.y - Math.sin(ang) * 22);
       ctx.stroke();
     } else {
       const len = Math.min(TRACER_LEN[b.key] || 40, v.out);
@@ -1469,6 +1587,26 @@ function drawProjectiles() {
         ctx.globalCompositeOperation = 'source-over';
       }
     }
+  }
+  for (const tr of G.traps || []) {
+    if (!inView(tr.x - 24, tr.y - 24, 48, 48)) continue;
+    ctx.save();
+    ctx.translate(tr.x, tr.y);
+    ctx.fillStyle = tr.arm <= 0 ? '#4d385e' : '#32253e';
+    ctx.strokeStyle = '#141216';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    if (tr.arm <= 0 && Math.floor(G.time * 4) % 2 === 0) {
+      ctx.fillStyle = '#7cff4a';
+      ctx.beginPath();
+      ctx.arc(0, -4, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
   for (const c of G.clouds) {
     const a = Math.min(1, c.t / 1.5);
@@ -2011,7 +2149,7 @@ function drawTopLeft(hud) {
     const abY = ny + 29;
     const aw = Math.max(120, Math.min(168, pw));
     const ready = (p.abilityCD || 0) <= 0;
-    const active = p.braceT > 0 || p.slamming;
+    const active = p.braceT > 0 || p.slamming || p.pounceT > 0 || p.stampedeT > 0 || p.swoopT > 0 || p.bulwarkT > 0;
     const frac = active ? 1 : ready ? 1 : 1 - p.abilityCD / ph.ability.cd;
     hudPanel(x, abY, aw, 24, 7);
     bar(x + 6, abY + 5, aw - 12, 14, frac, active ? '#ffd25a' : ready ? '#48c88a' : '#8a6d38', '');
@@ -2182,6 +2320,11 @@ function drawHurt() {
     ctx.fillRect(0, 0, W, H);
   }
   const p = G.player;
+  if (p.alive && p.dazzleT > 0) {
+    const a = Math.min(0.68, p.dazzleT * 0.55);
+    ctx.fillStyle = `rgba(255,244,185,${a})`;
+    ctx.fillRect(0, 0, W, H);
+  }
   if (p.alive && p.hp < p.maxHp * 0.3) {
     ctx.fillStyle = `rgba(160,0,0,${0.12 + 0.08 * Math.sin(G.time * 6)})`;
     ctx.fillRect(0, 0, W, H);
