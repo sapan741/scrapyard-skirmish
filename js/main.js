@@ -76,6 +76,12 @@ function tryFullscreen() {
     .catch(() => {});
 }
 
+let matchStartedAt = 0;
+
+function activeCharacter() {
+  return settings.hero || settings.skin || 'trooper';
+}
+
 function play(mode) {
   online = false;
   const m = typeof mode === 'string' ? mode : settings.mode;
@@ -91,6 +97,8 @@ function play(mode) {
   G.touch = matchMedia('(pointer: coarse)').matches;
   settings.loadout = profile().loadout;
   startMatch({ ...settings, mode: m, map: settings.map || '0' });
+  matchStartedAt = performance.now();
+  Cloud.track('match_start', { mode: G.mode, map: G.map ? G.map.name : String(settings.map || '0'), character: activeCharacter() });
   $('again').textContent = m === 'train' ? 'Play a match' : 'Play again';
 }
 
@@ -122,6 +130,17 @@ G.hooks.buzz = buzz;
 G.hooks.toggleMute = () => { toggleMute(); };
 G.hooks.onEnd = (res) => {
   Music.play('lobby');
+  const you = (res.rows || []).find((r) => r.you) || { kills: 0, deaths: 0 };
+  const length = matchStartedAt ? Math.max(0, Math.round((performance.now() - matchStartedAt) / 1000)) : Math.round(G.time || 0);
+  matchStartedAt = 0;
+  Cloud.track('match_end', {
+    mode: res.mode,
+    map: res.map,
+    character: activeCharacter(),
+    length,
+    kills: you.kills,
+    deaths: you.deaths,
+  });
   const reward = applyMatch(res);
   $('end-title').textContent = res.winner;
   let sub = `${res.map}`;
@@ -248,6 +267,12 @@ setNetHooks({
     show('end', false);
     show('pause', false);
     G.touch = matchMedia('(pointer: coarse)').matches;
+    matchStartedAt = performance.now();
+    Cloud.track('match_start', {
+      mode: G.mode || settings.mode,
+      map: G.map ? G.map.name : ((MAPS[+settings.map] && MAPS[+settings.map].name) || 'unknown'),
+      character: activeCharacter(),
+    });
   },
   onEnd: (res) => {
     G.hooks.onEnd(res);
@@ -258,6 +283,7 @@ setNetHooks({
 // Cloud save: push after every progress or settings change; adopt a newer cloud copy.
 setSaveHook(() => Cloud.push());
 Cloud.initCloud({
+  version: VERSION,
   get: () => ({ profile: profile(), name: settings.name, color: settings.color, savedAt: profile().savedAt }),
   apply: (d) => {
     loadProfile(d.profile);

@@ -471,7 +471,10 @@ export function initUI(opts) {
   $('menu-mute').addEventListener('click', () => { Snd.setMuted(!Snd.muted); syncSettings(); opts.onMute && opts.onMute(); });
   let resetArmed = false;
   // help and privacy
-  $('open-feedback').addEventListener('click', () => { $('fb-text').value = ''; $('feedback').classList.remove('hidden'); });
+  const openFeedback = () => { $('fb-text').value = ''; $('feedback').classList.remove('hidden'); };
+  $('open-feedback').addEventListener('click', openFeedback);
+  const endFeedback = $('end-feedback');
+  if (endFeedback) endFeedback.addEventListener('click', openFeedback);
   $('fb-cancel').addEventListener('click', () => $('feedback').classList.add('hidden'));
   $('fb-send').addEventListener('click', async () => {
     const t = $('fb-text').value.trim();
