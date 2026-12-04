@@ -57,6 +57,7 @@ function baseLayout() {
     stickR: { x: Math.min(W - safe.r - STICK_R - 18, W * 0.83), y: H * 0.75, r: STICK_R, stick: true },
     nade: { x: W * 0.285, y: H * 0.86, r: small },
     melee: { x: W * 0.69, y: H * 0.86, r: small },
+    ability: { x: W * 0.69, y: H * 0.68, r: Math.max(26, u * 0.082) },
     zoom: { x: Math.max(safe.l + 34, W * 0.14), y: top + Math.max(34, H * 0.12), r: Math.max(24, u * 0.07) },
     pick: { x: W / 2, y: H - safe.b - Math.max(48, H * 0.17), r: Math.max(30, u * 0.085) },
   };
@@ -83,6 +84,7 @@ export function layoutButtons() {
   buttons = [
     { id: 'nade', ...L.nade, label: 'NADE' },
     { id: 'melee', ...L.melee, label: 'MELEE' },
+    { id: 'ability', ...L.ability, label: 'SKILL', show: !!(p && p.hero) },
     { id: 'zoom', ...L.zoom, label: 'ZOOM', show: hasZoom },
     { id: 'pick', ...L.pick, label: 'PICK UP', show: !!G.pickPrompt },
   ];
@@ -110,6 +112,7 @@ function pressAction(id) {
   switch (id) {
     case 'nade': G.nadeHold = true; break;
     case 'melee': I.melee = true; break;
+    case 'ability': I.ability = true; break;
     case 'reload': I.reload = true; break;
     case 'swap': I.swap = true; break;
     case 'pick': I.pick = true; break;
@@ -210,6 +213,8 @@ export function bindInput(canvas) {
       case 'KeyR': I.reload = true; break;
       case 'KeyG': G.nadeHold = true; break;
       case 'KeyV': I.melee = true; break;
+      case 'ShiftLeft':
+      case 'ShiftRight': I.ability = true; break;
       case 'KeyE': I.pick = true; break;
       case 'KeyX': cycleNade(); break;
       case 'KeyZ': cam.zoom = !cam.zoom; break;

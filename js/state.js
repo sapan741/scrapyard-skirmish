@@ -10,6 +10,7 @@ export const G = {
   player: null,
   bullets: [],
   nades: [],
+  traps: [],
   clouds: [],
   drops: [],
   spots: [],
@@ -53,6 +54,7 @@ export const view = { W: 800, H: 450, DPR: 1, safe: { l: 0, r: 0, t: 0, b: 0 } }
 export function resetWorld() {
   G.bullets = [];
   G.nades = [];
+  G.traps = [];
   G.clouds = [];
   G.drops = [];
   G.particles = [];

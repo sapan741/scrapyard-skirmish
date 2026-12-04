@@ -155,7 +155,7 @@ th { text-align: left; color: var(--mist); font-weight: 600; font-size: 14px; pa
 td { padding: 7px 10px; border-top: 1px solid rgba(255, 255, 255, 0.06); font-variant-numeric: tabular-nums; }
 tr.you td { background: rgba(255, 182, 39, 0.16); color: var(--amber-hi); font-weight: 600; }
 .sw { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.4); }
-.actions { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; align-items: end; }
+.actions { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; align-items: end; }
 .actions .big { margin-top: 14px; }
 .actions button:not(.big) { padding: 13px; font-size: 18px; }
 

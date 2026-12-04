@@ -1,15 +1,15 @@
 import { G, cam, view, resetWorld, message } from './state.js';
 import { loadMapArt } from './terrain.js';
-import { SPEEDS, ONLINE_SPEED, PHYS, BODY, MATCH, WEAPONS, BOT_NAMES, FFA_COLORS, TEAM_COLORS, SURV_COLOR, WAVES, NADES, NADE_TYPES, BOT_PACE, BOT_JET, RETIRED, zoomOf } from './config.js';
+import { SPEEDS, ONLINE_SPEED, PHYS, BODY, MATCH, WEAPONS, BOT_NAMES, FFA_COLORS, TEAM_COLORS, SURV_COLOR, WAVES, NADES, NADE_TYPES, BOT_PACE, BOT_JET, RETIRED, HEROES, BUILT_HEROES, MOVE_TYPES, heroOf, zoomOf } from './config.js';
 import { MAPS, TRAINING } from './maps.js';
 import { startTraining, updateTraining } from './training.js';
 import { clamp, approach, shuffle, pick, store, lerp } from './util.js';
 import { moveBody, overlapSolid } from './physics.js';
 import { Snd } from './audio.js';
-import { fire, updateParticles, landingFx, padFx } from './fx.js';
+import { fire, updateParticles, landingFx, padFx, sparks, smoke, shakeAt } from './fx.js';
 import {
-  makeSoldier, spawnSoldier, tryFire, startReload, finishReload, swapWeapon, withOffhand, throwNade, melee, hurt, kill,
-  updateBullets, updateNades, updateItems, handlePickups, curW, volAt,
+  isEnemy, center, makeSoldier, spawnSoldier, tryFire, startReload, finishReload, swapWeapon, withOffhand, throwNade, melee, hurt, kill,
+  triggerAbility, landVaultSlam, updateBullets, updateNades, updateTraps, updateItems, handlePickups, curW, volAt,
 } from './combat.js';
 import { botThink } from './ai.js';
 
@@ -50,6 +50,77 @@ export function thrusterFx(s) {
   s.wasJetting = s.jetting;
 }
 
+function warbandBonus(s) {
+  const sc = center(s);
+  for (const c of G.soldiers) {
+    if (!c.alive || c.hero !== 'centaur' || isEnemy(s, c)) continue;
+    const h = HEROES.centaur;
+    if (Math.hypot(c.x + c.w / 2 - sc.x, c.y + c.h / 2 - sc.y) <= h.passive.auraRange) return h.passive;
+  }
+  return null;
+}
+
+function updateHeroActive(s, dt, h) {
+  s.pounceKillT = Math.max(0, (s.pounceKillT || 0) - dt);
+  s.slowT = Math.max(0, (s.slowT || 0) - dt);
+  s.dazzleT = Math.max(0, (s.dazzleT || 0) - dt);
+  if (s.pounceT > 0) {
+    s.pounceT = Math.max(0, s.pounceT - dt);
+    if (!s.pounceHit) {
+      const sc = center(s);
+      for (const v of G.soldiers) {
+        if (!v.alive || v === s || !isEnemy(s, v)) continue;
+        const vc = center(v);
+        if (Math.hypot(vc.x - sc.x, vc.y - sc.y) > 36) continue;
+        s.pounceHit = true;
+        hurt(v, h.ability.dmg, s, 'pounce', { kx: Math.cos(s.aim) * 240, ky: -150, hx: sc.x });
+        sparks(vc.x, vc.y, 10, '#ffda70', 240);
+        Snd.play('punch', s === G.player || v === G.player ? 0.85 : volAt(vc.x, vc.y) * 0.5, vc.x);
+        break;
+      }
+    }
+  }
+  if (s.stampedeT > 0) {
+    s.stampedeT = Math.max(0, s.stampedeT - dt);
+    const probeX = s.x + s.w / 2 + s.facing * 24;
+    const nearPit = s.bot && s.onGround && (G.map.pits || []).some((p) => probeX >= p[0] - 8 && probeX <= p[1] + 8 && s.y + s.h >= p[2] - 40);
+    if (nearPit) {
+      s.stampedeT = 0;
+      s.dashT = 0;
+    } else {
+      s.vx = s.facing * h.ability.dashV;
+      if (Math.random() < 0.6) smoke(s.x + s.w / 2 - s.facing * 12, s.y + s.h - 4, 1, 8, 'rgba(200,180,140,');
+      for (const v of G.soldiers) {
+        if (!v.alive || v === s || !isEnemy(s, v) || s.stampedeHit.has(v.id)) continue;
+        if (v.x + v.w < s.x - 10 || v.x > s.x + s.w + 10 || v.y + v.h < s.y - 4 || v.y > s.y + s.h + 8) continue;
+        s.stampedeHit.add(v.id);
+        const wallSlam = overlapSolid(v.x + s.facing * 24, v.y + 4, v.w, v.h - 8);
+        hurt(v, h.ability.dmg + (wallSlam ? h.ability.wallDmg : 0), s, 'stampede', { kx: s.facing * h.ability.push, ky: -220, hx: s.x + s.w / 2 });
+        if (wallSlam) v.stunT = Math.max(v.stunT || 0, 0.5);
+        shakeAt(v.x + v.w / 2, v.y + v.h / 2, 7);
+        Snd.play('punch', s === G.player || v === G.player ? 0.95 : volAt(v.x, v.y) * 0.6, v.x);
+      }
+    }
+  }
+  if (s.swoopT > 0) {
+    s.swoopT = Math.max(0, s.swoopT - dt);
+    if (Math.random() < 0.75) fire(s.x + s.w / 2, s.y + s.h / 2, 1, 8);
+  }
+  if (s.bulwarkT > 0) {
+    s.bulwarkT = Math.max(0, s.bulwarkT - dt);
+    const sc = center(s);
+    for (const v of G.soldiers) {
+      if (!v.alive || v === s || !isEnemy(s, v) || s.bulwarkHit.has(v.id)) continue;
+      const vc = center(v);
+      if ((vc.x - sc.x) * s.facing < -6 || Math.hypot(vc.x - sc.x, vc.y - sc.y) > 40) continue;
+      s.bulwarkHit.add(v.id);
+      hurt(v, h.ability.bashDmg, s, 'bulwark', { kx: s.facing * h.ability.push, ky: -175, hx: sc.x });
+      sparks(vc.x, vc.y, 8, '#ffd27a', 220);
+      Snd.play('punch', s === G.player || v === G.player ? 0.9 : volAt(vc.x, vc.y) * 0.55, vc.x);
+    }
+  }
+}
+
 function updateSoldier(s, dt) {
   if (!s.alive) {
     if (Number.isFinite(s.respawnT)) {
@@ -59,11 +130,19 @@ function updateSoldier(s, dt) {
     return;
   }
   const I = s.in;
+  const h = s.hero ? HEROES[s.hero] : null;
+  const mt = MOVE_TYPES[(h && h.moveType) || 'fly'] || MOVE_TYPES.fly;
+  const maxFuel = s.maxFuel || (h ? h.fuel : 100);
   s.spawnProt = Math.max(0, s.spawnProt - dt);
   s.fireCD -= dt;
   s.nadeCD -= dt;
   s.meleeCD -= dt;
   s.meleeAnim = Math.max(0, s.meleeAnim - dt);
+  s.abilityCD = Math.max(0, (s.abilityCD || 0) - dt);
+  s.leapCD = Math.max(0, (s.leapCD || 0) - dt);
+  s.wallFuelCD = Math.max(0, (s.wallFuelCD || 0) - dt);
+  if (s.braceT > 0) s.braceT = Math.max(0, s.braceT - dt);
+  if (h) updateHeroActive(s, dt, h);
   if (!I.fire || (s.bot && s.fireCD <= 0)) s.latch = false;
   if (s.dual) { s.fireCD2 -= dt; if (!I.fire) s.latch2 = false; }
 
@@ -75,21 +154,52 @@ function updateSoldier(s, dt) {
     mxIn *= 0.15;
     jetIn = false;
   }
+  if (s.braceT > 0 && jetIn) s.braceT = 0; // using thrusters cancels Earthen Brace early
   setCrouch(s, I.crouch && s.onGround && !jetIn);
 
   // wading through a shallow pool slows you down
   const wading = (G.map.pools || []).some((P) => s.x + s.w > P[0] && s.x < P[1] && s.y + s.h > P[2] + 4 && s.y < P[3]);
-  const pace = (s.bot ? BOT_PACE : 1) * (wading ? 0.55 : 1);
-  const max = (s.crouch ? PHYS.CROUCH_MOVE : PHYS.MOVE) * pace;
+  const baseSpeed = h ? h.speed : PHYS.MOVE;
+  const aura = warbandBonus(s);
+  const pace = (s.bot ? BOT_PACE : 1) * (wading ? 0.55 : 1) * (s.slowT > 0 ? 0.45 : 1) * (aura ? 1 + aura.speedBonus : 1);
+  if (mt.chargeMult > 1 && s.onGround && Math.abs(mxIn) > 0.3 && !s.crouch && s.braceT <= 0) {
+    s.chargeT = Math.min(1, (s.chargeT || 0) + dt * 1.5);
+  } else {
+    s.chargeT = Math.max(0, (s.chargeT || 0) - dt * 3);
+  }
+  const chargeMul = 1 + (mt.chargeMult - 1) * (s.chargeT || 0);
+  const braceMul = s.braceT > 0 ? 0.72 : 1;
+  const bulwarkMul = s.bulwarkT > 0 && s.onGround ? 1.85 : 1;
+  const max = (s.crouch ? PHYS.CROUCH_MOVE : baseSpeed) * pace * chargeMul * braceMul * bulwarkMul;
   const target = mxIn * max;
-  const acc = Math.abs(s.vx) > max * 1.05 ? PHYS.KNOCK_DECAY : (s.onGround ? PHYS.GROUND_ACC : PHYS.AIR_ACC) * pace;
+  const groundAcc = PHYS.GROUND_ACC * (mt.chargeMult > 1 ? 1.3 : 1);
+  const airAcc = PHYS.AIR_ACC * (mt.hoverDamp && jetIn ? mt.hoverDamp : 1);
+  const acc = Math.abs(s.vx) > max * 1.05 ? PHYS.KNOCK_DECAY : (s.onGround ? groundAcc : airAcc) * pace;
   // during a punch lunge the body keeps its forward speed
   if (s.dashT > 0) s.dashT -= dt;
   else s.vx = approach(s.vx, target, acc * dt);
 
-  // Jetpack only, no jump: thrust spools up over a fraction of a second, so a take-off
-  // from the ground is a smooth lift rather than a hop, and cutting it eases off too.
+  // Movement modes on top of jetpack physics:
+  // high_leap launches sharply from ground/walls plus small hover jets;
+  // hover slows lift for steady hovering; glide caps falling speed cleanly;
+  // ground_charge surges along floors with light hop jets; fly uses classic thrusters.
   s.jetting = false;
+  if (mt.jumpV > 0 && jetIn && s.onGround && s.leapCD <= 0 && s.fuel >= (mt.leapCost || 0)) {
+    s.vy = -mt.jumpV;
+    s.onGround = false;
+    s.leapCD = 0.32;
+    s.fuel = Math.max(0, s.fuel - (mt.leapCost || 0));
+    if (!G.headless) Snd.play('leap', s === G.player ? 0.65 : volAt(s.x, s.y) * 0.3, s.x);
+  }
+  // Acrobat passive: wall touch mid-air refreshes stamina burst cleanly
+  if (h && h.passive && h.passive.id === 'acrobat' && !s.onGround && s.hitWall !== 0 && s.wallFuelCD <= 0) {
+    s.fuel = Math.min(maxFuel, s.fuel + h.passive.wallFuel);
+    s.wallFuelCD = h.passive.wallCD;
+    if (jetIn && s.leapCD <= 0) {
+      s.vy = Math.min(s.vy, -mt.jumpV * 0.72);
+      s.leapCD = 0.28;
+    }
+  }
   // running dry in the air: the fall starts gently and builds up to full gravity
   if (jetIn && s.fuel <= 0 && s.wasJetting && !s.onGround) s.dryT = PHYS.DRY_GLIDE;
   if (s.onGround || (jetIn && s.fuel > 0)) s.dryT = 0;
@@ -97,15 +207,22 @@ function updateSoldier(s, dt) {
   s.jetPow = approach(s.jetPow || 0, want, dt * (want ? 7 : 10));
   if (want) {
     s.jetting = true;
-    s.fuel = Math.max(0, s.fuel - (PHYS.FUEL_USE / (s.bot ? BOT_JET : 1)) * dt);
+    const drainMul = h && h.fuelDrainScale ? h.fuelDrainScale : 1;
+    const burn = (PHYS.FUEL_USE * mt.fuelUseScale * drainMul) / (s.bot ? BOT_JET : 1);
+    s.fuel = Math.max(0, s.fuel - burn * dt);
   }
   if (s.jetPow > 0.01) {
-    // a little extra push while still on the ground so the soldier always clears it
-    const k = s.jetPow * (s.onGround ? 1.25 : 1);
+    const k = s.jetPow * mt.jetScale * (s.onGround ? 1.2 : 1);
     s.vy -= PHYS.JET_ACC * k * dt;
     if (s.onGround && s.vy < -40) s.onGround = false;
   }
   let grav = PHYS.GRAV;
+  if (s.pounceT > 0 || s.swoopT > 0) grav *= 0.22;
+  if (s.slamming && s.slamT > 0) {
+    s.slamT -= dt;
+    if (s.vy > -40) grav *= 1.65;
+    if (s.slamT <= 0) s.slamming = false;
+  }
   if (s.dryT > 0) {
     // gravity ramps from 25% to full over the glide, and the fall speed is held down
     const k = 1 - s.dryT / PHYS.DRY_GLIDE;
@@ -113,17 +230,24 @@ function updateSoldier(s, dt) {
     if (s.vy > 120 + 600 * k) s.vy = 120 + 600 * k;
     s.dryT = Math.max(0, s.dryT - dt);
   }
-  s.vy = clamp(s.vy + grav * dt, PHYS.MAX_RISE, PHYS.MAX_FALL);
+  const riseMax = mt.jumpV > 0 ? Math.min(PHYS.MAX_RISE, -mt.jumpV) : h && h.moveType === 'hover' ? PHYS.MAX_RISE * 0.85 : PHYS.MAX_RISE;
+  const fallMax = mt.glideFall > 0 && jetIn && s.vy > 0 ? mt.glideFall : PHYS.MAX_FALL;
+  s.vy = clamp(s.vy + grav * dt, riseMax, fallMax);
   s.wasJetting = s.jetting;
-  if (s.jetting) s.fuelWait = PHYS.FUEL_DELAY;
+  if (s.jetting) s.fuelWait = h && h.airFuelRegen ? 0.18 : PHYS.FUEL_DELAY;
   else {
     s.fuelWait -= dt;
-    if (s.fuelWait <= 0) s.fuel = Math.min(100, s.fuel + (s.onGround ? PHYS.FUEL_REGEN_GROUND : PHYS.FUEL_REGEN_AIR) * (s.bot ? BOT_JET : 1) * dt);
+    if (s.fuelWait <= 0) {
+      const airRate = PHYS.FUEL_REGEN_AIR + (h && h.airFuelRegen ? PHYS.FUEL_REGEN_GROUND * h.airFuelRegen : 0);
+      const regen = (s.onGround ? PHYS.FUEL_REGEN_GROUND : airRate) * (h ? h.fuelRegen : 1) * (aura ? 1 + aura.fuelRegenBonus : 1) * (s.bot ? BOT_JET : 1);
+      s.fuel = Math.min(maxFuel, s.fuel + regen * dt);
+    }
   }
 
   const vyBefore = s.vy;
   const wasGround = s.onGround;
   moveBody(s, dt);
+  if (s.slamming && !wasGround && s.onGround) landVaultSlam(s);
   if (!G.headless && !wasGround && s.onGround && vyBefore > 480) landingFx(s.x + s.w / 2, s.y + s.h, Math.min(1.5, vyBefore / 600));
   if (!wasGround && s.onGround && vyBefore > 260) Snd.play('land', s === G.player ? Math.min(1, vyBefore / 700) : volAt(s.x, s.y) * 0.4, s.x);
   updateThrusters(s, dt);
@@ -153,9 +277,18 @@ function updateSoldier(s, dt) {
   if (I.fire) { tryFire(s); withOffhand(s, () => tryFire(s)); }
   if (I.nade) { I.nade = false; throwNade(s); }
   if (I.melee) { I.melee = false; melee(s); }
+  if (I.ability) { I.ability = false; triggerAbility(s); }
 
-  if (G.time - s.lastHurt > MATCH.regenDelay && s.hp < s.maxHp) {
+  if (h && h.passive && h.passive.glideHeal && !s.onGround && jetIn && s.vy > 10 && s.hp < s.maxHp && (s.venomT || 0) <= 0) {
+    s.hp = Math.min(s.maxHp, s.hp + h.passive.glideHeal * dt);
+  }
+  if (G.time - s.lastHurt > MATCH.regenDelay && s.hp < s.maxHp && (s.venomT || 0) <= 0) {
     s.hp = Math.min(s.maxHp, s.hp + s.maxHp * MATCH.regenRate * dt);
+  }
+  if (s.venomT > 0) {
+    s.venomT = Math.max(0, s.venomT - dt);
+    hurt(s, 5.6 * dt, s.venomBy, 'venom', { silent: true });
+    if (!s.alive) return;
   }
   if (s.burnT > 0) {
     s.burnT -= dt;
@@ -210,28 +343,33 @@ export function startMatch(settings) {
   const nb = 3; // fixed: Deathmatch is you vs 3 bots, Team Battle is 2 vs 2
   const names = shuffle(BOT_NAMES);
 
+  const pHero = heroOf(settings.hero || settings.skin);
   const player = makeSoldier({
     name: (settings.name || 'Player').slice(0, 12),
-    color: G.mode === 'tdm' ? TEAM_COLORS.A : G.mode === 'surv' ? settings.color : settings.color,
+    color: G.mode === 'tdm' ? TEAM_COLORS.A : settings.color,
     team: 'A',
     bot: false,
-    skin: settings.skin,
+    hero: pHero.id,
+    skin: pHero.id,
     lives: G.mode === 'surv' ? MATCH.survLives : Infinity,
-    primary: settings.loadout && WEAPONS[settings.loadout] && !RETIRED.includes(settings.loadout) ? settings.loadout : 'assault',
   });
   G.player = player;
   G.soldiers.push(player);
 
+  const botPool = shuffle(BUILT_HEROES.slice());
+  const pickBotHero = (i) => (settings.botHeroes && settings.botHeroes[i]) || botPool[i % botPool.length];
   if (G.mode === 'ffa') {
     const colors = shuffle(FFA_COLORS.filter((c) => c !== settings.color));
     for (let i = 0; i < nb; i++) {
-      G.soldiers.push(makeSoldier({ name: names[i % names.length], color: colors[i % colors.length], team: 'b' + i, bot: true, skill }));
+      const bh = heroOf(pickBotHero(i));
+      G.soldiers.push(makeSoldier({ name: names[i % names.length], color: colors[i % colors.length], team: 'b' + i, bot: true, skill, hero: bh.id, skin: bh.id }));
     }
   } else if (G.mode === 'tdm') {
     const aBots = Math.ceil((nb + 1) / 2) - 1;
     for (let i = 0; i < nb; i++) {
       const team = i < aBots ? 'A' : 'B';
-      G.soldiers.push(makeSoldier({ name: names[i % names.length], color: TEAM_COLORS[team], team, bot: true, skill }));
+      const bh = heroOf(pickBotHero(i));
+      G.soldiers.push(makeSoldier({ name: names[i % names.length], color: TEAM_COLORS[team], team, bot: true, skill, hero: bh.id, skin: bh.id }));
     }
   }
   for (const s of G.soldiers) spawnSoldier(s);
@@ -271,13 +409,16 @@ function spawnWaveBot() {
   const W = WAVES[Math.min(n, WAVES.length) - 1];
   const base = +G.settings.skill;
   const used = new Set(G.soldiers.map((s) => s.name));
+  const bh = heroOf(pick(BUILT_HEROES));
   const b = makeSoldier({
     name: pick(BOT_NAMES.filter((x) => !used.has(x))) || pick(BOT_NAMES),
     color: SURV_COLOR,
     team: 'X',
     bot: true,
+    hero: bh.id,
+    skin: bh.id,
     skill: clamp(base + W.skill, 0, 2),
-    maxHp: MATCH.botHp * (1 + (n - 1) * 0.08),
+    maxHp: Math.round(MATCH.botHp * (bh.hp / 100) * (1 + (n - 1) * 0.08)),
     primary: pick(W.guns),
   });
   b.gunCap = W.cap;
@@ -310,9 +451,10 @@ export function startNetMatch(cfg) {
     let color = h.color || colors[ci++ % colors.length];
     if (G.mode === 'ffa' && used.has(color)) color = colors[ci++ % colors.length];
     used.add(color);
+    const pHero = heroOf(h.skin);
     const s = makeSoldier({
-      name: String(h.name || 'Player').slice(0, 12), color: G.mode === 'tdm' ? TEAM_COLORS[team] : color, team, bot: false, skin: h.skin,
-      primary: h.loadout && WEAPONS[h.loadout] && !RETIRED.includes(h.loadout) ? h.loadout : 'assault',
+      name: String(h.name || 'Player').slice(0, 12), color: G.mode === 'tdm' ? TEAM_COLORS[team] : color, team, bot: false, hero: pHero.id, skin: pHero.id,
+      primary: h.loadout && WEAPONS[h.loadout] && !RETIRED.includes(h.loadout) ? h.loadout : pHero.weapon,
     });
     s.pid = h.pid;
     G.soldiers.push(s);
@@ -323,7 +465,8 @@ export function startNetMatch(cfg) {
     let team = 'b' + i;
     if (G.mode === 'tdm') { team = a <= b ? 'A' : 'B'; if (team === 'A') a++; else b++; }
     let color = colors[ci++ % colors.length];
-    G.soldiers.push(makeSoldier({ name: names[i % names.length], color: G.mode === 'tdm' ? TEAM_COLORS[team] : color, team, bot: true, skill: +G.settings.skill }));
+    const bh = heroOf(BUILT_HEROES[i % BUILT_HEROES.length]);
+    G.soldiers.push(makeSoldier({ name: names[i % names.length], color: G.mode === 'tdm' ? TEAM_COLORS[team] : color, team, bot: true, hero: bh.id, skin: bh.id, skill: +G.settings.skill }));
   }
   for (const s of G.soldiers) spawnSoldier(s);
   message(G.mode === 'ffa' ? `DEATHMATCH  -  FIRST TO ${MATCH.ffaLimit}` : `TEAM DEATHMATCH  -  FIRST TO ${MATCH.tdmLimit}`, '#ffffff', 2.4, 24);
@@ -411,6 +554,7 @@ export function update(realDt) {
   for (const s of G.soldiers) updateSoldier(s, dt);
   updateBullets(dt);
   updateNades(dt);
+  updateTraps(dt);
   updateItems(dt);
 
   if (G.mode === 'surv' && !G.ending) {
