@@ -339,7 +339,7 @@ window.addEventListener('unhandledrejection', (e) => {
 // Browsers only allow audio after a tap: unlock on the first one and start the music then.
 // The first tap also plays the War Call; the music waits until it has rung out.
 Snd.preloadBrand();
-const firstTap = () => { Snd.init(); if (Snd.warcall()) setTimeout(() => Music.resume(), 2800); else Music.resume(); };
+const firstTap = () => { Snd.init(); Snd.preloadSfx(); if (Snd.warcall()) setTimeout(() => Music.resume(), 2800); else Music.resume(); };
 document.addEventListener('pointerdown', firstTap, { passive: true });
 document.addEventListener('keydown', firstTap);
 const musicSeg = $('music-seg');
