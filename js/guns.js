@@ -14,6 +14,15 @@ export const GUN_ART = {
   rocket: { img: 'gun_rocket', grip: [0.579, 0.603] },
   flamer: { img: 'gun_flamer', grip: [0.141, 0.556] },
   rail: { img: 'gun_rail', grip: [0.324, 0.58] },
+  gada: { img: 'gun_gada', grip: [0.216, 0.500] },
+  chakra: { img: 'gun_chakra', grip: [0.500, 0.500] },
+  trishul: { img: 'gun_trishul', grip: [0.341, 0.500] },
+  katar: { img: 'gun_katar', grip: [0.227, 0.500] },
+  mortar: { img: 'gun_mortar', grip: [0.320, 0.636] },
+  dragonfire: { img: 'gun_dragonfire', grip: [0.292, 0.600] },
+  stinger: { img: 'gun_stinger', grip: [0.295, 0.611] },
+  warbow: { img: 'gun_warbow', grip: [0.444, 0.500] },
+  horncannon: { img: 'gun_horncannon', grip: [0.326, 0.650] },
 };
 
 // Whole gun fitted into a box and centred, at full image quality (for prompts and buttons).

@@ -54,7 +54,13 @@
         <button class="tile" type="button" data-go="armory"><canvas id="tile-gun"></canvas><span>Armory</span></button>
         <button class="tile" type="button" data-go="pass" hidden><span class="pass-ico"><b id="tile-pass-tier">0</b><small>TIER</small></span><span>Battle Pass</span><em id="pass-badge" class="badge hidden">0</em></button>
       </div>
-      <div class="stage"><canvas id="hero"></canvas></div>
+      <div class="stage">
+        <canvas id="hero"></canvas>
+        <div class="hero-bar" id="hero-bar">
+          <div class="hero-pick" id="lobby-heroes" role="radiogroup" aria-label="Choose warrior"></div>
+          <div class="hero-info" id="hero-info"></div>
+        </div>
+      </div>
       <div class="side right">
         <button class="tile" id="daily-tile" type="button"><canvas id="tile-crate"></canvas><span id="daily-label">Free reward</span><em id="daily-badge" class="badge">FREE</em></button>
         <button class="tile" type="button" id="help-btn"><span class="tile-q">?</span><span>Training</span><em id="train-badge" class="badge hidden">NEW</em></button>
@@ -221,14 +227,14 @@
           <h3>Touch</h3>
           <p>Left stick: move. Push up to fly with the jetpack, pull down to crouch.</p>
           <p>Right stick: aim. Push past the inner ring to fire.</p>
-          <p>Top buttons: grenade, swap gun, reload and punch. Tap the small grenade box to change type. The scope button appears with the sniper.</p>
+          <p>Top buttons: grenade, ability, swap gun, reload and punch. Tap the small grenade box to change type. The scope button appears with the sniper.</p>
           <p>Stand on a gun and tap the button in the centre to pick it up. You carry two guns and use one at a time.</p>
         </div>
         <div>
           <h3>Keyboard and mouse</h3>
           <p>A/D move, W or Space jump and jetpack, S crouch.</p>
           <p>Mouse aim, click or F fire, right-click or Z zoom (every gun has its own zoom level).</p>
-          <p>Q or wheel swap, R reload, G grenade, X grenade type, V punch, E pick up.</p>
+          <p>Shift special ability, Q or wheel swap, R reload, G grenade, X grenade type, V punch, E pick up.</p>
           <p>Tab scoreboard, Esc pause, M mute.</p>
         </div>
       </div>
@@ -266,6 +272,7 @@
       <div class="actions">
         <button id="again" class="big" type="button">Play again</button>
         <button id="tomenu" type="button">Lobby</button>
+        <button id="end-feedback" type="button">Feedback</button>
       </div>
     </div>
   </div>
