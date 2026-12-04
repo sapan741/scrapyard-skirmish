@@ -2930,7 +2930,7 @@ export function drawHero(c2d, w, h, color, t, scene = false) {
   ctx = c2d;
   G.solids = [];
   ctx.clearRect(0, 0, w, h);
-  const sc = Math.min(w, h) / (scene ? 118 : 92);
+  const sc = scene ? Math.min(w / 162, h / 118) : Math.min(w, h) / 92;
   const bob = scene ? Math.sin(t * 0.9) * 1.1 : Math.sin(t * 2.2) * 3;
   const activeHero = heroOf(menuSkin);
   hero.color = color;
@@ -2945,19 +2945,33 @@ export function drawHero(c2d, w, h, color, t, scene = false) {
   hero.lean = scene ? Math.sin(t * 1.4) * 0.025 : Math.sin(t * 0.9) * -0.06;
   hero.aim = -0.12 + Math.sin(t * 0.7) * 0.08;
   ctx.save();
-  ctx.translate(w * 0.5, h * (scene ? 0.49 : 0.64));
+  ctx.translate(w * (scene ? 0.48 : 0.5), h * (scene ? 0.61 : 0.64));
   ctx.scale(sc, sc);
   if (scene) {
+    ctx.save();
+    ctx.translate(0, 35);
+    ctx.scale(1.22, 0.68);
+    ctx.translate(0, -35);
     heroIsland(t);
+    ctx.restore();
     ctx.globalCompositeOperation = 'lighter';
-    glow('255,180,85', 0, 28, 42, 0.25 + 0.08 * Math.sin(t * 5));
+    glow('255,180,85', 0, 26, 56, 0.25 + 0.08 * Math.sin(t * 5));
     ctx.globalCompositeOperation = 'source-over';
   }
   ctx.translate(0, scene ? bob : bob / sc);
   ctx.globalCompositeOperation = 'lighter';
-  glow('255,170,80', 0, scene ? 6 : 22, 70, scene ? 0.22 : 0.35);
+  glow('255,170,80', 0, scene ? -16 : 22, scene ? 90 : 70, scene ? 0.22 : 0.35);
   ctx.globalCompositeOperation = 'source-over';
-  drawSoldier(hero);
+  if (scene) {
+    ctx.save();
+    ctx.translate(0, 34);
+    ctx.scale(1.85, 1.85);
+    ctx.translate(0, -34);
+    drawSoldier(hero);
+    ctx.restore();
+  } else {
+    drawSoldier(hero);
+  }
   if (scene) {
     if (heroSparks.length < 18 && Math.random() < 0.35) heroSparks.push({ x: (Math.random() - 0.5) * 76, y: 32, vx: (Math.random() - 0.5) * 8, vy: -12 - Math.random() * 14, life: 1.2 + Math.random() * 0.8, t: 0 });
     ctx.globalCompositeOperation = 'lighter';
