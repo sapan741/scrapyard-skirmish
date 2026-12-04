@@ -317,6 +317,12 @@ function updateSoldier(s, dt) {
     }
   }
   handlePickups(s);
+  // the falling whoosh as a soldier drops out of the bottom of the map
+  if (s.y < G.map.h - 400) s.fallSfx = false;
+  else if (!s.fallSfx && s.y > G.map.h - 120) {
+    s.fallSfx = true;
+    Snd.sample('fall', s === G.player ? 1 : volAt(s.x, s.y) * 0.6);
+  }
   if (s.y > G.map.h + 200) {
     // name the drop in the kill feed ("Fell into the well")
     const cx = s.x + s.w / 2;
@@ -385,6 +391,7 @@ export function startMatch(settings) {
 
 function startWave(n) {
   G.wave = n;
+  if (n > 1) Snd.sample('wave', 0.9);
   G.soldiers = G.soldiers.filter((s) => s === G.player || s.alive);
   G.waveQueue = WAVES[Math.min(n, WAVES.length) - 1].bots;
   G.spawnT = 1.2;

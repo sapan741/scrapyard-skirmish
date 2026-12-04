@@ -86,6 +86,25 @@ export const Snd = {
     g.connect(this.master);
     src.start();
   },
+  // recorded game sounds (assets/audio/sfx-<name>.mp3): loaded on first use, then cached
+  sfx: {},
+  sfxRaw: {},
+  async sample(name, gain = 1) {
+    if (!this.ac || this.muted || gain <= 0.01 || typeof fetch === 'undefined') return;
+    if (!this.sfx[name]) {
+      if (!this.sfxRaw[name]) this.sfxRaw[name] = fetch(`assets/audio/sfx-${name}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+      const raw = await this.sfxRaw[name];
+      if (!raw) return;
+      if (!this.sfx[name]) { try { this.sfx[name] = await this.ac.decodeAudioData(raw.slice(0)); } catch (e) { return; } }
+    }
+    const src = this.ac.createBufferSource();
+    const g = this.ac.createGain();
+    g.gain.value = Math.min(1.2, gain);
+    src.buffer = this.sfx[name];
+    src.connect(g);
+    g.connect(this.master);
+    src.start();
+  },
   // full War Call once per session, with a vibration on the drum hit and the roar (phones that support it)
   warcall() {
     if (this.warcallDone) return false;
