@@ -162,7 +162,8 @@ function selectHero(id) {
   settings.skin = h.id;
   setMenuSkin(h.id);
   saveSettings();
-  Snd.play('ui', 0.8);
+  Snd.init();
+  Snd.sample(`hero-${h.id}`, 0.9);
   renderLobbyHeroes();
   renderChars();
   refreshLobby();

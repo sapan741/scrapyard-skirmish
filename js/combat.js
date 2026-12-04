@@ -412,6 +412,7 @@ export function triggerAbility(s) {
   s.abilityCD = h.ability.cd;
   s.spawnProt = 0;
   const ab = h.ability;
+  Snd.sample(`hero-${s.hero}`, s === G.player ? 1 : volAt(s.x, s.y) * 0.7);
   if (ab.id === 'vault_slam') {
     const dir = Math.cos(s.aim) >= 0 ? 1 : -1;
     s.vx = dir * Math.max(250, Math.abs(s.vx));
@@ -632,7 +633,7 @@ const MULTI = [null, null, 'DOUBLE KILL', 'TRIPLE KILL', 'QUAD KILL', 'UNSTOPPAB
 export function announceKill(a, head, streaks = false) {
   a.multi = G.time - (a.lastKillT ?? -9) < 4 ? (a.multi || 0) + 1 : 1;
   a.lastKillT = G.time;
-  Snd.play('kill', 1);
+  Snd.sample('kill', 1);
   if (G.hooks.buzz) G.hooks.buzz('medium', 0);
   let text = 'NICE SHOT';
   let color = '#7dff9a';
@@ -714,7 +715,8 @@ export function melee(s) {
   for (const d of G.drops) {
     if (Math.abs(d.x - (sh.x + dir * 24)) < 40 && Math.abs(d.y - sh.y) < 40) { d.vx = dir * 420; d.vy = -220; }
   }
-  Snd.play('melee', s === G.player ? 0.9 : volAt(s.x, s.y) * 0.5, s.x);
+  Snd.play('melee', s === G.player ? 0.5 : volAt(s.x, s.y) * 0.3, s.x);
+  Snd.sample('melee', s === G.player ? 0.9 : volAt(s.x, s.y) * 0.5);
 }
 
 // Where and how fast a grenade leaves the hand (also used to draw the aiming arc).
