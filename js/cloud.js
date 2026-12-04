@@ -6,8 +6,21 @@ import { FIREBASE_CONFIG } from './firebase-config.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2';
 const listeners = new Set();
-const state = { enabled: !!FIREBASE_CONFIG, ready: false, user: null, syncing: false, error: '' };
+
+// Skip automatic Firebase sign-in and analytics during local dev runs or browser automation
+// so test runs do not create anonymous player accounts or pollute metrics.
+function isLocalOrAutomated() {
+  if (typeof navigator !== 'undefined' && navigator.webdriver) return true;
+  if (typeof location === 'undefined') return true;
+  const c = globalThis.Capacitor;
+  const native = !!(c && typeof c.isNativePlatform === 'function' && c.isNativePlatform());
+  if (!native && (location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.hostname === '::1')) return true;
+  return false;
+}
+
+const state = { enabled: !!FIREBASE_CONFIG && !isLocalOrAutomated(), ready: false, user: null, syncing: false, error: '' };
 let fb = null;
+let anMod = null;
 let hooks = null;
 let pushTimer = 0;
 
@@ -38,10 +51,11 @@ async function loadSdk() {
   return fb;
 }
 
-// hooks: { get() -> {profile, name, color, savedAt}, apply(data) }
+// hooks: { get() -> {profile, name, color, savedAt}, apply(data), version?: string }
 export async function initCloud(h) {
   hooks = h;
   if (!state.enabled) return;
+  trackSession(h && h.version);
   try {
     const { A, auth } = await loadSdk();
     A.onAuthStateChanged(auth, async (u) => {
@@ -56,6 +70,46 @@ export async function initCloud(h) {
   } catch (e) {
     fail(e);
   }
+}
+
+async function loadAnalytics() {
+  if (!state.enabled) return null;
+  if (anMod !== null) return anMod;
+  try {
+    const { app } = await loadSdk();
+    const an = await import(`${SDK}/firebase-analytics.js`);
+    if (typeof an.isSupported === 'function' && !(await an.isSupported())) { anMod = false; return null; }
+    const inst = an.getAnalytics(app);
+    if (typeof an.setAnalyticsCollectionEnabled === 'function') an.setAnalyticsCollectionEnabled(inst, true);
+    anMod = { log: (name, params) => an.logEvent(inst, name, params) };
+    return anMod;
+  } catch (e) {
+    anMod = false;
+    return null;
+  }
+}
+
+// Lightweight anonymous telemetry via Firebase Analytics; no personal identifiers.
+export function track(event, params = {}) {
+  if (!state.enabled) return;
+  loadAnalytics().then((an) => {
+    if (an) an.log(event, params);
+  }).catch(() => {});
+}
+
+function trackSession(version) {
+  track('session_begin', version ? { version: String(version).slice(0, 20) } : {});
+  try {
+    const d = new Date();
+    const today = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+    const firstRaw = localStorage.getItem('ssk_first_day');
+    if (!firstRaw) { localStorage.setItem('ssk_first_day', String(today)); return; }
+    const diff = today - Number(firstRaw);
+    if (diff === 1 && !localStorage.getItem('ssk_d1_sent')) {
+      localStorage.setItem('ssk_d1_sent', '1');
+      track('day_1_return', { days_since_first: 1 });
+    }
+  } catch (e) { /* ignore */ }
 }
 
 function fail(e) {
