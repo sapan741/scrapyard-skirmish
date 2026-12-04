@@ -2980,6 +2980,292 @@ export function drawHero(c2d, w, h, color, t, scene = false) {
   G.solids = prevSolids;
 }
 
+const SHOWCASE_H = {
+  preview: true, name: '', x: -46, y: -42, w: 22, h: 42, vx: 0, vy: 0, facing: 1, crouch: false, onGround: true,
+  walk: 0, spawnProt: 0, jetting: false, thrust: 0, thrustAng: 0, lean: 0, reloadT: 0, fireCD: 0, meleeAnim: 0,
+  lastHurt: -9, burnT: 0, braceT: 0, slamming: false, bulwarkT: 0, stampedeT: 0, pounceT: 0, swoopT: 0, venomT: 0, dazzleT: 0,
+  weapons: [{ key: 'gada', mag: 8, res: 36 }], cur: 0, aim: -0.08, maxHp: 300, hp: 300,
+};
+const scState = { id: 'langur', kind: 'idle', age: 0, dur: 0, subT: 0, projs: [], rings: [], dust: [], trap: null };
+
+export function triggerShowcase(kind, heroId) {
+  const h = heroOf(heroId);
+  scState.id = h.id;
+  scState.kind = kind;
+  scState.age = 0;
+  scState.subT = 0;
+  scState.projs = [];
+  scState.rings = [];
+  scState.dust = [];
+  scState.trap = null;
+  if (kind === 'weapon') {
+    scState.dur = h.id === 'dragon' ? 1.5 : h.id === 'elephant' ? 1.5 : h.id === 'bear' ? 1.5 : 1.1;
+  } else if (kind === 'ability') {
+    scState.dur = h.id === 'bear' ? 2.4 : h.id === 'dragon' || h.id === 'scorpion' ? 2.0 : 1.7;
+    if (h.id === 'scorpion') scState.trap = { x: 16, y: 0, t: 0, popped: false };
+    if (h.id === 'dragon') scState.rings.push({ x: -34, y: -22, r: 8, max: 62, t: 0, dur: 0.45, col: '255,115,40' });
+    if (h.id === 'centaur') {
+      scState.rings.push({ x: -34, y: -22, r: 8, max: 36, t: 0, dur: 0.55, col: '125,255,154' });
+      for (let i = 0; i < 3; i++) scState.rings.push({ x: -20 + i * 24, y: -24, r: 10, max: 44 + i * 16, t: -i * 0.14, dur: 0.6, col: '255,222,110' });
+    }
+  } else {
+    scState.dur = 0;
+  }
+}
+
+function spawnShowcaseWeaponShot(h, sx, sy) {
+  const w = h.weapon;
+  if (w === 'gada') {
+    scState.rings.push({ x: sx + 12, y: sy, r: 10, max: 36, t: 0, dur: 0.28, col: '255,212,72' });
+    scState.projs.push({ kind: 'gada', x: sx + 10, y: sy, vx: 185, vy: 0, t: 0, max: 0.34 });
+  } else if (w === 'chakra') {
+    scState.projs.push({ kind: 'chakra', x: sx + 8, y: sy, vx: 190, vy: 0, t: 0, max: 1.35, ret: false });
+  } else if (w === 'katar') {
+    scState.projs.push({ kind: 'katar', x: sx + 8, y: sy - 3, vx: 250, vy: -8, t: 0, max: 0.45 });
+    scState.projs.push({ kind: 'katar', x: sx + 8, y: sy + 3, vx: 250, vy: 8, t: 0, max: 0.45 });
+  } else if (w === 'mortar') {
+    scState.projs.push({ kind: 'mortar', x: sx + 8, y: sy - 3, vx: 112, vy: -82, grav: 165, t: 0, max: 1.25 });
+  } else if (w === 'dragonfire') {
+    for (let i = 0; i < 2; i++) scState.projs.push({ kind: 'flame', x: sx + 8, y: sy + (Math.random() - 0.5) * 4, vx: 145 + Math.random() * 40, vy: (Math.random() - 0.5) * 32, t: 0, max: 0.48 + Math.random() * 0.15 });
+  } else if (w === 'stinger') {
+    scState.projs.push({ kind: 'stinger', x: sx + 8, y: sy + (Math.random() - 0.5) * 3, vx: 265, vy: (Math.random() - 0.5) * 14, t: 0, max: 0.5 });
+  } else if (w === 'warbow') {
+    scState.projs.push({ kind: 'warbow', x: sx + 8, y: sy - 3, vx: 255, vy: -4, t: 0, max: 0.52 });
+    scState.projs.push({ kind: 'warbow', x: sx + 8, y: sy + 3, vx: 255, vy: 4, t: 0, max: 0.52 });
+  } else if (w === 'horncannon') {
+    scState.projs.push({ kind: 'horncannon', x: sx + 8, y: sy + (Math.random() - 0.5) * 3, vx: 260, vy: (Math.random() - 0.5) * 10, t: 0, max: 0.45 });
+  }
+}
+
+export function drawHeroShowcase(c2d, w, h, heroId, color, t, dt = 1 / 60) {
+  const prev = ctx;
+  const prevSolids = G.solids;
+  const prevTime = G.time;
+  ctx = c2d;
+  G.solids = [];
+  G.time = t;
+  const ah = heroOf(heroId);
+  if (scState.id !== ah.id) triggerShowcase('idle', ah.id);
+  const s = SHOWCASE_H;
+  s.hero = ah.id;
+  s.skin = ah.id;
+  s.color = color;
+  s.weapons[0] = { key: ah.weapon, mag: 10, res: 60 };
+  s.braceT = 0; s.slamming = false; s.bulwarkT = 0; s.stampedeT = 0; s.pounceT = 0; s.swoopT = 0; s.fireCD = 0; s.meleeAnim = 0;
+  s.vx = 0; s.facing = 1; s.aim = -0.06 + Math.sin(t * 1.1) * 0.04; s.crouch = false;
+
+  let hx = -36;
+  let hy = 0;
+  let onGround = ah.moveType !== 'fly';
+  let jetting = ah.moveType === 'fly';
+  let thrust = jetting ? 0.68 + Math.sin(t * 7) * 0.14 : 0;
+  let walk = 0;
+  let lean = Math.sin(t * 1.3) * 0.02;
+
+  if (scState.kind !== 'idle') {
+    scState.age += dt;
+    scState.subT -= dt;
+    if (scState.age >= scState.dur) scState.kind = 'idle';
+  }
+  if (scState.kind === 'weapon') {
+    const rate = ah.id === 'dragon' ? 0.05 : ah.id === 'elephant' ? 0.9 : ah.id === 'bear' ? 1.4 : ah.id === 'scorpion' || ah.id === 'rhino' ? 0.25 : 0.42;
+    if (scState.subT <= 0 && scState.age < scState.dur - 0.1) {
+      scState.subT = rate;
+      spawnShowcaseWeaponShot(ah, hx + 18, hy - 26);
+    }
+    s.fireCD = scState.subT > 0 ? 0.08 : 0;
+    if (ah.id === 'langur' && scState.age < 0.22) { s.meleeAnim = 0.14; lean = 0.15; }
+  } else if (scState.kind === 'ability') {
+    const u = scState.age;
+    if (ah.id === 'langur') {
+      if (u < 0.55) {
+        const k = Math.sin((u / 0.55) * Math.PI);
+        hy = -k * 36;
+        onGround = false;
+        s.slamming = true;
+      } else if (!scState.rings.length) {
+        scState.rings.push({ x: hx, y: 0, r: 10, max: 66, t: 0, dur: 0.45, col: '255,212,72' });
+        for (let i = 0; i < 6; i++) scState.dust.push({ x: hx + (i - 2.5) * 8, y: -2, vx: (i - 2.5) * 48, vy: -22 - Math.random() * 20, t: 0, max: 0.5, col: '215,190,145' });
+      }
+    } else if (ah.id === 'bear') {
+      s.braceT = 1;
+      s.crouch = true;
+      if (scState.subT <= 0) {
+        scState.subT = 0.3;
+        scState.dust.push({ x: hx + 24, y: -22 + (Math.random() - 0.5) * 14, vx: 35, vy: -30, t: 0, max: 0.28, col: '255,212,90' });
+      }
+    } else if (ah.id === 'tiger') {
+      s.pounceT = 1;
+      onGround = false;
+      const p = Math.min(1, u / 0.7);
+      hx = -40 + Math.sin(p * Math.PI) * 62;
+      hy = -Math.sin(p * Math.PI) * 14;
+      lean = 0.24;
+      if (u > 0.25 && u < 0.32 && !scState.rings.length) scState.rings.push({ x: hx + 20, y: hy - 22, r: 8, max: 46, t: 0, dur: 0.35, col: '255,160,60' });
+    } else if (ah.id === 'elephant') {
+      s.stampedeT = 1;
+      const p = Math.min(1, u / 1.35);
+      hx = -48 + Math.sin(p * Math.PI) * 68;
+      walk = u * 16;
+      s.vx = 280;
+      lean = 0.14;
+      if (Math.random() < 0.4) scState.dust.push({ x: hx - 8, y: -2, vx: -40 - Math.random() * 30, vy: -25, t: 0, max: 0.55, col: '200,180,145' });
+      if (p > 0.45 && p < 0.52 && !scState.rings.length) scState.rings.push({ x: hx + 22, y: -18, r: 10, max: 48, t: 0, dur: 0.4, col: '235,180,75' });
+    } else if (ah.id === 'dragon') {
+      s.swoopT = 1;
+      onGround = false;
+      jetting = true;
+      thrust = 1;
+      hy = -10 - Math.sin(Math.min(1, u / 1.2) * Math.PI) * 20;
+      if (Math.random() < 0.65) scState.dust.push({ x: hx + (Math.random() - 0.5) * 34, y: hy - 20 + (Math.random() - 0.5) * 22, vx: (Math.random() - 0.5) * 70, vy: -35 - Math.random() * 25, t: 0, max: 0.45, col: '255,115,40' });
+    } else if (ah.id === 'scorpion' && scState.trap) {
+      scState.trap.t += dt;
+      if (!scState.trap.popped && scState.trap.t > 0.45) {
+        scState.trap.popped = true;
+        scState.rings.push({ x: scState.trap.x, y: -8, r: 8, max: 46, t: 0, dur: 0.5, col: '124,255,74' });
+        for (let i = 0; i < 14; i++) scState.dust.push({ x: scState.trap.x + (Math.random() - 0.5) * 34, y: -8 - Math.random() * 24, vx: (Math.random() - 0.5) * 26, vy: -14 - Math.random() * 14, t: 0, max: 1.35, col: '124,255,74' });
+      }
+    } else if (ah.id === 'centaur') {
+      hy = -Math.sin(Math.min(1, u / 0.55) * Math.PI) * 8;
+      walk = u * 10;
+      s.fireCD = 0.05;
+    } else if (ah.id === 'rhino') {
+      s.bulwarkT = 1;
+      const p = Math.min(1, u / 1.4);
+      hx = -44 + Math.sin(p * Math.PI) * 58;
+      walk = u * 14;
+      s.vx = 240;
+      if (p > 0.4 && p < 0.48 && !scState.rings.length) scState.rings.push({ x: hx + 22, y: -20, r: 8, max: 44, t: 0, dur: 0.35, col: '235,172,72' });
+    }
+  } else if (ah.moveType === 'fly') {
+    hy = -10 + Math.sin(t * 2.4) * 3;
+  }
+
+  s.x = hx - s.w / 2;
+  s.y = hy - s.h;
+  s.onGround = onGround;
+  s.jetting = jetting;
+  s.thrust = thrust;
+  s.walk = walk;
+  s.lean = lean;
+
+  ctx.clearRect(0, 0, w, h);
+  const sc = Math.min(w / 185, h / 112);
+  ctx.save();
+  ctx.translate(w * 0.45, h * 0.72);
+  ctx.scale(sc, sc);
+
+  // Sandstone combat pedestal across the showcase stage
+  const pg = ctx.createLinearGradient(0, 0, 0, 22);
+  pg.addColorStop(0, '#c8a675');
+  pg.addColorStop(0.35, '#8f6c40');
+  pg.addColorStop(1, '#4b3620');
+  ctx.fillStyle = pg;
+  rr(-78, 0, 176, 18, 4);
+  ctx.fill();
+  ctx.strokeStyle = '#241c14';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  ctx.globalCompositeOperation = 'lighter';
+  glow('255,175,85', hx, hy - 18, 42, 0.24);
+  ctx.globalCompositeOperation = 'source-over';
+
+  drawSoldier(s);
+
+  if (scState.trap && !scState.trap.popped) {
+    ctx.save();
+    ctx.translate(scState.trap.x, scState.trap.y);
+    ctx.fillStyle = '#4d385e';
+    ctx.strokeStyle = '#141216';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 8, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#7cff4a';
+    ctx.beginPath();
+    ctx.arc(0, -3, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  for (let i = scState.dust.length - 1; i >= 0; i--) {
+    const p = scState.dust[i];
+    p.t += dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    const k = 1 - p.t / p.max;
+    if (k <= 0) { scState.dust.splice(i, 1); continue; }
+    ctx.fillStyle = `rgba(${p.col},${k * 0.72})`;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 4 + (1 - k) * 6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  for (let i = scState.rings.length - 1; i >= 0; i--) {
+    const r = scState.rings[i];
+    r.t += dt;
+    if (r.t < 0) continue;
+    const k = r.t / r.dur;
+    if (k >= 1) { scState.rings.splice(i, 1); continue; }
+    ctx.strokeStyle = `rgba(${r.col},${(1 - k) * 0.85})`;
+    ctx.lineWidth = 3 * (1 - k) + 1;
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, r.r + (r.max - r.r) * k, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  for (let i = scState.projs.length - 1; i >= 0; i--) {
+    const p = scState.projs[i];
+    p.t += dt;
+    if (p.grav) p.vy += p.grav * dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    if (p.kind === 'chakra' && !p.ret && p.t >= 0.55) { p.ret = true; p.vx = -p.vx; }
+    if (p.kind === 'mortar' && p.y >= 0) {
+      scState.rings.push({ x: p.x, y: 0, r: 6, max: 38, t: 0, dur: 0.4, col: '255,140,45' });
+      for (let j = 0; j < 7; j++) scState.dust.push({ x: p.x, y: -2, vx: (Math.random() - 0.5) * 90, vy: -30 - Math.random() * 45, t: 0, max: 0.45, col: '255,165,65' });
+      scState.projs.splice(i, 1);
+      continue;
+    }
+    if (p.t >= p.max) { scState.projs.splice(i, 1); continue; }
+    if (p.kind === 'flame') {
+      const k = 1 - p.t / p.max;
+      ctx.fillStyle = `rgba(255,${Math.round(90 + 130 * k)},30,${k * 0.8})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 4 + (1 - k) * 9, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.kind === 'chakra') {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(t * 22);
+      const im = IMG.gun_chakra;
+      if (im && !im.stub && im.width) ctx.drawImage(im, -10, -10, 20, 20);
+      ctx.restore();
+    } else if (p.kind === 'stinger') {
+      ctx.strokeStyle = '#7cff4a';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - 14, p.y); ctx.stroke();
+    } else if (p.kind === 'warbow' || p.kind === 'katar' || p.kind === 'gada' || p.kind === 'horncannon') {
+      ctx.strokeStyle = p.kind === 'horncannon' ? '#f0b868' : '#ffe278';
+      ctx.lineWidth = p.kind === 'gada' ? 4 : 2.6;
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - (p.kind === 'gada' ? 18 : 15), p.y); ctx.stroke();
+    } else if (p.kind === 'mortar') {
+      ctx.fillStyle = '#c88224';
+      ctx.strokeStyle = '#141216';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+  }
+
+  ctx.restore();
+  ctx = prev;
+  G.solids = prevSolids;
+  G.time = prevTime;
+}
+
 // Weapon icon for menus, centred in its own canvas.
 export function drawGunIcon(c2d, w, h, key) {
   const prev = ctx;
