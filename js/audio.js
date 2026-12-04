@@ -86,17 +86,61 @@ export const Snd = {
     g.connect(this.master);
     src.start();
   },
-  // recorded game sounds (assets/audio/sfx-<name>.mp3): loaded on first use, then cached
+  // recorded game sounds (assets/audio/sfx-<name>.mp3): fetched on the first tap, decoded once
   sfx: {},
   sfxRaw: {},
-  async sample(name, gain = 1) {
-    if (!this.ac || this.muted || gain <= 0.01 || typeof fetch === 'undefined') return;
-    if (!this.sfx[name]) {
-      if (!this.sfxRaw[name]) this.sfxRaw[name] = fetch(`assets/audio/sfx-${name}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
-      const raw = await this.sfxRaw[name];
-      if (!raw) return;
-      if (!this.sfx[name]) { try { this.sfx[name] = await this.ac.decodeAudioData(raw.slice(0)); } catch (e) { return; } }
+  live: {},
+  // recorded effects that replace a synthesized one once loaded (the synth stays as the fallback); value = mix level
+  REC: {
+    pistol: 0.85, smg: 0.6, rifle: 0.8, akm: 0.85, shotgun: 1, boom: 1, headshot: 0.8, death: 0.8,
+    hurt: 0.6, reload: 0.6, punch: 0.85, land: 0.55, throw: 0.55,
+  },
+  loadSfx(name) {
+    if (!this.sfxRaw[name] && this.ac && typeof fetch !== 'undefined') {
+      this.sfxRaw[name] = fetch(`assets/audio/sfx-${name}.mp3`)
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .then(async (raw) => { if (raw && !this.sfx[name]) { try { this.sfx[name] = await this.ac.decodeAudioData(raw); } catch (e) { /* skip */ } } })
+        .catch(() => null);
     }
+    return this.sfxRaw[name];
+  },
+  preloadSfx() {
+    if (!this.ac) return;
+    const heroes = ['tiger', 'bear', 'rhino', 'dragon', 'elephant', 'langur', 'scorpion', 'centaur'].map((h) => `hero-${h}`);
+    for (const n of [...Object.keys(this.REC), ...heroes, 'kill', 'wave', 'fall', 'melee']) this.loadSfx(n);
+  },
+  // play a recorded effect in the world: panned, darker and quieter with distance, slight pitch variation
+  playRec(name, v, pan, far) {
+    const buf = this.sfx[name];
+    if (!buf) return false;
+    const ac = this.ac;
+    const now = ac.currentTime;
+    const live = (this.live[name] = (this.live[name] || []).filter((e) => e > now));
+    if (live.length >= 5) return true;
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = 1 + (Math.random() - 0.5) * 0.08;
+    const o = this.out(pan, 0.06 + far * 0.4);
+    let dest = o;
+    if (far > 0.05) {
+      const f = ac.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 16000 * Math.pow(0.15, far);
+      f.connect(o);
+      dest = f;
+    }
+    const g = ac.createGain();
+    g.gain.value = v * this.REC[name] * (1 - far * 0.35);
+    src.connect(g);
+    g.connect(dest);
+    src.start();
+    live.push(now + buf.duration);
+    return true;
+  },
+  async sample(name, gain = 1) {
+    if (!this.ac || this.muted || gain <= 0.01) return;
+    if (!this.sfx[name]) await this.loadSfx(name);
+    if (!this.sfx[name]) return;
     const src = this.ac.createBufferSource();
     const g = this.ac.createGain();
     g.gain.value = Math.min(1.2, gain);
@@ -516,7 +560,12 @@ export const Snd = {
     const far = x == null ? 0 : clamp(Math.abs(x - cam.x) / 1400, 0, 1);
     const t = this.ac.currentTime;
     try {
-      if (name.startsWith('hit:')) { this.impact(name.slice(4), v, pan, far); return; }
+      if (name.startsWith('hit:')) {
+        if (name !== 'hit:flamer' && this.playRec('hit', v, pan, far)) return;
+        this.impact(name.slice(4), v, pan, far);
+        return;
+      }
+      if (this.REC[name] && this.playRec(name, v, pan, far)) return;
       switch (name) {
         case 'pistol': this.gun(GUNS.pistol, v, pan, far); break;
         case 'smg': this.gun(GUNS.smg, v, pan, far); break;
