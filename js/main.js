@@ -90,7 +90,8 @@ function play(mode) {
   Music.play('battle');
   $('again').textContent = 'Play again';
   Snd.init();
-  Snd.play('ui', 1);
+  Snd.warcallDone = true;
+  Snd.brandPlay('short');
   tryFullscreen();
   clearInput();
   hideScreens();
@@ -263,6 +264,8 @@ setNetHooks({
     online = true;
     Music.play('battle');
     Snd.init();
+    Snd.warcallDone = true;
+    Snd.brandPlay('short');
     tryFullscreen();
     clearInput();
     hideScreens();
@@ -334,8 +337,11 @@ window.addEventListener('unhandledrejection', (e) => {
 });
 
 // Browsers only allow audio after a tap: unlock on the first one and start the music then.
-document.addEventListener('pointerdown', () => { Snd.init(); Music.resume(); }, { passive: true });
-document.addEventListener('keydown', () => { Snd.init(); Music.resume(); });
+// The first tap also plays the War Call; the music waits until it has rung out.
+Snd.preloadBrand();
+const firstTap = () => { Snd.init(); if (Snd.warcall()) setTimeout(() => Music.resume(), 2800); else Music.resume(); };
+document.addEventListener('pointerdown', firstTap, { passive: true });
+document.addEventListener('keydown', firstTap);
 const musicSeg = $('music-seg');
 const syncMusicSeg = () => musicSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.v === Music.vol));
 musicSeg.addEventListener('click', (e) => {

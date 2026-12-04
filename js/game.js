@@ -531,6 +531,9 @@ export function endMatch() {
     res.won = !!G.won;
     res.winner = G.won ? 'You win  -  all waves cleared' : `Reached wave ${G.wave} of ${WAVES.length}`;
   }
+  // the victory War Call when the player (or the player's team) wins
+  const won = G.mode === 'ffa' ? res.winner === 'You win' : G.mode === 'tdm' ? (p && ((p.team === 'A' && G.teamScore.A > G.teamScore.B) || (p.team === 'B' && G.teamScore.B > G.teamScore.A))) : G.mode === 'train' ? false : !!G.won;
+  if (won) Snd.brandPlay('victory');
   if (G.hooks.onEnd) G.hooks.onEnd(res);
 }
 

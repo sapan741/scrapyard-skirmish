@@ -58,6 +58,42 @@ export const Snd = {
   amb: null,
   muted: store.get('muted', false),
   birdT: 2,
+  brand: {},
+  brandRaw: null,
+  warcallDone: false,
+
+  // the War Call: the game's signature sound (full on first tap, short at match start, victory on a win)
+  preloadBrand() {
+    if (this.brandRaw || typeof fetch === 'undefined') return;
+    this.brandRaw = {};
+    for (const k of ['full', 'short', 'victory']) {
+      this.brandRaw[k] = fetch(`assets/audio/warcall-${k}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+    }
+  },
+  async brandPlay(k, gain = 1) {
+    if (!this.ac || this.muted) return;
+    this.preloadBrand();
+    if (!this.brand[k]) {
+      const raw = await this.brandRaw[k];
+      if (!raw) return;
+      try { this.brand[k] = await this.ac.decodeAudioData(raw.slice(0)); } catch (e) { return; }
+    }
+    const src = this.ac.createBufferSource();
+    const g = this.ac.createGain();
+    g.gain.value = gain;
+    src.buffer = this.brand[k];
+    src.connect(g);
+    g.connect(this.master);
+    src.start();
+  },
+  // full War Call once per session, with a vibration on the drum hit and the roar (phones that support it)
+  warcall() {
+    if (this.warcallDone) return false;
+    this.warcallDone = true;
+    this.brandPlay('full', 1.1);
+    try { if (!this.muted && navigator.vibrate) navigator.vibrate([0, 300, 45, 660, 160]); } catch (e) { /* not supported */ }
+    return true;
+  },
 
   init() {
     if (this.ac) {
