@@ -51,6 +51,7 @@
     <div class="lobby-body">
       <div class="side left">
         <button class="tile" type="button" data-go="profile"><canvas id="tile-avatar"></canvas><span>Profile</span></button>
+        <button class="tile" type="button" data-go="characters"><canvas id="tile-chars"></canvas><span>Characters</span></button>
         <button class="tile" type="button" data-go="armory"><canvas id="tile-gun"></canvas><span>Armory</span></button>
         <button class="tile" type="button" data-go="pass" hidden><span class="pass-ico"><b id="tile-pass-tier">0</b><small>TIER</small></span><span>Battle Pass</span><em id="pass-badge" class="badge hidden">0</em></button>
       </div>
@@ -87,6 +88,27 @@
     </div>
     <div class="tabs" id="armory-tabs" role="tablist"></div>
     <div class="cards" id="armory-cards"></div>
+  </div>
+
+  <!-- Characters -->
+  <div id="characters" class="screen page hidden">
+    <div class="page-top">
+      <button class="back" type="button" data-go="menu" aria-label="Back"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M15.5 4 7.5 12l8 8 1.8-1.8L11.1 12l6.2-6.2z"/></svg></button>
+      <h2 class="page-title">Characters</h2>
+      <div class="coins"><i class="coin"></i><b class="coin-count">0</b></div>
+    </div>
+    <div class="char-roster" id="char-roster" role="radiogroup" aria-label="Choose warrior"></div>
+    <div class="char-view">
+      <div class="char-stage-card">
+        <canvas id="char-stage"></canvas>
+        <div class="char-actions">
+          <button id="char-demo-weapon" class="act equip" type="button">Fire Weapon</button>
+          <button id="char-demo-ability" class="act buy" type="button">Special Ability</button>
+          <button id="char-equip" class="act done" type="button">Selected</button>
+        </div>
+      </div>
+      <div class="char-info-card" id="char-info-card"></div>
+    </div>
   </div>
 
   <!-- Battle pass -->

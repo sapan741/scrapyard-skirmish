@@ -2,16 +2,16 @@
 import { G, view } from './state.js';
 import { MAPS } from './maps.js';
 import { ROCK, CAVE } from './terrain.js';
-import { WEAPONS, PLAYER_COLORS, VERSION, HEROES, BUILT_HEROES, HERO_ORDER, heroOf } from './config.js';
+import { WEAPONS, PLAYER_COLORS, VERSION, HEROES, BUILT_HEROES, HERO_ORDER, MOVE_TYPES, heroOf } from './config.js';
 import { escapeHtml } from './util.js';
 import { Snd } from './audio.js';
-import { drawHero, drawGunIcon, setMenuSkin } from './render.js';
+import { drawHero, drawHeroShowcase, triggerShowcase, drawGunIcon, setMenuSkin } from './render.js';
 import { IMG, CHARS, CHAR_NAMES } from './sprites.js';
 import { DEFAULT_CONTROLS, controlLayout } from './input.js';
 import { profile, levelInfo, isUnlocked, unlock, equip, PRICES, CATEGORIES, weaponStats, dailyReady, claimDaily, resetProgress, PASS, passInfo, claimTier, claimAllTiers } from './meta.js';
 
 const $ = (id) => document.getElementById(id);
-const SCREENS = ['loading', 'menu', 'armory', 'pass', 'profile', 'settings', 'editor', 'online'];
+const SCREENS = ['loading', 'menu', 'armory', 'characters', 'pass', 'profile', 'settings', 'editor', 'online'];
 let current = 'loading';
 let settings = null;
 let onPlay = null;
@@ -19,6 +19,8 @@ let onTrain = null;
 const PRIVACY_URL = 'https://sapan741.github.io/scrapyard-skirmish/privacy.html';
 let saveSettings = () => {};
 let activeTab = 'rifles';
+let viewHeroId = 'langur';
+let lastTickT = 0;
 
 export function currentScreen() { return current; }
 
@@ -45,6 +47,7 @@ export function showScreen(id) {
   for (const s of SCREENS) $(s).classList.toggle('hidden', s !== id);
   if (id === 'menu') refreshLobby();
   if (id === 'armory') renderArmory();
+  if (id === 'characters') { viewHeroId = heroOf(settings.hero || settings.skin).id; triggerShowcase('idle', viewHeroId); renderCharacters(); }
   if (id === 'profile') renderProfile();
   if (id === 'settings') syncSettings();
   if (id === 'pass') renderPass();
@@ -122,6 +125,8 @@ function paintCrate(c, open) {
 
 // Called every frame while a menu screen is visible.
 export function tickUI(t) {
+  const dt = lastTickT ? Math.min(0.05, Math.max(0.001, t - lastTickT)) : 1 / 60;
+  lastTickT = t;
   if (current === 'menu') {
     const f = fit($('hero'));
     if (f) drawHero(f.g, f.w, f.h, settings.color, t, true);
@@ -129,6 +134,9 @@ export function tickUI(t) {
     if (a) drawHero(a.g, a.w, a.h * 1.08, settings.color, t * 0.4);
     const ta = fit($('tile-avatar'));
     if (ta) drawHero(ta.g, ta.w, ta.h * 1.1, settings.color, t * 0.5);
+  } else if (current === 'characters') {
+    const f = fit($('char-stage'));
+    if (f) drawHeroShowcase(f.g, f.w, f.h, viewHeroId, settings.color, t, dt);
   } else if (current === 'profile') {
     const f = fit($('profile-hero'));
     if (f) drawHero(f.g, f.w, f.h, settings.color, t);
@@ -140,9 +148,10 @@ export function tickUI(t) {
 
 function paintHeroHead(cv, id) {
   if (!cv) return;
-  const g = cv.getContext('2d');
-  const w = cv.width;
-  const h = cv.height;
+  const f = cv.id === 'tile-chars' ? fit(cv) : null;
+  const g = f ? f.g : cv.getContext('2d');
+  const w = f ? f.w : cv.width;
+  const h = f ? f.h : cv.height;
   g.clearRect(0, 0, w, h);
   const im = IMG[`${id}.head`];
   if (im && !im.stub && im.naturalWidth) {
@@ -216,6 +225,7 @@ function refreshLobby() {
   $('daily-badge').classList.toggle('hidden', !ready);
   $('daily-label').textContent = ready ? 'Free reward' : 'Come back tomorrow';
   requestAnimationFrame(() => {
+    paintHeroHead($('tile-chars'), h.id);
     paintGun($('loadout-gun'), h.weapon);
     paintGun($('tile-gun'), h.weapon);
     paintCrate($('tile-crate'), ready);
@@ -252,6 +262,69 @@ function renderArmory() {
     return `<div class="card${P.loadout === k ? ' equipped' : ''}"><h4>${d.name}</h4><div class="tag ${tag.toLowerCase()}">${tag}</div><canvas data-gun="${k}"></canvas>${stats}${act}</div>`;
   }).join('');
   requestAnimationFrame(() => document.querySelectorAll('#armory-cards canvas[data-gun]').forEach((c) => paintGun(c, c.dataset.gun)));
+}
+
+// ---------- characters showcase ----------
+const ABILITY_SFX = {
+  vault_slam: 'slam',
+  earthen_brace: 'brace',
+  pounce: 'pounce',
+  stampede: 'stampede',
+  cinder_swoop: 'swoop',
+  pincer_snare: 'snare',
+  war_horn: 'warhorn',
+  bulwark: 'bulwark',
+};
+
+function renderCharacters() {
+  const roster = $('char-roster');
+  if (!roster) return;
+  const h = heroOf(viewHeroId);
+  const curHero = heroOf(settings.hero || settings.skin).id;
+  if (!roster.children.length) {
+    roster.innerHTML = BUILT_HEROES.map((id) => {
+      const hr = HEROES[id];
+      return `<button type="button" class="char-tab" data-hero="${hr.id}"><canvas width="76" height="76"></canvas><span><b>${escapeHtml(hr.name)}</b><small>${escapeHtml(hr.role)}</small></span></button>`;
+    }).join('');
+  }
+  for (const el of roster.querySelectorAll('.char-tab')) {
+    const id = el.dataset.hero;
+    el.classList.toggle('on', id === h.id);
+    paintHeroHead(el.querySelector('canvas'), id);
+  }
+  const eq = $('char-equip');
+  if (eq) {
+    const isSel = h.id === curHero;
+    eq.textContent = isSel ? 'Selected' : `Select ${h.name}`;
+    eq.className = `act ${isSel ? 'done' : 'equip'}`;
+    eq.disabled = isSel;
+  }
+  const w = WEAPONS[h.weapon];
+  const mt = MOVE_TYPES[h.moveType] || MOVE_TYPES.fly;
+  const stats = [
+    ['Health', Math.round((h.hp / 145) * 100), `${h.hp}`],
+    ['Speed', Math.round((h.speed / 245) * 100), `${h.speed}`],
+    ['Fuel', Math.round((h.fuel / 150) * 100), `${h.fuel}`],
+  ].map(([l, pct, v]) => `<div class="statrow"><span>${l}</span><div class="statbar"><i style="width:${Math.max(8, Math.min(100, pct))}%"></i></div><b>${escapeHtml(v)}</b></div>`).join('');
+  const strong = (h.strong || []).join(', ');
+  const weak = (h.weak || []).join(', ');
+  $('char-info-card').innerHTML = `
+    <div class="char-head">
+      <h3>${escapeHtml(h.name)}</h3>
+      <div class="char-badges"><span class="char-pill">${escapeHtml(h.role)}</span><span class="char-pill">${escapeHtml(mt.name)}</span></div>
+    </div>
+    ${stats}
+    <div class="char-box">
+      <div class="char-weapon-row">
+        <canvas id="char-weapon-cv"></canvas>
+        <div><b>${escapeHtml(w.name)} (${w.dmg}${w.pellets > 1 ? 'x' + w.pellets : ''} DMG)</b><p>${escapeHtml(h.weaponDesc || '')}</p></div>
+      </div>
+    </div>
+    <div class="char-box"><b>Special: ${escapeHtml(h.ability.name)} (${h.ability.cd}s CD)</b><p>${escapeHtml(h.ability.desc || '')}</p></div>
+    <div class="char-box"><b>Passive: ${escapeHtml(h.passive.name)}</b><p>${escapeHtml(h.passive.desc || '')}</p></div>
+    <div class="char-match"><span>Strong vs: ${escapeHtml(strong)}</span><span>Weak vs: ${escapeHtml(weak)}</span></div>
+  `;
+  requestAnimationFrame(() => paintGun($('char-weapon-cv'), h.weapon));
 }
 
 // ---------- profile ----------
@@ -484,6 +557,45 @@ export function initUI(opts) {
     lobbyHeroes.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-hero]');
       if (b) selectHero(b.dataset.hero);
+    });
+  }
+  const charRoster = $('char-roster');
+  if (charRoster) {
+    charRoster.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-hero]');
+      if (!b) return;
+      viewHeroId = b.dataset.hero;
+      triggerShowcase('idle', viewHeroId);
+      Snd.init();
+      Snd.sample(`hero-${viewHeroId}`, 0.85);
+      renderCharacters();
+    });
+  }
+  const charWeaponBtn = $('char-demo-weapon');
+  if (charWeaponBtn) {
+    charWeaponBtn.addEventListener('click', () => {
+      const h = heroOf(viewHeroId);
+      Snd.init();
+      Snd.play(WEAPONS[h.weapon].snd || 'ui', 0.9);
+      triggerShowcase('weapon', h.id);
+    });
+  }
+  const charAbilityBtn = $('char-demo-ability');
+  if (charAbilityBtn) {
+    charAbilityBtn.addEventListener('click', () => {
+      const h = heroOf(viewHeroId);
+      Snd.init();
+      Snd.play(ABILITY_SFX[h.ability.id] || 'ui', 0.95);
+      triggerShowcase('ability', h.id);
+    });
+  }
+  const charEquipBtn = $('char-equip');
+  if (charEquipBtn) {
+    charEquipBtn.addEventListener('click', () => {
+      const h = heroOf(viewHeroId);
+      selectHero(h.id);
+      renderCharacters();
+      toast(`${h.name} selected`);
     });
   }
   $('chars').addEventListener('click', (e) => {
