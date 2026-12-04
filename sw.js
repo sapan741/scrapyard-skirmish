@@ -1,5 +1,5 @@
 // Bump CACHE on every release so clients pick up new files.
-const CACHE = 'scrapyard-v3.47.0';
+const CACHE = 'scrapyard-v3.48.0';
 const ASSETS = [
   './',
   './index.html',
@@ -73,6 +73,9 @@ const ASSETS = [
   './assets/sprites/guns/horncannon.png',
   './assets/sprites/fx/flame.png',
   './assets/maps/map-0.jpg',
+  './assets/audio/warcall-full.mp3',
+  './assets/audio/warcall-short.mp3',
+  './assets/audio/warcall-victory.mp3',
   './assets/maps/map-1.jpg',
   './assets/maps/map-2.jpg',
   './assets/maps/map-3.jpg',
