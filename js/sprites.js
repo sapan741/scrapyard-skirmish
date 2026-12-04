@@ -3,9 +3,18 @@
 const BASE = 'assets/sprites/';
 
 // Animal-warrior hero sprites (rendered at 4x) and fallback skins.
-export const HERO_SKINS = ['langur', 'bear'];
-export const CHARS = ['langur', 'bear'];
-export const CHAR_NAMES = { langur: 'Langur', bear: 'Bear' };
+export const HERO_SKINS = ['langur', 'bear', 'tiger', 'elephant', 'dragon', 'scorpion', 'centaur', 'rhino'];
+export const CHARS = ['langur', 'bear', 'tiger', 'elephant', 'dragon', 'scorpion', 'centaur', 'rhino'];
+export const CHAR_NAMES = {
+  langur: 'Langur',
+  bear: 'Bear',
+  tiger: 'Tiger',
+  elephant: 'Elephant',
+  dragon: 'Dragon',
+  scorpion: 'Scorpion King',
+  centaur: 'Centaur Warlord',
+  rhino: 'Rhino',
+};
 // Bots also use animal-warrior hero skins; legacy trooper skins stay mapped cleanly if referenced.
 export const BOT_SKINS = ['robo_cyan', 'robo_lime', 'robo_pink', 'robo_amber'];
 export const LEGACY_SKINS = ['trooper', 'nova', 'brute', 'ghost', 'cyber', 'ranger'];
@@ -17,12 +26,14 @@ const PARTS = ['head', 'head_hurt', 'head_focus', 'body_front', 'arm', 'hand', '
 const LIST = {
   flame: 'fx/flame.png',
 };
-for (const k of ['pistol', 'smg', 'assault', 'akm', 'shotgun', 'sniper', 'rocket', 'flamer', 'rail', 'gada', 'chakra', 'trishul']) LIST[`gun_${k}`] = `guns/${k}.png`;
+for (const k of ['pistol', 'smg', 'assault', 'akm', 'shotgun', 'sniper', 'rocket', 'flamer', 'rail', 'gada', 'chakra', 'trishul', 'katar', 'mortar', 'dragonfire', 'stinger', 'warbow', 'horncannon']) LIST[`gun_${k}`] = `guns/${k}.png`;
 for (const k of ['frag', 'gas', 'prox']) LIST[`nade_${k}`] = `guns/nade_${k}.png`;
 export const SMOKE_FRAMES = 5;
 for (let i = 0; i < SMOKE_FRAMES; i++) LIST[`smoke${i}`] = `fx/smoke_${i}.png`;
 for (const s of SKINS) for (const p of PARTS) LIST[`${s}.${p}`] = `chars/${s}/${p}.png`;
 for (const s of HERO_SKINS) LIST[`${s}.tail`] = `chars/${s}/tail.png`;
+LIST['dragon.wings'] = 'chars/dragon/wings.png';
+LIST['centaur.horse'] = 'chars/centaur/horse.png';
 
 export const IMG = {};
 const browser = typeof Image !== 'undefined';

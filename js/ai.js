@@ -403,7 +403,8 @@ export function botThink(b, dt) {
     const tx = tc.x + T.vx * lead;
     const ty = tc.y - 4 + T.vy * lead * 0.5;
     A.errT -= dt;
-    if (A.errT <= 0) { A.errTarget = rand(-1, 1) * sk.err; A.errT = rand(0.2, 0.5); }
+    const dazzleMul = b.dazzleT > 0 ? 4.2 : 1;
+    if (A.errT <= 0) { A.errTarget = rand(-1, 1) * sk.err * dazzleMul; A.errT = rand(0.2, 0.5); }
     A.err += (A.errTarget - A.err) * Math.min(1, dt * 4);
     const desired = Math.atan2(ty - (b.y + 15), tx - c.x) + A.err;
     b.aim += clamp(angDiff(b.aim, desired), -sk.turn * BOT_PACE * dt, sk.turn * BOT_PACE * dt);
@@ -413,14 +414,18 @@ export function botThink(b, dt) {
     A.burstT = (A.burstT ?? sk.burst) - dt;
     if (A.burstT <= -sk.pause) A.burstT = sk.burst * (0.7 + Math.random() * 0.6);
     const inBurst = A.burstT > 0;
-    I.fire = ready && inBurst && !tooCloseForRocket && Math.abs(angDiff(b.aim, desired)) < 0.3 && dist < def.range;
+    I.fire = ready && inBurst && !tooCloseForRocket && (b.dazzleT || 0) <= 0.35 && Math.abs(angDiff(b.aim, desired)) < 0.3 && dist < def.range;
     // Use hero ability sensibly without risking pit falls
-    if (h && h.ability && (b.abilityCD || 0) <= 0 && ready && Math.random() < (0.8 + b.skill * 0.5) * dt) {
-      if (h.ability.id === 'vault_slam' && !pitDanger && dist > 45 && dist < 240 && Math.abs(tc.y - c.y) < 130) {
-        I.ability = true;
-      } else if (h.ability.id === 'earthen_brace' && b.onGround && (dist < 380 || G.time - b.lastHurt < 0.9)) {
-        I.ability = true;
-      }
+    if (h && h.ability && (b.abilityCD || 0) <= 0 && ready && Math.random() < (0.85 + b.skill * 0.5) * dt) {
+      const aid = h.ability.id;
+      if (aid === 'vault_slam' && !pitDanger && dist > 45 && dist < 240 && Math.abs(tc.y - c.y) < 130) I.ability = true;
+      else if (aid === 'earthen_brace' && b.onGround && (dist < 380 || G.time - b.lastHurt < 0.9)) I.ability = true;
+      else if (aid === 'pounce' && !pitDanger && dist > 55 && dist < 240 && Math.abs(tc.y - c.y) < 140) I.ability = true;
+      else if (aid === 'stampede' && b.onGround && !pitDanger && dist > 55 && dist < 290 && Math.abs(tc.y - c.y) < 55) I.ability = true;
+      else if (aid === 'cinder_swoop' && !pitDanger && (dist < 115 || (b.hp < b.maxHp * 0.45 && dist < 260))) I.ability = true;
+      else if (aid === 'pincer_snare' && b.onGround && (dist < 240 || G.time - b.lastHurt < 1.2)) I.ability = true;
+      else if (aid === 'war_horn' && ((dist < 260 && Math.abs(tc.y - c.y) < 110) || b.hp < b.maxHp * 0.68)) I.ability = true;
+      else if (aid === 'bulwark' && b.onGround && !pitDanger && (dist < 290 || G.time - b.lastHurt < 1.0)) I.ability = true;
     }
     // bots do not throw grenades
     if (I.fire && def.proj !== 'flame' && dist < 300 && Math.random() < 0.3 * dt) I.crouch = b.onGround;

@@ -668,6 +668,78 @@ export const Snd = {
           this.tone(o, 'triangle', 240, 540, 0.16 * v, 0.13, t);
           break;
         }
+        case 'katar': {
+          const o = this.out(pan, 0.18);
+          this.noiseHit(o, 'highpass', 2600, 0.28 * v, 0.08, t, 1.5, 4200);
+          this.tone(o, 'triangle', 920, 420, 0.16 * v, 0.08, t);
+          break;
+        }
+        case 'mortar': {
+          const o = this.out(pan, 0.35);
+          this.tone(o, 'sine', 140, 44, 0.62 * v, 0.24, t);
+          this.noiseHit(o, 'lowpass', 620, 0.55 * v, 0.18, t, 0.8, 220);
+          break;
+        }
+        case 'dragonfire': {
+          const o = this.out(pan, 0.15);
+          this.noiseHit(o, 'bandpass', 680, 0.24 * v, 0.11, t, 0.7, 1300);
+          break;
+        }
+        case 'stinger': {
+          const o = this.out(pan, 0.15);
+          this.tone(o, 'sawtooth', 1200, 620, 0.14 * v, 0.07, t);
+          this.noiseHit(o, 'highpass', 3200, 0.16 * v, 0.05, t, 1.6);
+          break;
+        }
+        case 'warbow': {
+          const o = this.out(pan, 0.2);
+          this.tone(o, 'triangle', 460, 210, 0.22 * v, 0.13, t);
+          this.noiseHit(o, 'bandpass', 1800, 0.2 * v, 0.09, t, 1.4, 900);
+          break;
+        }
+        case 'horncannon': {
+          const o = this.out(pan, 0.25);
+          this.tone(o, 'sawtooth', 240, 90, 0.24 * v, 0.1, t);
+          this.noiseHit(o, 'lowpass', 1400, 0.38 * v, 0.09, t, 1.0);
+          break;
+        }
+        case 'pounce': {
+          const o = this.out(pan, 0.25);
+          this.noiseHit(o, 'bandpass', 1600, 0.38 * v, 0.16, t, 1.4, 700);
+          this.tone(o, 'sawtooth', 320, 680, 0.2 * v, 0.14, t);
+          break;
+        }
+        case 'stampede': {
+          const o = this.out(pan, 0.4);
+          this.tone(o, 'sawtooth', 190, 440, 0.3 * v, 0.26, t);
+          this.tone(o, 'sine', 95, 42, 0.65 * v, 0.32, t + 0.05);
+          this.noiseHit(o, 'lowpass', 600, 0.45 * v, 0.24, t, 0.8);
+          break;
+        }
+        case 'swoop': {
+          const o = this.out(pan, 0.3);
+          this.noiseHit(o, 'bandpass', 900, 0.42 * v, 0.22, t, 0.8, 1700);
+          this.tone(o, 'sawtooth', 420, 150, 0.26 * v, 0.22, t);
+          break;
+        }
+        case 'snare': {
+          const o = this.out(pan, 0.2);
+          this.tone(o, 'square', 820, 320, 0.18 * v, 0.09, t);
+          this.noiseHit(o, 'highpass', 2400, 0.22 * v, 0.08, t, 1.2);
+          break;
+        }
+        case 'warhorn': {
+          const o = this.out(pan, 0.45);
+          this.tone(o, 'sawtooth', 220, 330, 0.3 * v, 0.36, t);
+          this.tone(o, 'triangle', 440, 494, 0.22 * v, 0.32, t + 0.05);
+          break;
+        }
+        case 'bulwark': {
+          const o = this.out(pan, 0.3);
+          this.tone(o, 'triangle', 320, 520, 0.26 * v, 0.18, t);
+          this.noiseHit(o, 'bandpass', 1900, 0.28 * v, 0.14, t, 2.5);
+          break;
+        }
         default: break;
       }
     } catch (e) {
