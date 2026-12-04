@@ -2981,59 +2981,101 @@ export function drawHero(c2d, w, h, color, t, scene = false) {
 }
 
 const SHOWCASE_H = {
-  preview: true, name: '', x: -46, y: -42, w: 22, h: 42, vx: 0, vy: 0, facing: 1, crouch: false, onGround: true,
+  preview: true, name: '', x: -58, y: -42, w: 22, h: 42, vx: 0, vy: 0, facing: 1, crouch: false, onGround: true,
   walk: 0, spawnProt: 0, jetting: false, thrust: 0, thrustAng: 0, lean: 0, reloadT: 0, fireCD: 0, meleeAnim: 0,
   lastHurt: -9, burnT: 0, braceT: 0, slamming: false, bulwarkT: 0, stampedeT: 0, pounceT: 0, swoopT: 0, venomT: 0, dazzleT: 0,
-  weapons: [{ key: 'gada', mag: 8, res: 36 }], cur: 0, aim: -0.08, maxHp: 300, hp: 300,
+  weapons: [{ key: 'gada', mag: 8, res: 36 }], cur: 0, aim: -0.04, maxHp: 300, hp: 300,
 };
-const scState = { id: 'langur', kind: 'idle', age: 0, dur: 0, subT: 0, projs: [], rings: [], dust: [], trap: null };
+const SHOWCASE_FOE = {
+  preview: true, name: 'Rival', color: '#3d8bf0', skin: 'robo_cyan', hero: null, x: 34, y: -42, w: 22, h: 42,
+  vx: 0, vy: 0, facing: -1, crouch: false, onGround: true, walk: 0, spawnProt: 0, jetting: false, thrust: 0, thrustAng: 0,
+  lean: 0, reloadT: 0, fireCD: 0, meleeAnim: 0, lastHurt: -9, burnT: 0, braceT: 0, slamming: false, bulwarkT: 0,
+  stampedeT: 0, pounceT: 0, swoopT: 0, venomT: 0, dazzleT: 0, slowT: 0,
+  weapons: [{ key: 'assault', mag: 30, res: 90 }], cur: 0, aim: Math.PI + 0.04, maxHp: 120, hp: 120,
+};
+const scState = {
+  id: 'langur', kind: 'auto', age: 0, dur: 4.5, subT: 0, foeT: 0, foeFireT: 0, phase: 'weapon',
+  projs: [], rings: [], dust: [], pops: [], trap: null, abilityFired: false, foeHitFlag: false,
+  fx: 42, fy: 0, fvx: 0, fvy: 0,
+};
+
+function resetShowcaseFoe() {
+  scState.fx = 42;
+  scState.fy = 0;
+  scState.fvx = 0;
+  scState.fvy = 0;
+  scState.abilityFired = false;
+  scState.foeHitFlag = false;
+  scState.trap = null;
+  SHOWCASE_FOE.hp = 120;
+  SHOWCASE_FOE.lastHurt = -9;
+  SHOWCASE_FOE.burnT = 0;
+  SHOWCASE_FOE.venomT = 0;
+  SHOWCASE_FOE.dazzleT = 0;
+  SHOWCASE_FOE.slowT = 0;
+}
 
 export function triggerShowcase(kind, heroId) {
   const h = heroOf(heroId);
   scState.id = h.id;
-  scState.kind = kind;
+  scState.kind = kind === 'idle' ? 'auto' : kind;
   scState.age = 0;
   scState.subT = 0;
+  scState.foeFireT = 0.15;
   scState.projs = [];
   scState.rings = [];
   scState.dust = [];
-  scState.trap = null;
-  if (kind === 'weapon') {
-    scState.dur = h.id === 'dragon' ? 1.5 : h.id === 'elephant' ? 1.5 : h.id === 'bear' ? 1.5 : 1.1;
-  } else if (kind === 'ability') {
-    scState.dur = h.id === 'bear' ? 2.4 : h.id === 'dragon' || h.id === 'scorpion' ? 2.0 : 1.7;
-    if (h.id === 'scorpion') scState.trap = { x: 16, y: 0, t: 0, popped: false };
-    if (h.id === 'dragon') scState.rings.push({ x: -34, y: -22, r: 8, max: 62, t: 0, dur: 0.45, col: '255,115,40' });
-    if (h.id === 'centaur') {
-      scState.rings.push({ x: -34, y: -22, r: 8, max: 36, t: 0, dur: 0.55, col: '125,255,154' });
-      for (let i = 0; i < 3; i++) scState.rings.push({ x: -20 + i * 24, y: -24, r: 10, max: 44 + i * 16, t: -i * 0.14, dur: 0.6, col: '255,222,110' });
-    }
+  scState.pops = [];
+  resetShowcaseFoe();
+  if (scState.kind === 'weapon') {
+    scState.dur = 2.0;
+    scState.phase = 'weapon';
+  } else if (scState.kind === 'ability') {
+    scState.dur = 2.6;
+    scState.phase = 'ability';
   } else {
-    scState.dur = 0;
+    scState.dur = 4.6;
+    scState.phase = 'weapon';
+  }
+}
+
+function addShowcasePop(x, y, textStr, col = '#ffffff') {
+  scState.pops.push({ x, y, text: textStr, col, t: 0, max: 0.75 });
+}
+
+function hurtShowcaseFoe(dmg, kx, ky, label, col = '#ffec85') {
+  const f = SHOWCASE_FOE;
+  f.hp = Math.max(12, f.hp - dmg);
+  f.lastHurt = G.time;
+  scState.fvx = kx;
+  scState.fvy = ky;
+  addShowcasePop(scState.fx, scState.fy - 48, label || `-${Math.round(dmg)}`, col);
+  for (let i = 0; i < 6; i++) {
+    scState.dust.push({ x: scState.fx, y: scState.fy - 24, vx: (Math.random() - 0.5) * 90 + kx * 0.25, vy: -25 - Math.random() * 45, t: 0, max: 0.35, col: '255,216,105' });
   }
 }
 
 function spawnShowcaseWeaponShot(h, sx, sy) {
   const w = h.weapon;
   if (w === 'gada') {
-    scState.rings.push({ x: sx + 12, y: sy, r: 10, max: 36, t: 0, dur: 0.28, col: '255,212,72' });
-    scState.projs.push({ kind: 'gada', x: sx + 10, y: sy, vx: 185, vy: 0, t: 0, max: 0.34 });
+    scState.rings.push({ x: sx + 12, y: sy, r: 8, max: 32, t: 0, dur: 0.25, col: '255,212,72' });
+    scState.projs.push({ kind: 'gada', x: sx + 10, y: sy, vx: 195, vy: 0, dmg: 48, t: 0, max: 0.5 });
   } else if (w === 'chakra') {
-    scState.projs.push({ kind: 'chakra', x: sx + 8, y: sy, vx: 190, vy: 0, t: 0, max: 1.35, ret: false });
+    scState.projs.push({ kind: 'chakra', x: sx + 8, y: sy, vx: 190, vy: 0, dmg: 29, hitOut: false, hitIn: false, t: 0, max: 1.4, ret: false });
   } else if (w === 'katar') {
-    scState.projs.push({ kind: 'katar', x: sx + 8, y: sy - 3, vx: 250, vy: -8, t: 0, max: 0.45 });
-    scState.projs.push({ kind: 'katar', x: sx + 8, y: sy + 3, vx: 250, vy: 8, t: 0, max: 0.45 });
+    scState.projs.push({ kind: 'katar', x: sx + 8, y: sy - 3, vx: 260, vy: -6, dmg: 28, t: 0, max: 0.45 });
+    scState.projs.push({ kind: 'katar', x: sx + 8, y: sy + 3, vx: 260, vy: 6, dmg: 28, t: 0, max: 0.45 });
   } else if (w === 'mortar') {
-    scState.projs.push({ kind: 'mortar', x: sx + 8, y: sy - 3, vx: 112, vy: -82, grav: 165, t: 0, max: 1.25 });
+    scState.projs.push({ kind: 'mortar', x: sx + 8, y: sy - 4, vx: 108, vy: -84, grav: 168, dmg: 80, t: 0, max: 1.35 });
   } else if (w === 'dragonfire') {
-    for (let i = 0; i < 2; i++) scState.projs.push({ kind: 'flame', x: sx + 8, y: sy + (Math.random() - 0.5) * 4, vx: 145 + Math.random() * 40, vy: (Math.random() - 0.5) * 32, t: 0, max: 0.48 + Math.random() * 0.15 });
+    for (let i = 0; i < 2; i++) scState.projs.push({ kind: 'flame', x: sx + 8, y: sy + (Math.random() - 0.5) * 4, vx: 165 + Math.random() * 45, vy: (Math.random() - 0.5) * 28, dmg: 9, t: 0, max: 0.52 });
   } else if (w === 'stinger') {
-    scState.projs.push({ kind: 'stinger', x: sx + 8, y: sy + (Math.random() - 0.5) * 3, vx: 265, vy: (Math.random() - 0.5) * 14, t: 0, max: 0.5 });
+    scState.projs.push({ kind: 'stinger', x: sx + 8, y: sy + (Math.random() - 0.5) * 3, vx: 265, vy: (Math.random() - 0.5) * 10, dmg: 21, t: 0, max: 0.5 });
   } else if (w === 'warbow') {
-    scState.projs.push({ kind: 'warbow', x: sx + 8, y: sy - 3, vx: 255, vy: -4, t: 0, max: 0.52 });
-    scState.projs.push({ kind: 'warbow', x: sx + 8, y: sy + 3, vx: 255, vy: 4, t: 0, max: 0.52 });
+    scState.projs.push({ kind: 'warbow', x: sx + 8, y: sy - 3, vx: 255, vy: -3, dmg: 22, t: 0, max: 0.52 });
+    scState.projs.push({ kind: 'warbow', x: sx + 8, y: sy + 3, vx: 255, vy: 3, dmg: 22, t: 0, max: 0.52 });
   } else if (w === 'horncannon') {
-    scState.projs.push({ kind: 'horncannon', x: sx + 8, y: sy + (Math.random() - 0.5) * 3, vx: 260, vy: (Math.random() - 0.5) * 10, t: 0, max: 0.45 });
+    scState.projs.push({ kind: 'horncannon', x: sx + 8, y: sy + (Math.random() - 0.5) * 3, vx: 265, vy: (Math.random() - 0.5) * 8, dmg: 26, t: 0, max: 0.45 });
   }
 }
 
@@ -3045,16 +3087,44 @@ export function drawHeroShowcase(c2d, w, h, heroId, color, t, dt = 1 / 60) {
   G.solids = [];
   G.time = t;
   const ah = heroOf(heroId);
-  if (scState.id !== ah.id) triggerShowcase('idle', ah.id);
+  if (scState.id !== ah.id) triggerShowcase('auto', ah.id);
   const s = SHOWCASE_H;
+  const f = SHOWCASE_FOE;
   s.hero = ah.id;
   s.skin = ah.id;
   s.color = color;
   s.weapons[0] = { key: ah.weapon, mag: 10, res: 60 };
   s.braceT = 0; s.slamming = false; s.bulwarkT = 0; s.stampedeT = 0; s.pounceT = 0; s.swoopT = 0; s.fireCD = 0; s.meleeAnim = 0;
-  s.vx = 0; s.facing = 1; s.aim = -0.06 + Math.sin(t * 1.1) * 0.04; s.crouch = false;
+  s.vx = 0; s.facing = 1; s.aim = -0.04; s.crouch = false;
 
-  let hx = -36;
+  scState.age += dt;
+  scState.subT -= dt;
+  if (scState.age >= scState.dur) {
+    if (scState.kind === 'auto') {
+      scState.age = 0;
+      scState.subT = 0;
+      scState.projs = [];
+      scState.rings = [];
+      resetShowcaseFoe();
+    } else {
+      triggerShowcase('auto', ah.id);
+    }
+  }
+  const activeMode = scState.kind === 'auto' ? (scState.age < 2.0 ? 'weapon' : 'ability') : scState.kind;
+  const phaseAge = scState.kind === 'auto' ? (scState.age < 2.0 ? scState.age : scState.age - 2.0) : scState.age;
+  if (scState.kind === 'auto' && scState.phase !== activeMode) {
+    scState.phase = activeMode;
+    scState.subT = 0;
+    scState.abilityFired = false;
+    scState.foeHitFlag = false;
+    scState.fx = 42;
+    scState.fy = 0;
+    scState.fvx = 0;
+    scState.fvy = 0;
+    f.hp = 120;
+  }
+
+  let hx = -54;
   let hy = 0;
   let onGround = ah.moveType !== 'fly';
   let jetting = ah.moveType === 'fly';
@@ -3062,84 +3132,138 @@ export function drawHeroShowcase(c2d, w, h, heroId, color, t, dt = 1 / 60) {
   let walk = 0;
   let lean = Math.sin(t * 1.3) * 0.02;
 
-  if (scState.kind !== 'idle') {
-    scState.age += dt;
-    scState.subT -= dt;
-    if (scState.age >= scState.dur) scState.kind = 'idle';
-  }
-  if (scState.kind === 'weapon') {
-    const rate = ah.id === 'dragon' ? 0.05 : ah.id === 'elephant' ? 0.9 : ah.id === 'bear' ? 1.4 : ah.id === 'scorpion' || ah.id === 'rhino' ? 0.25 : 0.42;
-    if (scState.subT <= 0 && scState.age < scState.dur - 0.1) {
+  if (activeMode === 'weapon') {
+    const rate = ah.id === 'dragon' ? 0.06 : ah.id === 'elephant' ? 0.9 : ah.id === 'bear' ? 1.5 : ah.id === 'scorpion' || ah.id === 'rhino' ? 0.3 : 0.48;
+    if (scState.subT <= 0 && phaseAge < 1.55) {
       scState.subT = rate;
-      spawnShowcaseWeaponShot(ah, hx + 18, hy - 26);
+      spawnShowcaseWeaponShot(ah, hx + 16, hy - 26);
     }
     s.fireCD = scState.subT > 0 ? 0.08 : 0;
-    if (ah.id === 'langur' && scState.age < 0.22) { s.meleeAnim = 0.14; lean = 0.15; }
-  } else if (scState.kind === 'ability') {
-    const u = scState.age;
+    if (ah.id === 'langur' && phaseAge < 0.28) { s.meleeAnim = 0.14; lean = 0.12; }
+    if (ah.moveType === 'fly') hy = -12 + Math.sin(t * 3) * 3;
+  } else if (activeMode === 'ability') {
+    const u = phaseAge;
     if (ah.id === 'langur') {
-      if (u < 0.55) {
-        const k = Math.sin((u / 0.55) * Math.PI);
-        hy = -k * 36;
+      if (u < 0.65) {
+        const k = Math.sin((u / 0.65) * Math.PI);
+        hx = -54 + (u / 0.65) * 66;
+        hy = -k * 44;
         onGround = false;
         s.slamming = true;
-      } else if (!scState.rings.length) {
-        scState.rings.push({ x: hx, y: 0, r: 10, max: 66, t: 0, dur: 0.45, col: '255,212,72' });
-        for (let i = 0; i < 6; i++) scState.dust.push({ x: hx + (i - 2.5) * 8, y: -2, vx: (i - 2.5) * 48, vy: -22 - Math.random() * 20, t: 0, max: 0.5, col: '215,190,145' });
+      } else {
+        hx = 12;
+        if (!scState.abilityFired) {
+          scState.abilityFired = true;
+          scState.rings.push({ x: hx, y: 0, r: 8, max: 66, t: 0, dur: 0.45, col: '255,212,72' });
+          for (let i = 0; i < 6; i++) scState.dust.push({ x: hx + (i - 2.5) * 8, y: -2, vx: (i - 2.5) * 48, vy: -22 - Math.random() * 20, t: 0, max: 0.45, col: '215,190,145' });
+          hurtShowcaseFoe(48, 130, -145, 'SLAM -48', '#ffd25a');
+        }
       }
     } else if (ah.id === 'bear') {
       s.braceT = 1;
       s.crouch = true;
-      if (scState.subT <= 0) {
-        scState.subT = 0.3;
-        scState.dust.push({ x: hx + 24, y: -22 + (Math.random() - 0.5) * 14, vx: 35, vy: -30, t: 0, max: 0.28, col: '255,212,90' });
+      scState.foeFireT -= dt;
+      if (scState.foeFireT <= 0 && u < 1.8) {
+        scState.foeFireT = 0.28;
+        scState.projs.push({ kind: 'foe', x: scState.fx - 12, y: scState.fy - 25, vx: -250, vy: (Math.random() - 0.5) * 14, t: 0, max: 0.6 });
       }
     } else if (ah.id === 'tiger') {
       s.pounceT = 1;
       onGround = false;
-      const p = Math.min(1, u / 0.7);
-      hx = -40 + Math.sin(p * Math.PI) * 62;
-      hy = -Math.sin(p * Math.PI) * 14;
+      const p = Math.min(1, u / 0.48);
+      hx = -54 + p * 84;
+      hy = -Math.sin(p * Math.PI) * 16;
       lean = 0.24;
-      if (u > 0.25 && u < 0.32 && !scState.rings.length) scState.rings.push({ x: hx + 20, y: hy - 22, r: 8, max: 46, t: 0, dur: 0.35, col: '255,160,60' });
+      if (p > 0.7 && !scState.abilityFired) {
+        scState.abilityFired = true;
+        scState.rings.push({ x: scState.fx, y: -22, r: 8, max: 44, t: 0, dur: 0.35, col: '255,160,60' });
+        hurtShowcaseFoe(34, 95, -90, 'POUNCE -34', '#ffaa44');
+      }
     } else if (ah.id === 'elephant') {
       s.stampedeT = 1;
-      const p = Math.min(1, u / 1.35);
-      hx = -48 + Math.sin(p * Math.PI) * 68;
-      walk = u * 16;
+      const p = Math.min(1, u / 0.9);
+      hx = -58 + p * 78;
+      walk = u * 18;
       s.vx = 280;
       lean = 0.14;
-      if (Math.random() < 0.4) scState.dust.push({ x: hx - 8, y: -2, vx: -40 - Math.random() * 30, vy: -25, t: 0, max: 0.55, col: '200,180,145' });
-      if (p > 0.45 && p < 0.52 && !scState.rings.length) scState.rings.push({ x: hx + 22, y: -18, r: 10, max: 48, t: 0, dur: 0.4, col: '235,180,75' });
+      if (p < 0.95 && Math.random() < 0.45) scState.dust.push({ x: hx - 8, y: -2, vx: -40 - Math.random() * 30, vy: -22, t: 0, max: 0.5, col: '200,180,145' });
+      if (p > 0.72 && !scState.abilityFired) {
+        scState.abilityFired = true;
+        scState.rings.push({ x: scState.fx, y: -18, r: 10, max: 48, t: 0, dur: 0.4, col: '235,180,75' });
+        hurtShowcaseFoe(78, 175, -120, 'WALL SLAM -78', '#ffd25a');
+      }
     } else if (ah.id === 'dragon') {
       s.swoopT = 1;
       onGround = false;
       jetting = true;
       thrust = 1;
-      hy = -10 - Math.sin(Math.min(1, u / 1.2) * Math.PI) * 20;
-      if (Math.random() < 0.65) scState.dust.push({ x: hx + (Math.random() - 0.5) * 34, y: hy - 20 + (Math.random() - 0.5) * 22, vx: (Math.random() - 0.5) * 70, vy: -35 - Math.random() * 25, t: 0, max: 0.45, col: '255,115,40' });
-    } else if (ah.id === 'scorpion' && scState.trap) {
+      const p = Math.min(1, u / 0.9);
+      hx = -52 + Math.sin(p * Math.PI * 0.5) * 68;
+      hy = -18 - Math.sin(p * Math.PI) * 14;
+      if (Math.random() < 0.65) scState.dust.push({ x: hx + (Math.random() - 0.5) * 34, y: hy - 20 + (Math.random() - 0.5) * 22, vx: (Math.random() - 0.5) * 70, vy: -35 - Math.random() * 25, t: 0, max: 0.4, col: '255,115,40' });
+      if (p > 0.6 && !scState.abilityFired) {
+        scState.abilityFired = true;
+        scState.rings.push({ x: hx + 12, y: hy - 18, r: 10, max: 66, t: 0, dur: 0.45, col: '255,115,40' });
+        f.burnT = 2.0;
+        hurtShowcaseFoe(40, 80, -90, 'IGNITE -40', '#ff7b3b');
+      }
+    } else if (ah.id === 'scorpion') {
+      if (!scState.trap) scState.trap = { x: 18, y: 0, t: 0, popped: false };
       scState.trap.t += dt;
-      if (!scState.trap.popped && scState.trap.t > 0.45) {
+      if (scState.trap.t < 0.55) scState.fx = 42 - scState.trap.t * 36;
+      if (!scState.trap.popped && scState.trap.t >= 0.55) {
         scState.trap.popped = true;
-        scState.rings.push({ x: scState.trap.x, y: -8, r: 8, max: 46, t: 0, dur: 0.5, col: '124,255,74' });
-        for (let i = 0; i < 14; i++) scState.dust.push({ x: scState.trap.x + (Math.random() - 0.5) * 34, y: -8 - Math.random() * 24, vx: (Math.random() - 0.5) * 26, vy: -14 - Math.random() * 14, t: 0, max: 1.35, col: '124,255,74' });
+        f.slowT = 1.4;
+        f.venomT = 1.8;
+        scState.rings.push({ x: scState.trap.x, y: -8, r: 8, max: 48, t: 0, dur: 0.5, col: '124,255,74' });
+        for (let i = 0; i < 14; i++) scState.dust.push({ x: scState.trap.x + (Math.random() - 0.5) * 36, y: -8 - Math.random() * 26, vx: (Math.random() - 0.5) * 26, vy: -14 - Math.random() * 14, t: 0, max: 1.4, col: '124,255,74' });
+        hurtShowcaseFoe(16, 15, -40, 'SNARE SLOWED', '#7cff4a');
       }
     } else if (ah.id === 'centaur') {
-      hy = -Math.sin(Math.min(1, u / 0.55) * Math.PI) * 8;
+      hy = -Math.sin(Math.min(1, u / 0.5) * Math.PI) * 8;
       walk = u * 10;
       s.fireCD = 0.05;
+      if (!scState.abilityFired) {
+        scState.abilityFired = true;
+        scState.rings.push({ x: hx, y: -22, r: 8, max: 34, t: 0, dur: 0.55, col: '125,255,154' });
+        addShowcasePop(hx, -52, '+20 HP', '#7dff9a');
+        for (let i = 0; i < 3; i++) scState.rings.push({ x: hx + 16 + i * 24, y: -24, r: 10, max: 44 + i * 16, t: -i * 0.12, dur: 0.55, col: '255,222,110' });
+        f.dazzleT = 1.6;
+        hurtShowcaseFoe(14, 55, -55, 'DAZZLED!', '#ffe885');
+      }
     } else if (ah.id === 'rhino') {
       s.bulwarkT = 1;
-      const p = Math.min(1, u / 1.4);
-      hx = -44 + Math.sin(p * Math.PI) * 58;
+      const p = Math.min(1, u / 0.9);
+      hx = -54 + p * 68;
       walk = u * 14;
       s.vx = 240;
-      if (p > 0.4 && p < 0.48 && !scState.rings.length) scState.rings.push({ x: hx + 22, y: -20, r: 8, max: 44, t: 0, dur: 0.35, col: '235,172,72' });
+      scState.foeFireT -= dt;
+      if (scState.foeFireT <= 0 && p < 0.65) {
+        scState.foeFireT = 0.25;
+        scState.projs.push({ kind: 'foe', x: scState.fx - 12, y: scState.fy - 25, vx: -250, vy: 0, t: 0, max: 0.5 });
+      }
+      if (p > 0.72 && !scState.abilityFired) {
+        scState.abilityFired = true;
+        scState.rings.push({ x: scState.fx, y: -20, r: 8, max: 44, t: 0, dur: 0.35, col: '235,172,72' });
+        hurtShowcaseFoe(44, 150, -100, 'BASH -44', '#ffd27a');
+      }
     }
-  } else if (ah.moveType === 'fly') {
-    hy = -10 + Math.sin(t * 2.4) * 3;
   }
+
+  // Update Enemy physics against sandstone wall on right
+  scState.fvy += 420 * dt;
+  scState.fx += scState.fvx * dt;
+  scState.fy += scState.fvy * dt;
+  scState.fvx *= 1 - Math.min(1, dt * 6);
+  if (scState.fy >= 0) { scState.fy = 0; scState.fvy = 0; }
+  if (scState.fx > 64) { scState.fx = 64; scState.fvx = -Math.abs(scState.fvx) * 0.3; }
+  if (f.burnT > 0) { f.burnT = Math.max(0, f.burnT - dt); if (Math.random() < 0.45) scState.dust.push({ x: scState.fx + (Math.random() - 0.5) * 14, y: scState.fy - 18, vx: 0, vy: -35, t: 0, max: 0.32, col: '255,120,40' }); }
+  if (f.venomT > 0) f.venomT = Math.max(0, f.venomT - dt);
+  if (f.dazzleT > 0) f.dazzleT = Math.max(0, f.dazzleT - dt);
+  f.x = scState.fx - f.w / 2;
+  f.y = scState.fy - f.h;
+  f.onGround = scState.fy >= -0.5;
+  f.aim = f.dazzleT > 0 ? Math.PI - 0.8 + Math.sin(t * 14) * 0.5 : Math.PI + 0.04;
 
   s.x = hx - s.w / 2;
   s.y = hy - s.h;
@@ -3149,29 +3273,69 @@ export function drawHeroShowcase(c2d, w, h, heroId, color, t, dt = 1 / 60) {
   s.walk = walk;
   s.lean = lean;
 
+  // Render full arena backdrop inside card
   ctx.clearRect(0, 0, w, h);
-  const sc = Math.min(w / 185, h / 112);
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#2a223a');
+  sky.addColorStop(0.48, '#7a4432');
+  sky.addColorStop(0.84, '#d98a4a');
+  sky.addColorStop(1, '#5a3a24');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+
+  const sc = Math.min(w / 188, h / 114);
   ctx.save();
-  ctx.translate(w * 0.45, h * 0.72);
+  ctx.translate(w * 0.46, h * 0.74);
   ctx.scale(sc, sc);
 
-  // Sandstone combat pedestal across the showcase stage
-  const pg = ctx.createLinearGradient(0, 0, 0, 22);
+  // Distant sandstone temple arch & pillar silhouette behind arena
+  ctx.fillStyle = 'rgba(40, 24, 22, 0.42)';
+  ctx.fillRect(-84, -80, 26, 80);
+  ctx.fillRect(-20, -72, 18, 72);
+  ctx.fillRect(68, -96, 36, 96);
+  ctx.beginPath(); ctx.arc(-44, -44, 24, Math.PI, 0); ctx.lineTo(-20, 0); ctx.lineTo(-68, 0); ctx.closePath(); ctx.fill();
+
+  // Warm torch flame on temple pillar
+  const flH = 10 + Math.sin(t * 9) * 2;
+  ctx.globalCompositeOperation = 'lighter';
+  glow('255,170,65', -11, -54, 42, 0.32);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#ffd25a';
+  ctx.beginPath(); ctx.moveTo(-11, -54 - flH); ctx.quadraticCurveTo(-6, -54, -11, -50); ctx.quadraticCurveTo(-16, -54, -11, -54 - flH); ctx.fill();
+
+  // Sandstone combat floor & right fortress wall
+  const pg = ctx.createLinearGradient(0, 0, 0, 24);
   pg.addColorStop(0, '#c8a675');
   pg.addColorStop(0.35, '#8f6c40');
   pg.addColorStop(1, '#4b3620');
   ctx.fillStyle = pg;
-  rr(-78, 0, 176, 18, 4);
+  rr(-96, 0, 198, 28, 3);
   ctx.fill();
   ctx.strokeStyle = '#241c14';
   ctx.lineWidth = 1.6;
   ctx.stroke();
 
+  const wg = ctx.createLinearGradient(76, 0, 102, 0);
+  wg.addColorStop(0, '#9c784a');
+  wg.addColorStop(1, '#5e4428');
+  ctx.fillStyle = wg;
+  rr(76, -84, 26, 86, 3);
+  ctx.fill();
+  ctx.stroke();
+
   ctx.globalCompositeOperation = 'lighter';
-  glow('255,175,85', hx, hy - 18, 42, 0.24);
+  glow('255,175,85', hx, hy - 18, 42, 0.22);
   ctx.globalCompositeOperation = 'source-over';
 
   drawSoldier(s);
+  drawSoldier(f);
+
+  // Overhead Enemy health bar in stage coords
+  const bw = 24;
+  ctx.fillStyle = 'rgba(0,0,0,0.65)';
+  ctx.fillRect(scState.fx - bw / 2, scState.fy - f.h - 14, bw, 3.5);
+  ctx.fillStyle = '#e8564a';
+  ctx.fillRect(scState.fx - bw / 2, scState.fy - f.h - 14, bw * (f.hp / f.maxHp), 3.5);
 
   if (scState.trap && !scState.trap.popped) {
     ctx.save();
@@ -3179,15 +3343,9 @@ export function drawHeroShowcase(c2d, w, h, heroId, color, t, dt = 1 / 60) {
     ctx.fillStyle = '#4d385e';
     ctx.strokeStyle = '#141216';
     ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(0, 0, 8, Math.PI, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, 8, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#7cff4a';
-    ctx.beginPath();
-    ctx.arc(0, -3, 2.5, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -3, 2.5, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
@@ -3199,9 +3357,7 @@ export function drawHeroShowcase(c2d, w, h, heroId, color, t, dt = 1 / 60) {
     const k = 1 - p.t / p.max;
     if (k <= 0) { scState.dust.splice(i, 1); continue; }
     ctx.fillStyle = `rgba(${p.col},${k * 0.72})`;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, 4 + (1 - k) * 6, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(p.x, p.y, 4 + (1 - k) * 6, 0, Math.PI * 2); ctx.fill();
   }
 
   for (let i = scState.rings.length - 1; i >= 0; i--) {
@@ -3212,9 +3368,7 @@ export function drawHeroShowcase(c2d, w, h, heroId, color, t, dt = 1 / 60) {
     if (k >= 1) { scState.rings.splice(i, 1); continue; }
     ctx.strokeStyle = `rgba(${r.col},${(1 - k) * 0.85})`;
     ctx.lineWidth = 3 * (1 - k) + 1;
-    ctx.beginPath();
-    ctx.arc(r.x, r.y, r.r + (r.max - r.r) * k, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.beginPath(); ctx.arc(r.x, r.y, r.r + (r.max - r.r) * k, 0, Math.PI * 2); ctx.stroke();
   }
 
   for (let i = scState.projs.length - 1; i >= 0; i--) {
@@ -3223,44 +3377,86 @@ export function drawHeroShowcase(c2d, w, h, heroId, color, t, dt = 1 / 60) {
     if (p.grav) p.vy += p.grav * dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
-    if (p.kind === 'chakra' && !p.ret && p.t >= 0.55) { p.ret = true; p.vx = -p.vx; }
-    if (p.kind === 'mortar' && p.y >= 0) {
-      scState.rings.push({ x: p.x, y: 0, r: 6, max: 38, t: 0, dur: 0.4, col: '255,140,45' });
-      for (let j = 0; j < 7; j++) scState.dust.push({ x: p.x, y: -2, vx: (Math.random() - 0.5) * 90, vy: -30 - Math.random() * 45, t: 0, max: 0.45, col: '255,165,65' });
+    if (p.kind === 'foe' && p.x <= hx + 14) {
+      scState.rings.push({ x: hx + 14, y: p.y, r: 3, max: 14, t: 0, dur: 0.22, col: '255,212,90' });
+      addShowcasePop(hx + 10, -48, 'BLOCKED', '#ffd25a');
       scState.projs.splice(i, 1);
       continue;
     }
-    if (p.t >= p.max) { scState.projs.splice(i, 1); continue; }
+    if (p.kind === 'chakra') {
+      if (!p.hitOut && !p.ret && p.x >= scState.fx - 8) { p.hitOut = true; hurtShowcaseFoe(p.dmg, 40, -35, `-${p.dmg}`); }
+      if (!p.ret && p.x >= 72) { p.ret = true; p.vx = -p.vx; scState.rings.push({ x: 74, y: p.y, r: 4, max: 18, t: 0, dur: 0.25, col: '255,220,90' }); }
+      if (p.ret && !p.hitIn && p.x <= scState.fx + 8) { p.hitIn = true; hurtShowcaseFoe(p.dmg, -20, -35, `-${p.dmg}`); }
+      if (p.ret && p.x <= hx + 6) { scState.projs.splice(i, 1); continue; }
+    } else if (p.kind === 'mortar' && (p.y >= 0 || p.x >= scState.fx - 8)) {
+      scState.rings.push({ x: p.x, y: -4, r: 8, max: 42, t: 0, dur: 0.4, col: '255,140,45' });
+      for (let j = 0; j < 7; j++) scState.dust.push({ x: p.x, y: -4, vx: (Math.random() - 0.5) * 90, vy: -30 - Math.random() * 45, t: 0, max: 0.45, col: '255,165,65' });
+      hurtShowcaseFoe(p.dmg, 110, -135, `-${p.dmg}`, '#ff944d');
+      scState.projs.splice(i, 1);
+      continue;
+    } else if (p.kind !== 'mortar' && p.kind !== 'foe' && p.x >= scState.fx - 8 && p.x <= scState.fx + 14) {
+      if (p.kind === 'flame') {
+        f.burnT = 2.0;
+        if (Math.random() < 0.22) hurtShowcaseFoe(9, 12, -10, 'BURN', '#ff7b3b');
+      } else if (p.kind === 'stinger') {
+        f.venomT = 2.0;
+        hurtShowcaseFoe(p.dmg, 24, -20, `-${p.dmg} VENOM`, '#7cff4a');
+        scState.projs.splice(i, 1);
+        continue;
+      } else {
+        hurtShowcaseFoe(p.dmg, 48, -35, `-${p.dmg}`);
+        scState.projs.splice(i, 1);
+        continue;
+      }
+    }
+    if (p.t >= p.max || p.x > 76) { scState.projs.splice(i, 1); continue; }
     if (p.kind === 'flame') {
       const k = 1 - p.t / p.max;
       ctx.fillStyle = `rgba(255,${Math.round(90 + 130 * k)},30,${k * 0.8})`;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 4 + (1 - k) * 9, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(p.x, p.y, 4 + (1 - k) * 9, 0, Math.PI * 2); ctx.fill();
     } else if (p.kind === 'chakra') {
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(t * 22);
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(t * 22);
       const im = IMG.gun_chakra;
       if (im && !im.stub && im.width) ctx.drawImage(im, -10, -10, 20, 20);
       ctx.restore();
     } else if (p.kind === 'stinger') {
-      ctx.strokeStyle = '#7cff4a';
-      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = '#7cff4a'; ctx.lineWidth = 2.4;
       ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - 14, p.y); ctx.stroke();
+    } else if (p.kind === 'foe') {
+      ctx.strokeStyle = '#ff6b5a'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + 12, p.y); ctx.stroke();
     } else if (p.kind === 'warbow' || p.kind === 'katar' || p.kind === 'gada' || p.kind === 'horncannon') {
       ctx.strokeStyle = p.kind === 'horncannon' ? '#f0b868' : '#ffe278';
       ctx.lineWidth = p.kind === 'gada' ? 4 : 2.6;
       ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - (p.kind === 'gada' ? 18 : 15), p.y); ctx.stroke();
     } else if (p.kind === 'mortar') {
-      ctx.fillStyle = '#c88224';
-      ctx.strokeStyle = '#141216';
-      ctx.lineWidth = 1.4;
+      ctx.fillStyle = '#c88224'; ctx.strokeStyle = '#141216'; ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
   }
 
+  for (let i = scState.pops.length - 1; i >= 0; i--) {
+    const p = scState.pops[i];
+    p.t += dt;
+    if (p.t >= p.max) { scState.pops.splice(i, 1); continue; }
+    ctx.globalAlpha = 1 - p.t / p.max;
+    text(p.text, p.x, p.y - p.t * 24, 9.5, p.col, 'center', 800, true);
+    ctx.globalAlpha = 1;
+  }
+
   ctx.restore();
+
+  // Top-left live gameplay banner inside canvas
+  const wName = WEAPONS[ah.weapon].name.toUpperCase();
+  const abName = ah.ability.name.toUpperCase();
+  const tag = activeMode === 'weapon' ? `WEAPON DEMO: ${wName}` : `ABILITY DEMO: ${abName}`;
+  ctx.fillStyle = 'rgba(14, 18, 22, 0.72)';
+  rr(10, 10, Math.min(w - 20, tag.length * 7.5 + 22), 24, 7);
+  ctx.fill();
+  ctx.fillStyle = activeMode === 'weapon' ? '#7dff9a' : '#ffd25a';
+  ctx.beginPath(); ctx.arc(22, 22, 4, 0, Math.PI * 2); ctx.fill();
+  text(tag, 32, 22.5, 11.5, '#ffffff', 'left', 800, false);
+
   ctx = prev;
   G.solids = prevSolids;
   G.time = prevTime;
