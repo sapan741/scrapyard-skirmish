@@ -173,31 +173,8 @@ function selectHero(id) {
   saveSettings();
   Snd.init();
   Snd.sample(`hero-${h.id}`, 0.9);
-  renderLobbyHeroes();
   renderChars();
   refreshLobby();
-}
-
-function renderLobbyHeroes() {
-  const box = $('lobby-heroes');
-  if (!box) return;
-  const cur = heroOf(settings.hero || settings.skin).id;
-  if (!box.children.length) {
-    const cards = BUILT_HEROES.map((id) => {
-      const h = HEROES[id];
-      return `<button type="button" class="hero-card" data-hero="${h.id}"><canvas width="72" height="72"></canvas><span><b>${escapeHtml(h.name)}</b><small>${escapeHtml(h.role)}</small></span></button>`;
-    }).join('');
-    const soonCount = HERO_ORDER.length - BUILT_HEROES.length;
-    box.innerHTML = cards + (soonCount > 0 ? `<span class="hero-soon">+${soonCount} warriors soon</span>` : '');
-  }
-  for (const el of box.querySelectorAll('.hero-card')) {
-    const id = el.dataset.hero;
-    el.classList.toggle('on', id === cur);
-    paintHeroHead(el.querySelector('canvas'), id);
-  }
-  const h = HEROES[cur];
-  const info = $('hero-info');
-  if (info && h) info.textContent = h.summary;
 }
 
 // ---------- lobby ----------
@@ -205,7 +182,6 @@ function refreshLobby() {
   const P = profile();
   const h = heroOf(settings.hero || settings.skin);
   setMenuSkin(h.id);
-  renderLobbyHeroes();
   $('train-badge').classList.toggle('hidden', !!P.trained);
   const L = levelInfo();
   $('pc-name').textContent = settings.name || 'Player';
@@ -552,13 +528,6 @@ export function initUI(opts) {
     saveSettings();
   });
   setMenuSkin(settings.hero || settings.skin);
-  const lobbyHeroes = $('lobby-heroes');
-  if (lobbyHeroes) {
-    lobbyHeroes.addEventListener('click', (e) => {
-      const b = e.target.closest('button[data-hero]');
-      if (b) selectHero(b.dataset.hero);
-    });
-  }
   const charRoster = $('char-roster');
   if (charRoster) {
     charRoster.addEventListener('click', (e) => {
