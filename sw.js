@@ -1,5 +1,5 @@
 // Bump CACHE on every release so clients pick up new files.
-const CACHE = 'scrapyard-v3.45.0';
+const CACHE = 'scrapyard-v3.46.0';
 const ASSETS = [
   './',
   './index.html',
@@ -62,6 +62,9 @@ const ASSETS = [
   './assets/sprites/guns/shotgun.png',
   './assets/sprites/guns/smg.png',
   './assets/sprites/guns/sniper.png',
+  './assets/sprites/guns/gada.png',
+  './assets/sprites/guns/chakra.png',
+  './assets/sprites/guns/trishul.png',
   './assets/sprites/fx/flame.png',
   './assets/maps/map-0.jpg',
   './assets/maps/map-1.jpg',
@@ -163,6 +166,22 @@ const ASSETS = [
   './assets/sprites/chars/ranger/head_focus.png',
   './assets/sprites/chars/ranger/head_hurt.png',
   './assets/sprites/chars/ranger/leg.png',
+  './assets/sprites/chars/langur/arm.png',
+  './assets/sprites/chars/langur/body_front.png',
+  './assets/sprites/chars/langur/hand.png',
+  './assets/sprites/chars/langur/head.png',
+  './assets/sprites/chars/langur/head_focus.png',
+  './assets/sprites/chars/langur/head_hurt.png',
+  './assets/sprites/chars/langur/leg.png',
+  './assets/sprites/chars/langur/tail.png',
+  './assets/sprites/chars/bear/arm.png',
+  './assets/sprites/chars/bear/body_front.png',
+  './assets/sprites/chars/bear/hand.png',
+  './assets/sprites/chars/bear/head.png',
+  './assets/sprites/chars/bear/head_focus.png',
+  './assets/sprites/chars/bear/head_hurt.png',
+  './assets/sprites/chars/bear/leg.png',
+  './assets/sprites/chars/bear/tail.png',
 ];
 
 self.addEventListener('install', (e) => {

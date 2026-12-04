@@ -1,4 +1,4 @@
-export const VERSION = '3.45.0';
+export const VERSION = '3.46.0';
 
 export const PHYS = {
   GRAV: 1375,
@@ -52,6 +52,9 @@ export const WEAPONS = {
   rocket: { name: 'Rocket', dmg: 150, botMult: 0.6, direct: 2, splash: 115, rate: 1.1, mag: 1, reserve: 5, spread: 0.01, speed: 1050, life: 2.2, auto: false, reload: 2.0, autoReload: true, len: 32, kick: 120, rank: 5, pref: 450, range: 1300, snd: 'rocket', color: '#55613f', shake: 2, proj: 'rocket', zoom: 2.2 },
   flamer: { name: 'Flamer', dmg: 5, rate: 0.035, mag: 120, reserve: 120, spread: 0.16, speed: 520, life: 0.42, auto: true, reload: 2.0, len: 34, kick: 4, rank: 2, pref: 130, range: 240, snd: 'flame', color: '#a0532d', shake: 0.3, proj: 'flame', zoom: 1.1 },
   rail: { name: 'Railgun', dmg: 70, headMult: 1.6, rate: 0.95, mag: 4, reserve: 12, spread: 0, auto: false, reload: 2.0, len: 34, kick: 100, rank: 4, pref: 600, range: 1700, snd: 'rail', color: '#2f6f86', shake: 2.5, hitscan: true, zoom: 1.5 },
+  gada: { name: 'Iron Gada', dmg: 54, closeDmg: 95, rate: 0.46, mag: 8, reserve: -1, spread: 0.015, speed: 1080, life: 0.37, auto: false, reload: 0.85, len: 34, kick: 0, rank: 4, pref: 170, range: 365, snd: 'gada', color: '#f5c242', shake: 3.0, proj: 'gada', zoom: 1.15 },
+  chakra: { name: 'War Chakra', dmg: 29, rate: 0.42, mag: 6, reserve: 36, spread: 0.02, speed: 1120, life: 1.38, auto: false, reload: 1.35, len: 18, kick: 14, rank: 4, pref: 335, range: 760, snd: 'chakra', color: '#f4c242', shake: 1.6, proj: 'chakra', zoom: 1.45 },
+  trishul: { name: 'Wind Trishul', dmg: 85, botMult: 0.68, headMult: 1.6, rate: 0.9, mag: 4, reserve: 16, spread: 0.008, speed: 2100, life: 0.7, auto: false, reload: 1.8, len: 34, kick: 62, rank: 4, pref: 520, range: 1200, snd: 'trishul', color: '#9ab0c4', shake: 2.8, proj: 'trishul', zoom: 1.9 },
 };
 
 export const NADES = {
@@ -76,8 +79,64 @@ export const GUN_VIEW = {
   drop: 6,
   scale: 0.8,
   // how far the barrel sits above the hand, per gun, so shots leave the drawn muzzle
-  lift: { pistol: 3.8, smg: 3.8, assault: 2.7, akm: 2.6, shotgun: 2.6, sniper: 2.9, rocket: 4.7, flamer: 1.1, rail: 3 },
+  lift: { pistol: 3.8, smg: 3.8, assault: 2.7, akm: 2.6, shotgun: 2.6, sniper: 2.9, rocket: 4.7, flamer: 1.1, rail: 3, chakra: 0, trishul: 0, gada: 0 },
 };
+
+// Character roster: stats, movement physics mode, signature weapon, ability, passive, and body rig.
+export const MOVE_TYPES = {
+  fly: { name: 'Fly', jetScale: 1.0, fuelUseScale: 1.0, jumpV: 0, glideFall: 0, chargeMult: 1 },
+  glide: { name: 'Glide', jetScale: 0.70, fuelUseScale: 0.9, jumpV: 0, glideFall: 230, chargeMult: 1 },
+  high_leap: { name: 'High Leap', jetScale: 0.92, fuelUseScale: 0.68, jumpV: 660, leapCost: 6, glideFall: 0, chargeMult: 1 },
+  hover: { name: 'Hover', jetScale: 0.90, fuelUseScale: 0.80, jumpV: 0, glideFall: 0, hoverDamp: 1.25, chargeMult: 1 },
+  ground_charge: { name: 'Ground Charge', jetScale: 0.65, fuelUseScale: 1.0, jumpV: 360, glideFall: 0, chargeMult: 1.45 },
+};
+
+export const HEROES = {
+  langur: {
+    id: 'langur',
+    name: 'Langur',
+    role: 'Agile Skirmisher',
+    built: true,
+    hp: 102,
+    speed: 240,
+    fuel: 72,
+    fuelRegen: 1.25,
+    moveType: 'high_leap',
+    weapon: 'gada',
+    ability: { id: 'vault_slam', name: 'Vault Slam', cd: 8, dmg: 55, radius: 115, launch: 490, pop: 240 },
+    passive: { id: 'acrobat', name: 'Acrobat', wallFuel: 22, wallCD: 1.2 },
+    rig: { scale: 0.97, bodyW: 1.0, tail: 'prehensile', jet: 'compact' },
+    palette: { primary: '#c7b698', accent: '#c93f2b', trim: '#e09a24' },
+    summary: 'High Leap | Iron Gada | Vault Slam (8s)',
+  },
+  bear: {
+    id: 'bear',
+    name: 'Bear',
+    role: 'Anchor Tank',
+    built: true,
+    hp: 138,
+    speed: 178,
+    fuel: 82,
+    fuelRegen: 1.02,
+    moveType: 'hover',
+    weapon: 'chakra',
+    ability: { id: 'earthen_brace', name: 'Earthen Brace', cd: 11, dur: 3.2, dr: 0.40 },
+    passive: { id: 'ironpelt', name: 'Ironpelt', splashDR: 0.12, knockMult: 0.5 },
+    rig: { scale: 1.08, bodyW: 1.18, tail: 'stub', jet: 'heavy' },
+    palette: { primary: '#55484c', accent: '#c46224', trim: '#d88c3e' },
+    summary: 'Hover Tank | War Chakra | Earthen Brace (11s)',
+  },
+  tiger: { id: 'tiger', name: 'Tiger', role: 'Close Assassin', built: false, hp: 95, speed: 235, fuel: 90, moveType: 'fly', weapon: 'assault', summary: 'Coming soon' },
+  elephant: { id: 'elephant', name: 'Elephant', role: 'Heavy Bruiser', built: false, hp: 140, speed: 185, fuel: 55, moveType: 'ground_charge', weapon: 'rocket', summary: 'Coming soon' },
+  dragon: { id: 'dragon', name: 'Dragon', role: 'Aerial Pyromancer', built: false, hp: 90, speed: 215, fuel: 150, moveType: 'fly', weapon: 'flamer', summary: 'Coming soon' },
+  scorpion: { id: 'scorpion', name: 'Scorpion King', role: 'Venom Warlord', built: false, hp: 100, speed: 220, fuel: 75, moveType: 'glide', weapon: 'smg', summary: 'Coming soon' },
+  centaur: { id: 'centaur', name: 'Centaur Warlord', role: 'Nomad Support', built: false, hp: 110, speed: 225, fuel: 105, moveType: 'glide', weapon: 'trishul', summary: 'Coming soon' },
+  rhino: { id: 'rhino', name: 'Rhino', role: 'Armoured Charger', built: false, hp: 135, speed: 180, fuel: 60, moveType: 'ground_charge', weapon: 'akm', summary: 'Coming soon' },
+};
+
+export const HERO_ORDER = ['langur', 'bear', 'tiger', 'elephant', 'dragon', 'scorpion', 'centaur', 'rhino'];
+export const BUILT_HEROES = HERO_ORDER.filter((id) => HEROES[id].built);
+export const heroOf = (id) => HEROES[id] || HEROES[BUILT_HEROES[0]];
 
 // Melee: an instant jab that kills any enemy in reach in one hit.
 // lunge: forward speed the punch throws the body to; dash: how long that speed is held
