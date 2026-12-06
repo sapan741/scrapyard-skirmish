@@ -16,7 +16,7 @@ let current = 'loading';
 let settings = null;
 let onPlay = null;
 let onTrain = null;
-const PRIVACY_URL = 'https://sapan741.github.io/scrapyard-skirmish/privacy.html';
+const PRIVACY_URL = 'https://vanveer.in/privacy.html';
 let saveSettings = () => {};
 let activeTab = 'rifles';
 let viewHeroId = 'langur';
