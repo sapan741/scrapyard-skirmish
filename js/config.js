@@ -1,4 +1,4 @@
-export const VERSION = '3.60.0';
+export const VERSION = '3.61.0';
 
 export const PHYS = {
   GRAV: 1375,
@@ -92,7 +92,7 @@ export const GUN_VIEW = {
 export const MOVE_TYPES = {
   fly: { name: 'Fly', jetScale: 1.0, fuelUseScale: 1.0, jumpV: 0, glideFall: 0, chargeMult: 1 },
   glide: { name: 'Glide', jetScale: 0.70, fuelUseScale: 0.9, jumpV: 0, glideFall: 230, chargeMult: 1 },
-  high_leap: { name: 'High Leap', jetScale: 0.92, fuelUseScale: 0.68, jumpV: 660, leapCost: 6, glideFall: 0, chargeMult: 1 },
+  high_leap: { name: 'High Leap', jetScale: 0.92, fuelUseScale: 0.68, jumpV: 520, leapCost: 6, glideFall: 0, chargeMult: 1 },
   hover: { name: 'Hover', jetScale: 0.90, fuelUseScale: 0.80, jumpV: 0, glideFall: 0, hoverDamp: 1.25, chargeMult: 1 },
   ground_charge: { name: 'Ground Charge', jetScale: 0.65, fuelUseScale: 1.0, jumpV: 360, glideFall: 0, chargeMult: 1.45 },
 };
