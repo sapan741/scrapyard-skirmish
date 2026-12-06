@@ -1,55 +1,55 @@
-# Google Play store listing: Thrust Squad
+# Google Play store listing: Vanveer
 
 Copy each field into Play Console exactly as written. Character limits are noted.
 
 ## App details
 
 **App name** (30 max)
-Thrust Squad
+Vanveer
 
 **Short description** (80 max)
-Jetpack arena shooter. Fly, fight and outgun bots in fast 2D battles.
+2D jetpack arena shooter with 8 animal warriors. Battle bots or friends online!
 
 **Full description** (4000 max)
-Strap on a jetpack and fight across five maps with an Indian feel: a village with a giant banyan tree, a jungle kingdom with a treehouse and a cliff palace, a grand stepwell, a golden city by the sea, and a mountain of caves with a two-tier waterfall.
+Strap on a jetpack and take flight as one of eight unique animal warriors across five vibrant arenas: a village with a giant banyan tree, a jungle kingdom with a cliff palace, a grand stepwell, a golden city by the sea, and a mountain of caves with a two-tier waterfall.
 
-Thrust Squad is a fast 2D arena shooter built for one-thumb movement and one-thumb aiming. Fly, crouch, take cover, throw grenades and outplay smart bots that hunt for weapons and fight back.
+Vanveer is a fast 2D jetpack arena shooter built for responsive dual-stick mobile play. Fly, leap, hover, or charge into battle, swap weapons on the fly, throw grenades, and outplay smart bots or challenge friends in private online rooms.
+
+EIGHT ANIMAL WARRIORS
+- Langur (High Leap | Iron Gada | Vault Slam)
+- Bear (Hover Tank | War Chakra | Earthen Brace)
+- Tiger (Fly Assassin | Katar Claws | Pounce Dash)
+- Elephant (Ground Charge | Bronze Mortar | Tusk Stampede)
+- Dragon (True Flyer | Dragonfire | Cinder Swoop)
+- Scorpion King (Glide Trickster | Venom Stinger | Pincer Snare)
+- Centaur Warlord (Glide Nomad | Nomad War-Bow | War-Horn Flash)
+- Rhino (Armoured Charger | Horn Cannon | Bulwark Rush)
 
 GAME MODES
-- Quick Play: you against waves of bots, from one bot with a pistol up to six well-armed ones.
-- Team Battle: 2 vs 2, Red against Blue.
-- Survival: endless waves that get tougher every round. How long can you last?
+- Quick Play: battle through 5 escalating waves of bots across five arenas.
+- Online with Friends: create or join private multiplayer rooms with a room code.
+- Training: learn movement, jetpack flight, shooting, and abilities at your own pace.
 
 WEAPONS AND GEAR
-- 8 weapons: pistol, SMG, assault rifle, shotgun, scoped sniper rifle, rocket launcher, flamethrower and railgun
-- Frag grenades, proximity mines and gas grenades
-- Melee strikes that shove enemies away
-- Jetpack with gimballed thrusters and limited fuel
-- Health and ammo pickups across the map
+- Signature warrior weapons plus classic firearms: pistol, SMG, assault rifle, AKM, shotgun, scoped sniper rifle, rocket launcher, and flamethrower
+- Frag grenades, proximity mines, and gas grenades
+- Melee strikes and weapon pickups across the map
+- Jetpack flight with fuel management and health pickups
 
-PROGRESSION
-- Level up through 16 ranks
-- Earn coins from kills, wins and survival waves
-- Unlock weapons in the Armory and choose your starting loadout
-- A free 20-tier battle pass with coins, new soldier colours and weapon unlocks
-- Daily free reward
-- Career stats: kills, deaths, K/D, accuracy and best streak
+PROGRESSION AND CONTROLS
+- Level up through 16 ranks and unlock warriors and weapons in the Armory
+- Daily free rewards and career stats (kills, deaths, K/D, accuracy, best streak)
+- Optional cloud save with Google Sign-In to sync progress across devices
+- Customisable dual-stick touch controls: move, resize, fade, swap, or invert sticks
+- Haptic feedback and procedural sound effects
 
-MADE FOR PHONES
-- Dual-stick touch controls with icon buttons
-- Fully customisable layout: move, resize and fade every control
-- Swap or invert the sticks
-- Slow, Normal and Fast game speeds
-- Haptic feedback, stereo sound effects and a lightweight download
-- Works offline
-
-No ads. No real-money purchases. No account needed.
+Play offline against bots or online with friends. No ads. No real-money purchases.
 
 **App category:** Game > Action
-**Tags (pick up to 5 in Play Console):** Action, Shooter, Arcade, Offline, Casual
+**Tags (pick up to 5 in Play Console):** Action, Shooter, Arcade, Multiplayer, Offline
 **Contact email:** saxenasapan9@gmail.com
-**Website:** https://sapan741.github.io/scrapyard-skirmish/
-**Privacy policy URL:** https://sapan741.github.io/scrapyard-skirmish/privacy.html
+**Website:** https://vanveer.in/
+**Privacy policy URL:** https://vanveer.in/privacy.html
 
 ## Graphics (files in this folder)
 
@@ -57,7 +57,7 @@ No ads. No real-money purchases. No account needed.
 | --- | --- | --- |
 | App icon | ../icons/icon-512.png | 512 x 512 PNG |
 | Feature graphic | feature-graphic-1024x500.png | 1024 x 500 PNG |
-| Phone screenshots | screenshot-1 to screenshot-5 (.png) | 2 to 8 images, 16:9 landscape, 1920 x 1080 |
+| Phone screenshots | `screenshot-1-lobby.png`, `screenshot-2-warriors.png`, `screenshot-3-combat.png`, `screenshot-4-armory.png`, `screenshot-5-arena.png` | 2 to 8 images, 16:9 landscape, 1920 x 1080 |
 
 ## App content answers
 
@@ -67,17 +67,22 @@ No ads. No real-money purchases. No account needed.
 
 **Content rating questionnaire (IARC):**
 - Category: Game
-- Violence: Yes. Cartoon or fantasy violence against human-like characters. No blood, no gore, no realistic depiction.
+- Violence: Yes. Cartoon or fantasy violence against animal-warrior characters. No realistic gore.
 - Sexual content, profanity, drugs, alcohol, tobacco, gambling: No
-- Users can interact or exchange content: No
+- Users can interact or exchange content: Online gameplay is available in private rooms via room codes (no public matchmaking, voice chat, or open text chat). Answer accurately based on Play Console's multiplayer wording.
 - Shares user location: No
 - Digital purchases: No
 Expected result: around PEGI 7 to 12, Teen-equivalent elsewhere.
 
 **Data safety:**
-- Does your app collect or share any of the required user data types? No
-- Is all of the user data collected by your app encrypted in transit? Not applicable (no data collected)
-- Do you provide a way for users to request that their data is deleted? Not applicable; all progress is stored only on the device and can be reset in Settings
+- Does your app collect or share any of the required user data types? **Yes** (collected for app functionality, cloud saves, crash/feedback reports, and anonymous analytics; not sold or used for advertising).
+- Is all of the user data collected by your app encrypted in transit? **Yes** (HTTPS / TLS and secure WebSockets).
+- Do you provide a way for users to request that their data is deleted? **Yes** — in-app via *Settings → Delete account and data*, and by email (`saxenasapan9@gmail.com`), documented at `https://vanveer.in/privacy.html`.
+- Data types to declare:
+  - **Personal info → User IDs:** Collected (Firebase Authentication anonymous ID / Google account ID). Purpose: App functionality, Account management.
+  - **Personal info → Name & Email address:** Collected (optional, only if the user chooses *Sign in with Google* for cross-device cloud save). Purpose: App functionality, Account management.
+  - **App activity → App interactions:** Collected (Firebase Analytics session/retention events and game progress/stats in Cloud Firestore). Purpose: Analytics, App functionality.
+  - **App info and performance → Crash logs & Diagnostics:** Collected (automatic error/crash reports and user feedback with game version and device/screen info in Firestore). Purpose: Analytics, App functionality.
 
 **Government apps, financial features, health:** No to all.
 

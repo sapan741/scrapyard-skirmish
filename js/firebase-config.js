@@ -7,4 +7,5 @@ export const FIREBASE_CONFIG = {
   storageBucket: 'scrapyard-skirmish.firebasestorage.app',
   messagingSenderId: '687157857945',
   appId: '1:687157857945:web:1f2a4c64d90e1dc37ef208',
+  measurementId: 'G-3NMG1RQ60S',
 };
