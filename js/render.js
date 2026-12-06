@@ -3108,6 +3108,11 @@ export function drawHeroShowcase(c2d, w, h, heroId, color, t, dt = 1 / 60) {
   s.skin = ah.id;
   s.color = color;
   s.weapons[0] = { key: ah.weapon, mag: 10, res: 60 };
+  // the sparring partner is always a different warrior, so the two never look the same
+  const foeId = ah.id === 'rhino' ? 'bear' : 'rhino';
+  f.hero = foeId;
+  f.skin = foeId;
+  f.weapons[0].key = HEROES[foeId].weapon;
   s.braceT = 0; s.slamming = false; s.bulwarkT = 0; s.stampedeT = 0; s.pounceT = 0; s.swoopT = 0; s.fireCD = 0; s.meleeAnim = 0;
   s.vx = 0; s.facing = 1; s.aim = -0.04; s.crouch = false;
 
