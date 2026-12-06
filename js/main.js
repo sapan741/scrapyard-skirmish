@@ -145,10 +145,11 @@ G.hooks.onEnd = (res) => {
     deaths: you.deaths,
   });
   const reward = applyMatch(res);
+  cupAfterMatch(res, you);
   $('end-title').textContent = res.winner;
   let sub = `${res.map}`;
   if (res.mode === 'tdm') sub += `  -  Red ${res.teamScore.A} : ${res.teamScore.B} Blue`;
-  if (res.mode === 'surv') sub += `  -  Score ${res.score}  -  Best ${Math.max(res.best, profile().survBest)}`;
+  if (res.mode === 'surv') sub += `  -  Score ${res.score}${G.speedBonus ? ` (speed bonus +${G.speedBonus})` : ''}  -  Best ${Math.max(res.best, profile().survBest)}`;
   $('end-sub').textContent = sub;
   renderRewards(reward);
   const rows = res.rows.map((r, i) => `
@@ -178,6 +179,28 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && G.state === 'play' && !G.paused && !G.net) setPaused(true);
   if (document.hidden) touchProfile();
 });
+
+// Vanveer Cup: a Quick Play score that beats the player's best goes to the leaderboard.
+// If sending fails (offline), it is retried when the game next starts.
+function sendCup() {
+  const P = profile();
+  if (!P.cupBest || P.cupBest <= P.cupSent || !Cloud.cupOpen()) return Promise.resolve(false);
+  return Cloud.submitCup({ name: settings.name || 'Player', batch: P.batch === '-' ? '' : P.batch, best: P.cupBest, kills: P.cupKills })
+    .then((ok) => { if (ok) { P.cupSent = P.cupBest; saveLocal(); } return ok; });
+}
+function cupAfterMatch(res, you) {
+  const line = $('end-cup');
+  line.textContent = '';
+  if (online || res.mode !== 'surv' || !Cloud.cupOpen()) return;
+  const P = profile();
+  const best = res.score > P.cupBest;
+  if (best) { P.cupBest = res.score; P.cupKills = you.kills; saveLocal(); }
+  line.textContent = best ? `Vanveer Cup: new best ${P.cupBest}` : `Vanveer Cup: your best is ${P.cupBest}`;
+  (best ? sendCup() : Promise.resolve(true))
+    .then(() => Cloud.cupRank(P.cupBest))
+    .then((rank) => { if (rank) line.textContent += `  -  rank #${rank}`; });
+}
+setTimeout(sendCup, 8000);
 
 // Visits and time played. A new visit starts after 30 minutes away. Time counts only while the
 // game is on screen; it is kept on the device every 15 seconds and sent with the next cloud save.

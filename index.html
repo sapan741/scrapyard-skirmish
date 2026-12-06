@@ -60,6 +60,7 @@
       </div>
       <div class="side right">
         <button class="tile" id="daily-tile" type="button"><canvas id="tile-crate"></canvas><span id="daily-label">Free reward</span><em id="daily-badge" class="badge">FREE</em></button>
+        <button class="tile" type="button" id="cup-tile"><span class="tile-q tile-cup" id="cup-rank">Cup</span><span>Vanveer Cup</span></button>
         <button class="tile" type="button" id="help-btn"><span class="tile-q">?</span><span>Training</span><em id="train-badge" class="badge hidden">NEW</em></button>
       </div>
     </div>
@@ -271,6 +272,19 @@
     </form>
   </div>
 
+  <div id="cup" class="help-pop hidden" role="dialog" aria-label="Vanveer Cup">
+    <div class="panel cup-panel">
+      <h3>Vanveer Cup</h3>
+      <p class="fb-note">Play Quick Play. Your best score counts: 100 per kill, 150 per headshot, points for every wave and a speed bonus for clearing fast. Open until 13 December. The top 8 fight a live final at the reunion.</p>
+      <ol class="cup-list" id="cup-list"></ol>
+      <p class="cup-you" id="cup-you"></p>
+      <div class="acct-row">
+        <button id="cup-play" class="act buy" type="button">Play Quick Play</button>
+        <button id="cup-close" class="act done" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
   <div id="mappick" class="help-pop hidden" role="dialog" aria-label="Choose a map">
     <div class="panel map-panel">
       <h3>Choose a map</h3>
@@ -296,6 +310,7 @@
     <div class="panel">
       <h2 id="end-title">Match over</h2>
       <p id="end-sub" class="sub"></p>
+      <p id="end-cup" class="end-cup"></p>
       <div id="end-rewards" class="rewards"></div>
       <div class="table-wrap"><table id="end-table"></table></div>
       <div class="actions">

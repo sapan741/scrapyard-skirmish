@@ -45,7 +45,7 @@ export const editorState = () => editor;
 export function showScreen(id) {
   current = id;
   for (const s of SCREENS) $(s).classList.toggle('hidden', s !== id);
-  if (id === 'menu') refreshLobby();
+  if (id === 'menu') { refreshLobby(); refreshCupTile(); }
   if (id === 'armory') renderArmory();
   if (id === 'characters') { viewHeroId = heroOf(settings.hero || settings.skin).id; triggerShowcase('idle', viewHeroId); renderCharacters(); }
   if (id === 'profile') renderProfile();
@@ -457,6 +457,16 @@ export function initUI(opts) {
     Snd.init();
     askName(() => showScreen('online'));
   }, true);
+  cupApi = opts.cloud || null;
+  $('cup-tile').addEventListener('click', () => { Snd.init(); Snd.play('ui', 0.8); openCup(); });
+  $('cup-close').addEventListener('click', () => { Snd.play('ui', 0.8); $('cup').classList.add('hidden'); });
+  $('cup-play').addEventListener('click', () => {
+    Snd.play('ui', 0.8);
+    $('cup').classList.add('hidden');
+    settings.mode = 'surv';
+    saveSettings();
+    askName(openMapPick);
+  });
   $('join-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const name = $('join-name').value.replace(/[^\w .-]/g, '').trim().slice(0, 12);
@@ -813,6 +823,32 @@ function drawMapThumb(cv, m) {
   g.fillStyle = '#5fdcf0';
   for (const p of m.pads || []) g.fillRect(p.x, p.y - 10, p.w, 10);
   g.restore();
+}
+
+// ---------- Vanveer Cup ----------
+let cupApi = null;
+function refreshCupTile() {
+  const el = $('cup-rank');
+  if (!el || !cupApi) return;
+  const best = profile().cupBest;
+  if (!best) { el.textContent = 'Cup'; return; }
+  cupApi.cupRank(best).then((r) => { if (r) el.textContent = `#${r}`; });
+}
+async function openCup() {
+  $('cup').classList.remove('hidden');
+  const list = $('cup-list');
+  list.innerHTML = '<li class="msg">Loading the leaderboard...</li>';
+  $('cup-you').textContent = '';
+  const top = cupApi ? await cupApi.cupTop(20) : null;
+  if (!top) { list.innerHTML = '<li class="msg">The leaderboard needs an internet connection. Try again in a moment.</li>'; return; }
+  if (!top.length) { list.innerHTML = '<li class="msg">No scores yet. Play Quick Play and take the top spot.</li>'; return; }
+  list.innerHTML = '<li class="head"><span>#</span><span>Player</span><span>Batch</span><span class="r">Kills</span><span class="r">Score</span></li>'
+    + top.map((e, i) => `<li class="${e.you ? 'you' : ''}"><span class="rk">${i + 1}</span><span>${escapeHtml(e.name)}${e.you ? ' (you)' : ''}</span><span>${escapeHtml(e.batch || '')}</span><span class="r">${e.kills | 0}</span><span class="r"><b>${e.best | 0}</b></span></li>`).join('');
+  const P = profile();
+  if (P.cupBest && !top.some((e) => e.you)) {
+    const r = await cupApi.cupRank(P.cupBest);
+    $('cup-you').textContent = `Your best: ${P.cupBest}${r ? `, rank #${r}` : ''}. Beat the top 20 to appear here.`;
+  } else if (!P.cupBest) $('cup-you').textContent = 'You have no Cup score yet.';
 }
 
 // First match: ask for a name and school batch once (players who already set a name keep it).

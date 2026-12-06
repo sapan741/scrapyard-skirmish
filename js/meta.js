@@ -49,6 +49,10 @@ const DEFAULT = {
   playSec: 0,
   device: '',
   src: '',
+  // Vanveer Cup: best Quick Play score and the score last accepted by the leaderboard
+  cupBest: 0,
+  cupKills: 0,
+  cupSent: 0,
   savedAt: 0,
 };
 
