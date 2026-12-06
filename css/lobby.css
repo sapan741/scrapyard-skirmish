@@ -35,12 +35,15 @@
 
 /* ---------- loading ---------- */
 .loading { align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 40%, rgba(12, 22, 28, 0.25), rgba(4, 8, 12, 0.8)); }
-.load-inner { width: min(560px, 90vw); text-align: center; }
+.load-inner { width: min(680px, 90vw); text-align: center; }
+.loading .logo { margin-bottom: 14px !important; }
 .loading .logo { margin: 0 0 24px; }
 .loading .logo .l1, .loading .logo .l2 { font-size: clamp(40px, 8vw, 76px); }
-.load-track { position: relative; height: 72px; }
+.load-lineup { display: block; width: 100%; height: auto; margin: 0 auto 18px; filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.55)); animation: lineup-in 0.6s ease-out both; }
+@keyframes lineup-in { from { opacity: 0; transform: translateY(14px); } }
+@media (prefers-reduced-motion: reduce) { .load-lineup { animation: none; } }
 #load-hero { position: absolute; left: 0; top: 0; width: 64px; height: 56px; }
-.load-bar { position: absolute; left: 0; right: 0; bottom: 4px; height: 14px; border-radius: 8px; background: rgba(30, 38, 42, 0.7); box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.6); overflow: hidden; }
+.load-bar { position: relative; height: 14px; border-radius: 8px; background: rgba(30, 38, 42, 0.7); box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.6); overflow: hidden; }
 .load-bar i { display: block; height: 100%; width: 0; background: repeating-linear-gradient(-45deg, var(--amber) 0 9px, #f09a12 9px 18px); }
 .load-tip { margin: 14px 0 0; color: var(--mist); font-size: 18px; min-height: 1.4em; }
 

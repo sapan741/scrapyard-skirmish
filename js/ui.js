@@ -140,9 +140,6 @@ export function tickUI(t) {
   } else if (current === 'profile') {
     const f = fit($('profile-hero'));
     if (f) drawHero(f.g, f.w, f.h, settings.color, t);
-  } else if (current === 'loading') {
-    const f = fit($('load-hero'));
-    if (f) drawHero(f.g, f.w, f.h, settings.color, t * 1.5);
   }
 }
 
@@ -386,7 +383,6 @@ export function runLoading(steps, done) {
   const total = steps.length;
   $('load-tip').textContent = TIPS[(Math.random() * TIPS.length) | 0];
   const fill = $('load-fill');
-  const heroEl = $('load-hero');
   const next = () => {
     if (i < total) {
       let r = null;
@@ -397,8 +393,6 @@ export function runLoading(steps, done) {
     const elapsed = performance.now() - start;
     const k = Math.min(i / total, elapsed / 1400);
     fill.style.width = `${Math.round(k * 100)}%`;
-    const track = heroEl.parentElement.getBoundingClientRect().width;
-    heroEl.style.transform = `translateX(${Math.max(0, k * track - 32)}px)`;
     if (k >= 1) { setTimeout(done, 150); return; }
     setTimeout(next, 30);
   };
