@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Vanveer players</title>
+  <style>
+    :root { --bg: #0c1610; --panel: #14231a; --line: #24382a; --text: #e9e4d6; --dim: #93a597; --gold: #f2b632; --red: #ff8b6b; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    header { display: flex; align-items: center; gap: 16px; padding: 14px 20px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 2; }
+    header h1 { margin: 0; font-size: 20px; letter-spacing: 0.04em; }
+    header .sp { flex: 1; }
+    button { font: inherit; color: var(--bg); background: var(--gold); border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer; font-weight: 600; }
+    button.ghost { background: transparent; color: var(--dim); border: 1px solid var(--line); }
+    main { padding: 16px 20px 40px; }
+    .msg { color: var(--dim); margin: 40px auto; max-width: 520px; text-align: center; }
+    .msg.err { color: var(--red); }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+    .card b { display: block; font-size: 26px; color: var(--gold); font-variant-numeric: tabular-nums; }
+    .card span { color: var(--dim); font-size: 13px; }
+    .tools { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 10px; color: var(--dim); }
+    .tools input[type=search] { background: var(--panel); border: 1px solid var(--line); color: var(--text); border-radius: 8px; padding: 7px 10px; font: inherit; min-width: 220px; }
+    .wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+    table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+    th { color: var(--dim); font-weight: 600; font-size: 13px; cursor: pointer; user-select: none; background: var(--panel); position: sticky; top: 0; }
+    th.num, td.num { text-align: right; }
+    th.on { color: var(--gold); }
+    tr.today td:first-child { box-shadow: inset 3px 0 0 var(--gold); }
+    td.muted { color: var(--dim); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Vanveer players</h1>
+    <span class="sp"></span>
+    <span id="who" class="muted"></span>
+    <button id="refresh" class="ghost" hidden>Refresh</button>
+    <button id="signin">Sign in with Google</button>
+  </header>
+  <main>
+    <p id="msg" class="msg">Sign in with the owner's Google account to see player stats.</p>
+    <section id="data" hidden>
+      <div class="cards" id="cards"></div>
+      <div class="tools">
+        <input type="search" id="q" placeholder="Search name or batch">
+        <label><input type="checkbox" id="all"> Include devices that never finished a match</label>
+        <span id="count"></span>
+      </div>
+      <div class="wrap"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div>
+    </section>
+  </main>
+  <script type="module">
+    import { FIREBASE_CONFIG } from './js/firebase-config.js';
+    const SDK = 'https://www.gstatic.com/firebasejs/10.12.2';
+    const [{ initializeApp }, A, F] = await Promise.all([
+      import(`${SDK}/firebase-app.js`), import(`${SDK}/firebase-auth.js`), import(`${SDK}/firebase-firestore.js`),
+    ]);
+    const app = initializeApp(FIREBASE_CONFIG, 'admin');
+    const auth = A.getAuth(app);
+    const db = F.getFirestore(app);
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    let players = [];
+    let sortKey = 'lastSeen';
+    let sortDir = -1;
+    const COLS = [
+      ['name', 'Name'], ['batch', 'Batch'], ['mins', 'Minutes played', 'num'], ['visits', 'Visits', 'num'],
+      ['matches', 'Matches', 'num'], ['wins', 'Wins', 'num'], ['kills', 'Kills', 'num'], ['level', 'XP', 'num'],
+      ['device', 'Device'], ['src', 'Came from'], ['firstSeen', 'First seen'], ['lastSeen', 'Last seen'],
+    ];
+
+    const fmtDate = (t) => t ? new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+    const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+    // the automated test runs all wrote one identical save
+    const isTestBot = (p) => p.matches === 12 && p.kills === 63 && p.xp === 520;
+
+    async function load() {
+      $('msg').hidden = false;
+      $('msg').className = 'msg';
+      $('msg').textContent = 'Loading players...';
+      try {
+        const snap = await F.getDocs(F.collection(db, 'players'));
+        players = snap.docs.map((d) => {
+          const v = d.data(); const p = v.profile || {};
+          const updated = v.updated && v.updated.toMillis ? v.updated.toMillis() : 0;
+          return {
+            id: d.id, name: v.name || 'Player', batch: p.batch === '-' ? '' : (p.batch || ''),
+            mins: Math.round((p.playSec || 0) / 60), visits: p.visits || 0,
+            matches: p.matches || 0, wins: p.wins || 0, kills: p.kills || 0, level: p.xp || 0, xp: p.xp || 0,
+            device: p.device || '', src: p.src || '', firstSeen: p.firstSeen || 0,
+            lastSeen: Math.max(p.lastSeen || 0, updated), test: isTestBot(p),
+          };
+        });
+        $('msg').hidden = true;
+        $('data').hidden = false;
+        render();
+      } catch (e) {
+        $('msg').className = 'msg err';
+        $('msg').textContent = e && e.code === 'permission-denied'
+          ? 'This Google account is not allowed to read player stats.'
+          : `Could not load players: ${e && (e.code || e.message)}`;
+        $('data').hidden = true;
+      }
+    }
+
+    function render() {
+      const all = $('all').checked;
+      const q = $('q').value.trim().toLowerCase();
+      const today = startOfToday();
+      const real = players.filter((p) => !p.test);
+      const played = real.filter((p) => p.matches > 0 || p.mins > 0);
+      const named = real.filter((p) => p.name !== 'Player');
+      const totalMins = real.reduce((a, p) => a + p.mins, 0);
+      const withTime = real.filter((p) => p.mins > 0);
+      const cards = [
+        [played.length, 'Players who played'],
+        [named.length, 'Gave their name'],
+        [real.filter((p) => p.lastSeen >= today).length, 'Active today'],
+        [real.filter((p) => p.visits >= 2).length, 'Came back (2+ visits)'],
+        [totalMins, 'Total minutes played'],
+        [withTime.length ? Math.round(totalMins / withTime.length) : 0, 'Average minutes per player'],
+        [real.reduce((a, p) => a + p.matches, 0), 'Matches played'],
+      ];
+      $('cards').innerHTML = cards.map(([n, l]) => `<div class="card"><b>${n}</b><span>${l}</span></div>`).join('');
+
+      let list = (all ? real : played).filter((p) => !q || p.name.toLowerCase().includes(q) || String(p.batch).includes(q));
+      list.sort((a, b) => {
+        const x = a[sortKey]; const y = b[sortKey];
+        return (typeof x === 'string' ? x.localeCompare(y) : x - y) * sortDir;
+      });
+      $('count').textContent = `${list.length} shown`;
+      $('head').innerHTML = `<tr>${COLS.map(([k, l, c]) => `<th data-k="${k}" class="${c || ''} ${k === sortKey ? 'on' : ''}">${l}${k === sortKey ? (sortDir > 0 ? ' (low first)' : '') : ''}</th>`).join('')}</tr>`;
+      $('rows').innerHTML = list.map((p) => `<tr class="${p.lastSeen >= today ? 'today' : ''}">
+        <td>${esc(p.name)}</td><td>${esc(p.batch)}</td><td class="num">${p.mins}</td><td class="num">${p.visits}</td>
+        <td class="num">${p.matches}</td><td class="num">${p.wins}</td><td class="num">${p.kills}</td><td class="num">${p.xp}</td>
+        <td class="muted">${esc(p.device)}</td><td class="muted">${esc(p.src)}</td>
+        <td class="muted">${fmtDate(p.firstSeen)}</td><td>${fmtDate(p.lastSeen)}</td></tr>`).join('');
+    }
+
+    $('head').addEventListener('click', (e) => {
+      const k = e.target.closest('th') && e.target.closest('th').dataset.k;
+      if (!k) return;
+      if (k === sortKey) sortDir = -sortDir; else { sortKey = k; sortDir = ['name', 'batch', 'device', 'src'].includes(k) ? 1 : -1; }
+      render();
+    });
+    $('q').addEventListener('input', render);
+    $('all').addEventListener('change', render);
+    $('refresh').addEventListener('click', load);
+    $('signin').addEventListener('click', async () => {
+      if (auth.currentUser) { await A.signOut(auth); return; }
+      try { await A.signInWithPopup(auth, new A.GoogleAuthProvider()); } catch (e) {
+        if (e && e.code !== 'auth/popup-closed-by-user') { $('msg').className = 'msg err'; $('msg').textContent = `Sign-in failed: ${e.code || e.message}`; }
+      }
+    });
+    A.onAuthStateChanged(auth, (u) => {
+      const signedIn = !!(u && !u.isAnonymous);
+      $('signin').textContent = signedIn ? 'Sign out' : 'Sign in with Google';
+      $('signin').className = signedIn ? 'ghost' : '';
+      $('refresh').hidden = !signedIn;
+      $('who').textContent = signedIn ? u.email : '';
+      if (signedIn) load();
+      else { $('data').hidden = true; $('msg').hidden = false; $('msg').className = 'msg'; $('msg').textContent = "Sign in with the owner's Google account to see player stats."; }
+    });
+  </script>
+</body>
+</html>

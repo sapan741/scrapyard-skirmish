@@ -377,6 +377,13 @@
 .map-card b { font-size: 18px; }
 .map-train[hidden] { display: none; }
 .fb-panel { width: min(520px, 100%); }
+.join-panel { width: min(420px, 100%); }
+.join-panel h3 { margin: 0 0 6px; }
+.join-field { display: block; margin: 0 0 10px; }
+.join-field span { display: block; font-size: 14px; opacity: 0.85; margin-bottom: 4px; }
+.join-field input, .join-field select { width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.3); background: rgba(10,20,30,0.6); color: #fff; font: inherit; font-size: 18px; }
+.join-field input:focus, .join-field select:focus { outline: none; border-color: var(--amber); }
+.join-err { margin: -4px 0 10px; color: #ff9a7a; font-size: 14px; }
 .fb-panel h3 { margin: 0 0 6px; }
 .fb-note { margin: 0 0 10px; font-size: 14px; opacity: 0.85; }
 #fb-text { width: 100%; box-sizing: border-box; resize: vertical; min-height: 96px; padding: 10px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.3); background: rgba(10,20,30,0.5); color: #fff; font: inherit; font-size: 15px; margin-bottom: 10px; }

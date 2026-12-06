@@ -8,7 +8,7 @@ import { Snd } from './audio.js';
 import { drawHero, drawHeroShowcase, triggerShowcase, drawGunIcon, setMenuSkin } from './render.js';
 import { IMG, CHARS, CHAR_NAMES } from './sprites.js';
 import { DEFAULT_CONTROLS, controlLayout } from './input.js';
-import { profile, levelInfo, isUnlocked, unlock, equip, PRICES, CATEGORIES, weaponStats, dailyReady, claimDaily, resetProgress, PASS, passInfo, claimTier, claimAllTiers } from './meta.js';
+import { profile, levelInfo, isUnlocked, unlock, equip, PRICES, CATEGORIES, weaponStats, dailyReady, claimDaily, resetProgress, PASS, passInfo, claimTier, claimAllTiers, touchProfile } from './meta.js';
 
 const $ = (id) => document.getElementById(id);
 const SCREENS = ['loading', 'menu', 'armory', 'characters', 'pass', 'profile', 'settings', 'editor', 'online'];
@@ -449,7 +449,31 @@ export function initUI(opts) {
     refreshLobby();
     openMapPick();
   }));
-  $('battle').addEventListener('click', () => { Snd.init(); Snd.play('ui', 0.8); openMapPick(); });
+  $('battle').addEventListener('click', () => { Snd.init(); Snd.play('ui', 0.8); askName(openMapPick); });
+  // Online also needs a name: ask first, then carry on to the online screen.
+  $('online-btn').addEventListener('click', (e) => {
+    if (profile().joined) return;
+    e.stopImmediatePropagation();
+    Snd.init();
+    askName(() => showScreen('online'));
+  }, true);
+  $('join-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = $('join-name').value.replace(/[^\w .-]/g, '').trim().slice(0, 12);
+    if (name.length < 2) { $('join-err').hidden = false; $('join-name').focus(); return; }
+    settings.name = name;
+    const P = profile();
+    P.batch = $('join-batch').value;
+    P.joined = true;
+    $('pname').value = name;
+    $('pc-name').textContent = name;
+    $('join').classList.add('hidden');
+    saveSettings();
+    touchProfile();
+    Snd.play('ui', 0.8);
+    const next = joinNext; joinNext = null;
+    if (next) next();
+  });
   $('mappick-close').addEventListener('click', () => $('mappick').classList.add('hidden'));
 
   $('daily-tile').addEventListener('click', () => {
@@ -789,6 +813,18 @@ function drawMapThumb(cv, m) {
   g.fillStyle = '#5fdcf0';
   for (const p of m.pads || []) g.fillRect(p.x, p.y - 10, p.w, 10);
   g.restore();
+}
+
+// First match: ask for a name and school batch once (players who already set a name keep it).
+let joinNext = null;
+function askName(next) {
+  if (profile().joined) { next(); return; }
+  joinNext = next;
+  const n = settings.name && settings.name !== 'Player' ? settings.name : '';
+  $('join-name').value = n;
+  $('join-batch').value = profile().batch || '';
+  $('join-err').hidden = true;
+  $('join').classList.remove('hidden');
 }
 
 function openMapPick() {

@@ -40,6 +40,15 @@ const DEFAULT = {
   passClaimed: [],
   colors: [],
   trained: false,
+  // who is playing and for how long (shown on the private admin page)
+  joined: false,
+  batch: '',
+  firstSeen: 0,
+  lastSeen: 0,
+  visits: 0,
+  playSec: 0,
+  device: '',
+  src: '',
   savedAt: 0,
 };
 
@@ -69,6 +78,8 @@ export function loadProfile(data) {
 }
 export const profile = () => P;
 export const touchProfile = () => save();
+// Keep a change on this device only; it reaches the cloud with the next full save.
+export const saveLocal = () => { P.savedAt = Date.now(); store.set('profile', P); };
 
 export const xpForLevel = (lvl) => 100 + (lvl - 1) * 60;
 
