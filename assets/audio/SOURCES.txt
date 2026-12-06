@@ -1,0 +1,8 @@
+Game sound sources
+
+Guns (pistol, smg, rifle, akm, shotgun takes): "The Free Firearm Sound Library", CC0, via opengameart.org
+Rocket, mortar, railgun, hero weapons: "150 Combat Sound Effects", CC0, via opengameart.org
+  (compiled from CC0 packs by Kenney, CoMiGo, Kronbits and lentikula)
+Explosion, sniper, hero voices, war-call and the other files: generated earlier with ElevenLabs.
+
+Processing script: tools/sfx/build.py
