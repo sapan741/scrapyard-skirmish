@@ -6,3 +6,6 @@ Rocket, mortar, railgun, hero weapons: "150 Combat Sound Effects", CC0, via open
 Explosion, sniper, hero voices, war-call and the other files: generated earlier with ElevenLabs.
 
 Processing script: tools/sfx/build.py
+
+Hit, punch, pickup, health, ignite, bullet whizz, Dragonfire roar, dhol start roll, dhol kill hit and the last-minute dhol music: generated with ElevenLabs (owner's subscription), December 2026.
+Loop baking for music: tools/sfx/loopify.py

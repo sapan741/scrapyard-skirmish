@@ -91,7 +91,7 @@ function play(mode) {
   $('again').textContent = 'Play again';
   Snd.init();
   Snd.warcallDone = true;
-  Snd.brandPlay('short');
+  Snd.sample('start', 0.9); // dhol roll as the match begins
   tryFullscreen();
   clearInput();
   hideScreens();
@@ -261,6 +261,8 @@ function frame(now) {
     G.heartT = (G.heartT ?? 0) - dt;
     if (G.heartT <= 0) { Snd.play('heart', 0.9); G.heartT = 0.55 + (me.hp / me.maxHp) * 1.4; }
   } else G.heartT = 0;
+  // the last minute of a timed match switches to the faster dhol track
+  if (G.state === 'play' && G.clock > 0 && G.clock <= 60 && (G.mode === 'ffa' || G.mode === 'tdm' || G.net) && Music.want === 'battle') Music.play('final');
 
   ctx.setTransform(view.DPR, 0, 0, view.DPR, 0, 0);
   // big 4x art is drawn small: high-quality scaling keeps it crisp instead of shimmering
@@ -316,7 +318,7 @@ setNetHooks({
     Music.play('battle');
     Snd.init();
     Snd.warcallDone = true;
-    Snd.brandPlay('short');
+    Snd.sample('start', 0.9); // dhol roll as the match begins
     tryFullscreen();
     clearInput();
     hideScreens();
@@ -392,7 +394,7 @@ window.addEventListener('unhandledrejection', (e) => {
 // Browsers only allow audio after a tap: unlock on the first one and start the music then.
 // The first tap also plays the War Call; the music waits until it has rung out.
 Snd.preloadBrand();
-const firstTap = () => { Snd.init(); Snd.preloadSfx(); if (Snd.warcall()) setTimeout(() => Music.resume(), 2800); else Music.resume(); };
+const firstTap = () => { Snd.init(); Snd.preloadSfx(); Music.preload(); if (Snd.warcall()) setTimeout(() => Music.resume(), 2800); else Music.resume(); };
 document.addEventListener('pointerdown', firstTap, { passive: true });
 document.addEventListener('keydown', firstTap);
 const musicSeg = $('music-seg');

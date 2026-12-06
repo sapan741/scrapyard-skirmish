@@ -43,8 +43,17 @@ const TRACKS = {
   },
 };
 
+// A match is played without music so the weapons stand out ('battle' is silent). For the last
+// minute a recorded dhol track (ElevenLabs) loops in; if it has not loaded yet, that minute is silent too.
+const RECORDED = { final: 'assets/audio/music-final.mp3' };
+const REC_LEVEL = { final: 0.7 }; // kept low so the music sits under the gunfire
+const SILENT = new Set(['battle', 'final']);
+
 export const Music = {
   out: null,
+  bufs: {},
+  loading: {},
+  src: null,
   track: null,
   want: null,
   vol: store.get('musicVol', 0.6),
@@ -68,20 +77,54 @@ export const Music = {
     return true;
   },
 
-  // name: 'lobby' | 'battle' | null
+  // fetch and decode the recorded tracks once, after the first tap unlocks audio
+  preload() {
+    const ac = Snd.ac;
+    if (!ac || typeof fetch === 'undefined') return;
+    for (const [k, url] of Object.entries(RECORDED)) {
+      if (this.loading[k]) continue;
+      this.loading[k] = fetch(url)
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .then((raw) => (raw ? ac.decodeAudioData(raw) : null))
+        .then((b) => { if (b) this.bufs[k] = b; })
+        .catch(() => null);
+    }
+  },
+
+  stopRec() {
+    if (this.src) { try { this.src.stop(Snd.ac.currentTime + 0.6); } catch (e) { /* already stopped */ } this.src = null; }
+  },
+
+  // name: 'lobby' | 'battle' | 'final' | null
   play(name) {
     this.want = name;
     if (!this.ensure()) return;
     if (name === this.track) { this.applyLevel(); return; }
+    this.preload();
     const ac = Snd.ac;
     const t = ac.currentTime;
     this.out.gain.cancelScheduledValues(t);
     this.out.gain.setTargetAtTime(0, t, 0.25);
     clearInterval(this.timer);
+    this.stopRec();
     this.track = null;
     if (!name) return;
     setTimeout(() => {
       if (this.want !== name) return;
+      const buf = this.bufs[name];
+      if (buf) {
+        // recorded track: one looping source, faded in by applyLevel
+        this.track = name;
+        const src = ac.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        src.connect(this.out);
+        src.start();
+        this.src = src;
+        this.applyLevel();
+        return;
+      }
+      if (SILENT.has(name)) { this.track = name; return; } // no synthesised music during a match
       this.track = name;
       this.step = 0;
       this.loop = 0;
@@ -106,7 +149,8 @@ export const Music = {
   applyLevel() {
     if (!this.out || !Snd.ac) return;
     const tr = TRACKS[this.track];
-    const level = tr ? tr.level * this.vol * this.duck * 0.5 : 0;
+    const lv = this.src ? REC_LEVEL[this.track] || 0.6 : tr ? tr.level : 0;
+    const level = lv * this.vol * this.duck * 0.5;
     this.out.gain.setTargetAtTime(level, Snd.ac.currentTime, 0.4);
   },
 

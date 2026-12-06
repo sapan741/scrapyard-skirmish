@@ -94,7 +94,7 @@ export const Snd = {
   REC: {
     pistol: 0.85, smg: 0.6, rifle: 0.8, akm: 0.85, shotgun: 1, boom: 1, headshot: 0.8, death: 0.8,
     hurt: 0.6, reload: 0.6, punch: 0.85, land: 0.55, throw: 0.55,
-    sniper: 1, rocket: 0.9, mortar: 0.85, rail: 0.75,
+    sniper: 1, rocket: 0.9, mortar: 0.85, rail: 0.75, hit: 0.5, pickup: 0.6, health: 0.6, ignite: 0.5, whiz: 0.55,
     gada: 0.8, chakra: 0.7, trishul: 0.8, katar: 0.7, warbow: 0.75, stinger: 0.55, horncannon: 0.6,
   },
   // extra takes (sfx-<name>-2.mp3 ...) that rotate so rapid fire never repeats one clip
@@ -111,7 +111,7 @@ export const Snd = {
   preloadSfx() {
     if (!this.ac) return;
     const heroes = ['tiger', 'bear', 'rhino', 'dragon', 'elephant', 'langur', 'scorpion', 'centaur'].map((h) => `hero-${h}`);
-    for (const n of [...Object.keys(this.REC), ...heroes, 'kill', 'wave', 'fall', 'melee']) this.loadSfx(n);
+    for (const n of [...Object.keys(this.REC), ...heroes, 'kill', 'wave', 'fall', 'melee', 'start', 'dragonfire']) this.loadSfx(n);
     for (const [n, k] of Object.entries(this.VARIANTS)) for (let i = 2; i <= k; i++) this.loadSfx(`${n}-${i}`);
   },
   // play a recorded effect in the world: panned, darker and quieter with distance, slight pitch variation
@@ -145,6 +145,31 @@ export const Snd = {
     g.connect(dest);
     src.start();
     live.push(now + buf.duration);
+    return true;
+  },
+  // flame weapons fire every few hundredths of a second: each shot plays a short slice of the
+  // recorded roar from a random point, and the overlapping slices blend into one steady roar
+  grain(name, v, pan, far) {
+    const buf = this.sfx[name];
+    if (!buf) return false;
+    const ac = this.ac;
+    const now = ac.currentTime;
+    const live = (this.live[name] = (this.live[name] || []).filter((e) => e > now));
+    if (live.length >= 4) return true;
+    const dur = 0.16;
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    const g = ac.createGain();
+    const peak = v * 0.5 * (1 - far * 0.4);
+    g.gain.setValueAtTime(0, now);
+    g.gain.linearRampToValueAtTime(peak, now + 0.04);
+    g.gain.setValueAtTime(peak, now + dur - 0.05);
+    g.gain.linearRampToValueAtTime(0, now + dur);
+    src.connect(g);
+    g.connect(this.out(pan, 0.1 + far * 0.3));
+    src.start(now, Math.random() * Math.max(0, buf.duration - dur));
+    src.stop(now + dur + 0.01);
+    live.push(now + dur);
     return true;
   },
   async sample(name, gain = 1) {
@@ -576,6 +601,7 @@ export const Snd = {
         return;
       }
       if (this.REC[name] && this.playRec(name, v, pan, far)) return;
+      if ((name === 'flame' || name === 'dragonfire') && this.grain('dragonfire', v, pan, far)) return;
       switch (name) {
         case 'pistol': this.gun(GUNS.pistol, v, pan, far); break;
         case 'smg': this.gun(GUNS.smg, v, pan, far); break;
