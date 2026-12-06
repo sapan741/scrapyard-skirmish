@@ -96,7 +96,7 @@ export function makeSoldier(o) {
     lives: o.lives ?? Infinity,
     primary: o.primary || null,
     backup: o.backup || null, // second weapon: the gun chosen in the Armory
-    in: { mx: 0, jet: false, fire: false, crouch: false, nade: false, melee: false, reload: false, swap: false, pick: false, ability: false },
+    in: { mx: 0, jet: false, fire: false, rep: false, crouch: false, nade: false, melee: false, reload: false, swap: false, pick: false, ability: false },
     ai: o.bot ? { t: 0, target: null, vis: false, seeSince: -1, lastT: null, goalX: 0, goalY: 0, strafeT: 0, strafeDir: 1, dodgeT: 0, stuckT: 0, lastX: 0, fuelLock: false, err: 0, errT: 0, errTarget: 0, sideT: 0, sideDir: 1, mode: 'hunt', wanderT: 0 } : null,
   };
 }

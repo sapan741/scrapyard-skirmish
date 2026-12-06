@@ -320,7 +320,7 @@ function sendInput(now) {
   net.lastSend = now;
   const I = p.in;
   send({
-    t: 'in', mx: Math.round(I.mx * 100) / 100, jet: I.jet ? 1 : 0, cr: I.crouch ? 1 : 0, fire: I.fire ? 1 : 0,
+    t: 'in', mx: Math.round(I.mx * 100) / 100, jet: I.jet ? 1 : 0, cr: I.crouch ? 1 : 0, fire: I.fire ? 1 : 0, rep: I.rep ? 1 : 0,
     aim: Math.round(p.aim * 1000) / 1000, nt: NADE_TYPES.indexOf(p.nadeType),
     sw: I.swap ? 1 : 0, rl: I.reload ? 1 : 0, nd: I.nade ? 1 : 0, ml: I.melee ? 1 : 0, pk: I.pick ? 1 : 0,
   });

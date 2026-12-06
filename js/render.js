@@ -6,7 +6,7 @@ import { curW, shoulder, weaponLabel, jetNozzles, isEnemy, nadeLaunch, nadeToThr
 import { standings } from './game.js';
 import { trainingView } from './training.js';
 import { catwalk } from './factory.js';
-import { layoutButtons, sticks, STICK_R, isBtnDown, setHudButtons, mouseState, controlLayout, controls, hudBoxes } from './input.js';
+import { layoutButtons, sticks, STICK_R, aimIsFiring, isBtnDown, setHudButtons, mouseState, controlLayout, controls, hudBoxes } from './input.js';
 import { drawTerrain, solidAt } from './terrain.js';
 import { drawGunSprite, drawGunFit, GUN_ART } from './guns.js';
 import { IMG, CHARS, BOT_SKINS, tilePattern, SMOKE_FRAMES } from './sprites.js';
@@ -2544,7 +2544,8 @@ function drawStick(home, st, isAim, alpha, selected) {
     const m = Math.min(d, SR);
     if (d > 0) { kx = ox + (dx / d) * m; ky = oy + (dy / d) * m; }
   }
-  ctx.fillStyle = st ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.32)';
+  // the aim knob turns amber while the gun is firing, so the player can feel where the trigger is
+  ctx.fillStyle = st && isAim && aimIsFiring() ? 'rgba(242,169,59,0.85)' : st ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.32)';
   ctx.beginPath();
   ctx.arc(kx, ky, SR * 0.42, 0, Math.PI * 2);
   ctx.fill();
