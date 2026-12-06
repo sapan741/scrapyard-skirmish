@@ -360,6 +360,7 @@ export function startMatch(settings) {
     bot: false,
     hero: pHero.id,
     skin: pHero.id,
+    backup: settings.loadout,
     lives: G.mode === 'surv' ? MATCH.survLives : Infinity,
   });
   G.player = player;
@@ -464,7 +465,9 @@ export function startNetMatch(cfg) {
     const pHero = heroOf(h.skin);
     const s = makeSoldier({
       name: String(h.name || 'Player').slice(0, 12), color: G.mode === 'tdm' ? TEAM_COLORS[team] : color, team, bot: false, hero: pHero.id, skin: pHero.id,
-      primary: h.loadout && WEAPONS[h.loadout] && !RETIRED.includes(h.loadout) ? h.loadout : pHero.weapon,
+      // the hero's signature weapon first, the Armory gun as the second weapon
+      primary: pHero.weapon,
+      backup: h.loadout && WEAPONS[h.loadout] && !RETIRED.includes(h.loadout) ? h.loadout : null,
     });
     s.pid = h.pid;
     G.soldiers.push(s);

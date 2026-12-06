@@ -498,4 +498,6 @@
   .char-side { gap: 7px; }
   .char-choose { padding: 8px; font-size: 20px; }
 }
-}
+
+.armory-note { align-self: stretch; width: 100%; margin: 0 0 8px; text-align: center; font-size: 15px; color: var(--mist); }
+@media (max-height: 480px) { .armory-note { font-size: 13px; margin-bottom: 6px; } }
