@@ -1,11 +1,11 @@
 import { G, view, cam } from './state.js';
-import { PLAYER_COLORS, VERSION, HEROES, BUILT_HEROES } from './config.js';
+import { PLAYER_COLORS, VERSION, HEROES, BUILT_HEROES, WAVES } from './config.js';
 import { store, escapeHtml } from './util.js';
 import { Snd } from './audio.js';
 import { startMatch, update, frameTimers, updateCamera } from './game.js';
 import { bindInput, readPlayerInput, clearInput } from './input.js';
 import { setContext, renderWorld, renderHUD, renderMenuScene, drawControlsEditor } from './render.js';
-import { initUI, showScreen, hideScreens, tickUI, runLoading, renderRewards, currentScreen, editorState, ensureControls } from './ui.js';
+import { initUI, showScreen, hideScreens, tickUI, runLoading, currentScreen, editorState, ensureControls } from './ui.js';
 import { profile, applyMatch } from './meta.js';
 import { metalPattern, cratePattern, sandbagPattern, trussPattern, hazardPattern, backdrop, glowSprite, scorchSprite } from './art.js';
 import { loadMapArt } from './terrain.js';
@@ -144,21 +144,23 @@ G.hooks.onEnd = (res) => {
     kills: you.kills,
     deaths: you.deaths,
   });
-  const reward = applyMatch(res);
-  cupAfterMatch(res, you);
-  $('end-title').textContent = res.winner;
-  let sub = `${res.map}`;
-  if (res.mode === 'tdm') sub += `  -  Red ${res.teamScore.A} : ${res.teamScore.B} Blue`;
-  if (res.mode === 'surv') sub += `  -  Score ${res.score}${G.speedBonus ? ` (speed bonus +${G.speedBonus})` : ''}  -  Best ${Math.max(res.best, profile().survBest)}`;
-  $('end-sub').textContent = sub;
-  renderRewards(reward);
-  const rows = res.rows.map((r, i) => `
-    <tr class="${r.you ? 'you' : ''}">
-      <td>${i + 1}</td>
-      <td><span class="sw" style="background:${r.color}"></span>${escapeHtml(r.name)}</td>
-      <td>${r.kills}</td><td>${r.deaths}</td><td>${r.acc}%</td><td>${r.streak}</td>
-    </tr>`).join('');
-  $('end-table').innerHTML = `<thead><tr><th>#</th><th>Player</th><th>K</th><th>D</th><th>Acc</th><th>Best streak</th></tr></thead><tbody>${rows}</tbody>`;
+  applyMatch(res);
+  const newBest = cupAfterMatch(res, you);
+  // Kept deliberately simple: the result, your kills and score, and the next step.
+  $('end-title').textContent = res.mode === 'surv' ? (res.won ? 'You win' : `Wave ${res.wave} of ${WAVES.length}`) : res.winner;
+  const num = (n, label, tag = '') => `<div class="end-num"><b>${n}</b><span>${label}</span>${tag ? `<em>${tag}</em>` : ''}</div>`;
+  let nums = '';
+  if (res.mode === 'surv') nums = num(you.kills, 'Kills') + num(res.score, 'Score', newBest ? 'New best' : '');
+  else if (res.mode === 'tdm') nums = num(`${res.teamScore.A} : ${res.teamScore.B}`, 'Red : Blue');
+  else if (res.mode === 'ffa' && res.rows.length < 2) nums = num(you.kills, 'Kills') + num(you.deaths, 'Deaths');
+  $('end-nums').innerHTML = nums;
+  // a ranking only matters against other players
+  const multi = (res.mode === 'ffa' || res.mode === 'tdm') && res.rows.length > 1;
+  $('end-table-wrap').hidden = !multi;
+  $('end-table').innerHTML = multi
+    ? `<thead><tr><th>#</th><th>Player</th><th>Kills</th><th>Deaths</th></tr></thead><tbody>${res.rows.map((r, i) => `
+    <tr class="${r.you ? 'you' : ''}"><td>${i + 1}</td><td><span class="sw" style="background:${r.color}"></span>${escapeHtml(r.name)}</td><td>${r.kills}</td><td>${r.deaths}</td></tr>`).join('')}</tbody>`
+    : '';
   show('end', true);
 };
 
@@ -189,16 +191,14 @@ function sendCup() {
     .then((ok) => { if (ok) { P.cupSent = P.cupBest; saveLocal(); } return ok; });
 }
 function cupAfterMatch(res, you) {
-  const line = $('end-cup');
-  line.textContent = '';
-  if (online || res.mode !== 'surv' || !Cloud.cupOpen()) return;
+  if (online || res.mode !== 'surv' || !Cloud.cupOpen()) return false;
   const P = profile();
-  const best = res.score > P.cupBest;
-  if (best) { P.cupBest = res.score; P.cupKills = you.kills; saveLocal(); }
-  line.textContent = best ? `Vanveer Cup: new best ${P.cupBest}` : `Vanveer Cup: your best is ${P.cupBest}`;
-  (best ? sendCup() : Promise.resolve(true))
-    .then(() => Cloud.cupRank(P.cupBest))
-    .then((rank) => { if (rank) line.textContent += `  -  rank #${rank}`; });
+  if (res.score <= P.cupBest) return false;
+  P.cupBest = res.score;
+  P.cupKills = you.kills;
+  saveLocal();
+  sendCup();
+  return true;
 }
 setTimeout(sendCup, 8000);
 
