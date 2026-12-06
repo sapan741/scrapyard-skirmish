@@ -49,6 +49,8 @@ function originOk(origin) {
 // Phones on one venue Wi-Fi share a public address, so this stays generous.
 const MAX_PER_IP = +process.env.MAX_PER_IP || 64;
 const MAX_WATCHERS = 5; // big-screen viewers per room
+// Spectator mode is a backup, off unless the server is started with SPECTATE=1.
+const SPECTATE = process.env.SPECTATE === '1';
 const perIp = new Map();
 const ipOf = (req) => String(req.headers['fly-client-ip'] || req.socket.remoteAddress || '?');
 
@@ -239,6 +241,7 @@ wss.on('connection', (ws, req) => {
         break;
       }
       case 'watch': {
+        if (!SPECTATE) { send(ws, { t: 'err', msg: 'Watching is not available.' }); break; }
         // a big screen follows a room's matches without taking a player slot
         const code = clean(m.code, 4).toUpperCase();
         const r = rooms.get(code);

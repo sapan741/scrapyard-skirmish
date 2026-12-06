@@ -3,6 +3,7 @@
 import { net, onNet, connect, createRoom, joinRoom, watchRoom, setRoomCfg, startRoom, leaveRoom, netAvailable } from './net.js';
 import { showScreen, currentScreen, toast } from './ui.js';
 import { escapeHtml } from './util.js';
+import { SPECTATE_ENABLED } from './config.js';
 import { Snd } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,6 +25,7 @@ export function initOnlineUI({ settings, loadout }) {
     whenOnline(() => joinRoom(code));
   };
   $('ol-join').addEventListener('click', join);
+  $('ol-watch').hidden = !SPECTATE_ENABLED;
   $('ol-watch').addEventListener('click', () => {
     const code = $('ol-code').value.trim().toUpperCase();
     if (code.length !== 4) { toast('Enter the 4-letter room code to watch'); return; }
@@ -104,7 +106,7 @@ function render(n) {
 // Big screen: follow a room's matches (vanveer.in/?watch=ABCD opens straight into this).
 let helloFn = null;
 export function startWatching(code) {
-  if (!helloFn || !netAvailable()) return;
+  if (!SPECTATE_ENABLED || !helloFn || !netAvailable()) return;
   showOnlineScreen();
   connect(helloFn());
   whenOnline(() => watchRoom(code));
