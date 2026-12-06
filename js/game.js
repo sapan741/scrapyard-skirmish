@@ -575,7 +575,10 @@ export function update(realDt) {
     } else if (alive === 0 && G.wave >= WAVES.length) {
       G.won = true;
       G.score += 1000;
-      message('ALL WAVES CLEARED', '#7dff9a', 2.5, 34);
+      // speed bonus: 5 points for every second under 8 minutes, so fast clears rank higher in the Cup
+      G.speedBonus = Math.max(0, Math.round((480 - G.time) * 5));
+      G.score += G.speedBonus;
+      message(G.speedBonus ? `ALL WAVES CLEARED  -  SPEED BONUS +${G.speedBonus}` : 'ALL WAVES CLEARED', '#7dff9a', 2.5, 34);
       G.ending = 2.5;
     } else if (alive === 0) {
       if (G.waveT <= 0) { G.waveT = 3.5; message('WAVE CLEARED', '#7dff9a', 2, 28); }

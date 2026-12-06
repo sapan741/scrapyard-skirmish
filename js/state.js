@@ -78,6 +78,7 @@ export function resetWorld() {
   G.waveT = 0;
   G.spawnT = 0;
   G.score = 0;
+  G.speedBonus = 0;
   G.ending = 0;
   G.shake = 0;
   G.hitMark = 0;

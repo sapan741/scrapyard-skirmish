@@ -211,6 +211,52 @@ export async function report(kind, text, version) {
   }
 }
 
+// ---------- Vanveer Cup: each player's best Quick Play score, readable by everyone ----------
+// Open until the end of the reunion day (13 Dec 2026, India time).
+export const CUP_END = Date.UTC(2026, 11, 13, 18, 30);
+export const cupOpen = () => Date.now() < CUP_END;
+
+export async function submitCup(entry) {
+  if (!state.enabled) return false;
+  try {
+    const { F, db, auth } = await loadSdk();
+    const u = auth.currentUser;
+    if (!u) return false;
+    await F.setDoc(F.doc(db, 'cup', u.uid), {
+      name: String(entry.name || 'Player').slice(0, 12), batch: String(entry.batch || '').slice(0, 4),
+      best: Math.max(0, Math.min(9000, entry.best | 0)), kills: Math.max(0, Math.min(40, entry.kills | 0)),
+      updated: F.serverTimestamp(),
+    });
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+export async function cupTop(n = 20) {
+  if (!state.enabled) return null;
+  try {
+    const { F, db, auth } = await loadSdk();
+    const snap = await F.getDocs(F.query(F.collection(db, 'cup'), F.orderBy('best', 'desc'), F.limit(n)));
+    const me = auth.currentUser && auth.currentUser.uid;
+    return snap.docs.map((d) => ({ ...d.data(), you: d.id === me }));
+  } catch (e) {
+    return null;
+  }
+}
+
+// 1-based rank of a score (players with a strictly higher best, plus one).
+export async function cupRank(best) {
+  if (!state.enabled || !best) return 0;
+  try {
+    const { F, db } = await loadSdk();
+    const c = await F.getCountFromServer(F.query(F.collection(db, 'cup'), F.where('best', '>', best)));
+    return c.data().count + 1;
+  } catch (e) {
+    return 0;
+  }
+}
+
 // Delete the player's account: the cloud save first, then the sign-in itself. A fresh
 // guest account starts afterwards so the game keeps working.
 export async function deleteAccount() {
@@ -219,6 +265,7 @@ export async function deleteAccount() {
   const u = auth.currentUser;
   if (!u) return;
   await F.deleteDoc(F.doc(db, 'players', u.uid));
+  await F.deleteDoc(F.doc(db, 'cup', u.uid)).catch(() => {});
   try {
     await A.deleteUser(u);
   } catch (e) {

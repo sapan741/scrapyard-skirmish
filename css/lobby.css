@@ -378,6 +378,20 @@
 .map-train[hidden] { display: none; }
 .fb-panel { width: min(520px, 100%); }
 .join-panel { width: min(420px, 100%); }
+.tile-cup { font-size: 22px !important; letter-spacing: 0.02em; }
+.cup-panel { width: min(560px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; }
+.cup-panel h3 { margin: 0 0 6px; }
+.cup-list { list-style: none; margin: 0 0 8px; padding: 0; overflow-y: auto; min-height: 60px; flex: 1; }
+.cup-list li { display: grid; grid-template-columns: 34px 1fr 52px 46px 70px; gap: 6px; align-items: center; padding: 6px 8px; border-radius: 8px; font-size: 17px; }
+.cup-list li:nth-child(odd) { background: rgba(255, 255, 255, 0.05); }
+.cup-list li.msg { display: block; background: none; font-size: 16px; opacity: 0.85; }
+.cup-list li.you { background: rgba(242, 182, 50, 0.22); }
+.cup-list li.head { background: none; font-size: 13px; opacity: 0.7; }
+.cup-list b { color: var(--amber); }
+.cup-list .r { text-align: right; font-variant-numeric: tabular-nums; }
+.cup-list .rk { font-family: var(--display); font-weight: 600; color: var(--amber); }
+.cup-you { margin: 0 0 10px; font-size: 15px; min-height: 1em; }
+.end-cup { margin: 4px 0 0; color: var(--amber); font-family: var(--display); font-weight: 600; font-size: 18px; min-height: 1em; }
 .join-panel h3 { margin: 0 0 6px; }
 .join-field { display: block; margin: 0 0 10px; }
 .join-field span { display: block; font-size: 14px; opacity: 0.85; margin-bottom: 4px; }
