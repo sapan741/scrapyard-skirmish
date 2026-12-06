@@ -7,7 +7,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'www');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out);
-for (const item of ['index.html', 'manifest.webmanifest', 'sw.js', 'css', 'js', 'icons', 'assets']) {
+for (const item of ['index.html', 'admin.html', 'live.html', 'manifest.webmanifest', 'sw.js', 'css', 'js', 'icons', 'assets']) {
   cpSync(join(root, item), join(out, item), { recursive: true });
 }
 console.log('Web build copied to www/');
