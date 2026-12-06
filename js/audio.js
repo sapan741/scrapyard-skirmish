@@ -94,7 +94,11 @@ export const Snd = {
   REC: {
     pistol: 0.85, smg: 0.6, rifle: 0.8, akm: 0.85, shotgun: 1, boom: 1, headshot: 0.8, death: 0.8,
     hurt: 0.6, reload: 0.6, punch: 0.85, land: 0.55, throw: 0.55,
+    sniper: 1, rocket: 0.9, mortar: 0.85, rail: 0.75,
+    gada: 0.8, chakra: 0.7, trishul: 0.8, katar: 0.7, warbow: 0.75, stinger: 0.55, horncannon: 0.6,
   },
+  // extra takes (sfx-<name>-2.mp3 ...) that rotate so rapid fire never repeats one clip
+  VARIANTS: { pistol: 3, smg: 3, rifle: 2, akm: 3, shotgun: 3 },
   loadSfx(name) {
     if (!this.sfxRaw[name] && this.ac && typeof fetch !== 'undefined') {
       this.sfxRaw[name] = fetch(`assets/audio/sfx-${name}.mp3`)
@@ -108,11 +112,17 @@ export const Snd = {
     if (!this.ac) return;
     const heroes = ['tiger', 'bear', 'rhino', 'dragon', 'elephant', 'langur', 'scorpion', 'centaur'].map((h) => `hero-${h}`);
     for (const n of [...Object.keys(this.REC), ...heroes, 'kill', 'wave', 'fall', 'melee']) this.loadSfx(n);
+    for (const [n, k] of Object.entries(this.VARIANTS)) for (let i = 2; i <= k; i++) this.loadSfx(`${n}-${i}`);
   },
   // play a recorded effect in the world: panned, darker and quieter with distance, slight pitch variation
   playRec(name, v, pan, far) {
-    const buf = this.sfx[name];
+    let buf = this.sfx[name];
     if (!buf) return false;
+    const k = this.VARIANTS[name];
+    if (k) {
+      const pick = 1 + Math.floor(Math.random() * k);
+      if (pick > 1 && this.sfx[`${name}-${pick}`]) buf = this.sfx[`${name}-${pick}`];
+    }
     const ac = this.ac;
     const now = ac.currentTime;
     const live = (this.live[name] = (this.live[name] || []).filter((e) => e > now));

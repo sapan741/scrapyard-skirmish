@@ -1,5 +1,5 @@
 // Bump CACHE on every release so clients pick up new files.
-const CACHE = 'scrapyard-v3.65.0';
+const CACHE = 'scrapyard-v3.66.0';
 const ASSETS = [
   './',
   './index.html',
@@ -93,6 +93,26 @@ const ASSETS = [
   './assets/audio/sfx-smg.mp3',
   './assets/audio/sfx-rifle.mp3',
   './assets/audio/sfx-akm.mp3',
+  './assets/audio/sfx-pistol-2.mp3',
+  './assets/audio/sfx-pistol-3.mp3',
+  './assets/audio/sfx-smg-2.mp3',
+  './assets/audio/sfx-smg-3.mp3',
+  './assets/audio/sfx-rifle-2.mp3',
+  './assets/audio/sfx-akm-2.mp3',
+  './assets/audio/sfx-akm-3.mp3',
+  './assets/audio/sfx-shotgun-2.mp3',
+  './assets/audio/sfx-shotgun-3.mp3',
+  './assets/audio/sfx-sniper.mp3',
+  './assets/audio/sfx-rocket.mp3',
+  './assets/audio/sfx-mortar.mp3',
+  './assets/audio/sfx-rail.mp3',
+  './assets/audio/sfx-gada.mp3',
+  './assets/audio/sfx-chakra.mp3',
+  './assets/audio/sfx-trishul.mp3',
+  './assets/audio/sfx-katar.mp3',
+  './assets/audio/sfx-warbow.mp3',
+  './assets/audio/sfx-stinger.mp3',
+  './assets/audio/sfx-horncannon.mp3',
   './assets/audio/sfx-shotgun.mp3',
   './assets/audio/sfx-boom.mp3',
   './assets/audio/sfx-headshot.mp3',
