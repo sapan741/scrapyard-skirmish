@@ -257,7 +257,7 @@ function renderCharacters() {
   if (!roster.children.length) {
     roster.innerHTML = BUILT_HEROES.map((id) => {
       const hr = HEROES[id];
-      return `<button type="button" class="char-tab" data-hero="${hr.id}"><canvas width="76" height="76"></canvas><span><b>${escapeHtml(hr.name)}</b><small>${escapeHtml(hr.role)}</small></span></button>`;
+      return `<button type="button" class="char-tab" data-hero="${hr.id}" aria-label="${escapeHtml(hr.name)}" title="${escapeHtml(hr.name)}"><canvas width="96" height="96"></canvas></button>`;
     }).join('');
   }
   for (const el of roster.querySelectorAll('.char-tab')) {
@@ -268,8 +268,8 @@ function renderCharacters() {
   const eq = $('char-equip');
   if (eq) {
     const isSel = h.id === curHero;
-    eq.textContent = isSel ? 'Selected' : `Select ${h.name}`;
-    eq.className = `act ${isSel ? 'done' : 'equip'}`;
+    eq.textContent = isSel ? `${h.name} selected` : `Choose ${h.name}`;
+    eq.classList.toggle('is-sel', isSel);
     eq.disabled = isSel;
   }
   const w = WEAPONS[h.weapon];
@@ -279,23 +279,11 @@ function renderCharacters() {
     ['Speed', Math.round((h.speed / 245) * 100), `${h.speed}`],
     ['Fuel', Math.round((h.fuel / 150) * 100), `${h.fuel}`],
   ].map(([l, pct, v]) => `<div class="statrow"><span>${l}</span><div class="statbar"><i style="width:${Math.max(8, Math.min(100, pct))}%"></i></div><b>${escapeHtml(v)}</b></div>`).join('');
-  const strong = (h.strong || []).join(', ');
-  const weak = (h.weak || []).join(', ');
   $('char-info-card').innerHTML = `
-    <div class="char-head">
-      <h3>${escapeHtml(h.name)}</h3>
-      <div class="char-badges"><span class="char-pill">${escapeHtml(h.role)}</span><span class="char-pill">${escapeHtml(mt.name)}</span></div>
-    </div>
+    <div class="char-head"><h3>${escapeHtml(h.name)}</h3><span class="char-pill">${escapeHtml(h.role)}</span></div>
     ${stats}
-    <div class="char-box">
-      <div class="char-weapon-row">
-        <canvas id="char-weapon-cv"></canvas>
-        <div><b>${escapeHtml(w.name)} (${w.dmg}${w.pellets > 1 ? 'x' + w.pellets : ''} DMG)</b><p>${escapeHtml(h.weaponDesc || '')}</p></div>
-      </div>
-    </div>
-    <div class="char-box"><b>Special: ${escapeHtml(h.ability.name)} (${h.ability.cd}s CD)</b><p>${escapeHtml(h.ability.desc || '')}</p></div>
-    <div class="char-box"><b>Passive: ${escapeHtml(h.passive.name)}</b><p>${escapeHtml(h.passive.desc || '')}</p></div>
-    <div class="char-match"><span>Strong vs: ${escapeHtml(strong)}</span><span>Weak vs: ${escapeHtml(weak)}</span></div>
+    <div class="char-line"><canvas id="char-weapon-cv"></canvas><span><small>Weapon</small><b>${escapeHtml(w.name)}</b></span></div>
+    <div class="char-line"><span class="char-sp">${h.ability.cd}s</span><span><small>Special</small><b>${escapeHtml(h.ability.name)}</b></span></div>
   `;
   requestAnimationFrame(() => paintGun($('char-weapon-cv'), h.weapon));
 }
