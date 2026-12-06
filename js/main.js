@@ -1,5 +1,5 @@
 import { G, view, cam } from './state.js';
-import { PLAYER_COLORS, VERSION, HEROES, BUILT_HEROES, WAVES } from './config.js';
+import { PLAYER_COLORS, VERSION, HEROES, BUILT_HEROES, WAVES, SPECTATE_ENABLED } from './config.js';
 import { store, escapeHtml } from './util.js';
 import { Snd } from './audio.js';
 import { startMatch, update, frameTimers, updateCamera } from './game.js';
@@ -423,7 +423,7 @@ runLoading([
   // vanveer.in/?watch=ABCD opens straight into a room as a big-screen viewer
   let watch = '';
   try { watch = (new URLSearchParams(location.search).get('watch') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); } catch (e) { /* no query */ }
-  if (watch.length === 4) { startWatching(watch); return; }
+  if (SPECTATE_ENABLED && watch.length === 4) { startWatching(watch); return; }
   showScreen('menu');
   Music.play('lobby');
 });
