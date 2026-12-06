@@ -184,10 +184,13 @@ function updateSoldier(s, dt) {
   // hover slows lift for steady hovering; glide caps falling speed cleanly;
   // ground_charge surges along floors with light hop jets; fly uses classic thrusters.
   s.jetting = false;
-  if (mt.jumpV > 0 && jetIn && s.onGround && s.leapCD <= 0 && s.fuel >= (mt.leapCost || 0)) {
+  // a leap needs a fresh press: holding the jetpack on the ground lifts off on thrusters instead of bouncing
+  const jetPressed = jetIn && !s.jetHeld;
+  s.jetHeld = jetIn;
+  if (mt.jumpV > 0 && jetPressed && s.onGround && s.leapCD <= 0 && s.fuel >= (mt.leapCost || 0)) {
     s.vy = -mt.jumpV;
     s.onGround = false;
-    s.leapCD = 0.32;
+    s.leapCD = 0.45;
     s.fuel = Math.max(0, s.fuel - (mt.leapCost || 0));
     if (!G.headless) Snd.play('leap', s === G.player ? 0.65 : volAt(s.x, s.y) * 0.3, s.x);
   }

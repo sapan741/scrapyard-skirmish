@@ -276,7 +276,8 @@ export function readPlayerInput() {
     const dx = clamp(move.dx / move.SR, -1, 1);
     const dy = clamp(move.dy / move.SR, -1, 1);
     mx = Math.abs(dx) < 0.2 ? 0 : dx;
-    if (dy < -0.45) jet = true;
+    // the stick must point clearly upward, so running diagonally does not fire the jetpack
+    if (dy < -0.58 && -dy > Math.abs(dx) * 0.75) jet = true;
     if (dy > 0.6 && Math.abs(dx) < 0.5) crouch = true;
   }
   if (aim) {
