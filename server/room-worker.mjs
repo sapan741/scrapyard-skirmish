@@ -104,6 +104,7 @@ parentPort.on('message', (m) => {
     I.jet = !!m.jet;
     I.crouch = !!m.cr;
     I.fire = !!m.fire;
+    I.rep = !!m.rep;
     if (Number.isFinite(m.aim)) s.aim = m.aim;
     if (m.sw) I.swap = true;
     if (m.rl) I.reload = true;

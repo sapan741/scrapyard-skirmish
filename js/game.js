@@ -143,8 +143,9 @@ function updateSoldier(s, dt) {
   s.wallFuelCD = Math.max(0, (s.wallFuelCD || 0) - dt);
   if (s.braceT > 0) s.braceT = Math.max(0, s.braceT - dt);
   if (h) updateHeroActive(s, dt, h);
-  if (!I.fire || (s.bot && s.fireCD <= 0)) s.latch = false;
-  if (s.dual) { s.fireCD2 -= dt; if (!I.fire) s.latch2 = false; }
+  // a held aim stick (I.rep) re-arms single-shot guns each time they are ready, like the bots
+  if (!I.fire || I.rep || (s.bot && s.fireCD <= 0)) s.latch = false;
+  if (s.dual) { s.fireCD2 -= dt; if (!I.fire || I.rep) s.latch2 = false; }
 
   // stagger after being shoved: no jetpack and little control for a moment
   let mxIn = I.mx;

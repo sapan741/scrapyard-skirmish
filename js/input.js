@@ -7,7 +7,7 @@ const keys = new Set();
 const mouse = { x: 0, y: 0, down: false, inside: false };
 export const sticks = { L: null, R: null };
 const btnDown = new Map(); // button id -> pointerId
-export const STICK_R = 62;
+export const STICK_R = 43; // 30% smaller than the original 62
 let buttons = [];
 let hudButtons = [];
 let lastAimMag = 0;
@@ -15,9 +15,17 @@ let lastAimMag = 0;
 // stick ends up rather than where it was passing through when it crossed the fire ring.
 const SETTLE = 0.09; // seconds the aim must hold still
 const STILL = 0.9; // radians per second that still counts as holding still
+const SETTLE_MAX = 0.2; // ...but never wait longer than this before the first shot
+// The trigger opens when the thumb passes 55% of the stick and stays open until it comes back
+// inside 40%, so a thumb resting near the ring does not flicker the trigger on and off.
+const FIRE_ON = 0.55;
+const FIRE_OFF = 0.4;
 let aimPrev = null;
 let aimSteady = 0;
 let aimT = 0;
+let aimOut = 0; // seconds the thumb has been past the fire ring
+let aimFiring = false;
+export const aimIsFiring = () => aimFiring;
 
 export function setHudButtons(list) { hudButtons = list; }
 
@@ -166,7 +174,8 @@ export function bindInput(canvas) {
     const split = (Lh.stickL.x + Lh.stickR.x) / 2;
     // fixed sticks: the base never moves; the knob follows the thumb from the base centre
     // a touch only grabs a stick if it lands on or near it
-    const near = (h) => Math.hypot(x - h.x, y - h.y) < h.r * 2.4;
+    // the grab area stays as large as it was before the sticks were made smaller
+    const near = (h) => Math.hypot(x - h.x, y - h.y) < Math.max(h.r * 2.4, 150);
     if (x < split && !sticks.L && near(Lh.stickL)) sticks.L = { id: e.pointerId, ox: Lh.stickL.x, oy: Lh.stickL.y, x, y, r: Lh.stickL.r };
     else if (x >= split && !sticks.R && near(Lh.stickR)) sticks.R = { id: e.pointerId, ox: Lh.stickR.x, oy: Lh.stickR.y, x, y, r: Lh.stickR.r };
   }, { passive: false });
@@ -285,23 +294,40 @@ export function readPlayerInput() {
     const now = performance.now() / 1000;
     const dtA = Math.min(0.1, Math.max(0.001, now - aimT));
     aimT = now;
-    if (mag > 8) {
+    if (mag > 6) {
       const a = Math.atan2(aim.dy, aim.dx);
-      const turn = aimPrev == null ? Infinity : Math.abs(Math.atan2(Math.sin(a - aimPrev), Math.cos(a - aimPrev))) / dtA;
+      const diff = aimPrev == null ? Infinity : Math.atan2(Math.sin(a - aimPrev), Math.cos(a - aimPrev));
+      const turn = Math.abs(diff) / dtA;
       aimSteady = turn < STILL ? aimSteady + dtA : 0;
       aimPrev = a;
-      p.aim = a;
+      // steady the aim against thumb tremble: tiny wobbles are eased in, real turns go straight through
+      if (Math.abs(diff) < 0.05 && Number.isFinite(p.aim)) {
+        const cur = Math.atan2(Math.sin(a - p.aim), Math.cos(a - p.aim));
+        p.aim += cur * 0.45;
+      } else p.aim = a;
     }
-    lastAimMag = Math.min(1, mag / aim.SR);
-    if (mag > aim.SR * 0.55) {
-      const w = curW(p);
-      const d = w && WEAPONS[w.key];
-      fireOn = !d || d.auto || aimSteady >= SETTLE;
+    const r = mag / aim.SR;
+    lastAimMag = Math.min(1, r);
+    if (r > (aimFiring ? FIRE_OFF : FIRE_ON)) {
+      aimOut += dtA;
+      if (!aimFiring) {
+        // single-shot guns wait for the thumb to settle (or a short moment) for the first shot only;
+        // after that the gun keeps firing at its own rate for as long as the stick is held out
+        const w = curW(p);
+        const d = w && WEAPONS[w.key];
+        aimFiring = !d || d.auto || aimSteady >= SETTLE || aimOut >= SETTLE_MAX;
+      }
+      fireOn = aimFiring;
+    } else {
+      aimOut = 0;
+      aimFiring = false;
     }
   } else {
     lastAimMag *= 0.95;
     aimPrev = null;
     aimSteady = 0;
+    aimOut = 0;
+    aimFiring = false;
   }
 
   if (!G.touch && mouse.inside) {
@@ -323,6 +349,8 @@ export function readPlayerInput() {
   I.jet = jet;
   I.crouch = crouch;
   I.fire = fireOn && p.alive;
+  // holding the aim stick out repeats single-shot guns at their own fire rate
+  I.rep = !!(G.touch && aimFiring && I.fire);
   G.pickPrompt = p.alive ? nearWeapon(p) : null;
   return look;
 }
