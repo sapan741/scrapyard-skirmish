@@ -14,7 +14,7 @@ import * as Cloud from './cloud.js';
 import { Music } from './music.js';
 import { net, netFrame, setNetHooks, leaveMatch } from './net.js';
 import { initOnlineUI, showOnlineScreen } from './online-ui.js';
-import { setSaveHook, loadProfile, touchProfile } from './meta.js';
+import { setSaveHook, loadProfile, touchProfile, saveLocal } from './meta.js';
 import { MAPS } from './maps.js';
 import { initNative, isNative, buzz, portal } from './native.js';
 
@@ -176,7 +176,35 @@ syncMute();
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && G.state === 'play' && !G.paused && !G.net) setPaused(true);
+  if (document.hidden) touchProfile();
 });
+
+// Visits and time played. A new visit starts after 30 minutes away. Time counts only while the
+// game is on screen; it is kept on the device every 15 seconds and sent with the next cloud save.
+(function trackVisit() {
+  const P = profile();
+  const now = Date.now();
+  if (!P.firstSeen) P.firstSeen = now;
+  if (now - (P.lastSeen || 0) > 30 * 60 * 1000) P.visits = (P.visits || 0) + 1;
+  P.lastSeen = now;
+  P.device = (matchMedia('(pointer: coarse)').matches ? 'phone' : 'desktop') + (isNative() ? ' app' : '');
+  try {
+    const src = new URLSearchParams(location.search).get('src');
+    if (src && !P.src) P.src = src.replace(/[^\w-]/g, '').slice(0, 20);
+  } catch (e) { /* no query string */ }
+  saveLocal();
+})();
+let activeAt = performance.now();
+setInterval(() => {
+  const now = performance.now();
+  if (!document.hidden) {
+    const P = profile();
+    P.playSec = (P.playSec || 0) + Math.min(30, Math.round((now - activeAt) / 1000));
+    P.lastSeen = Date.now();
+    saveLocal();
+  }
+  activeAt = now;
+}, 15000);
 
 // ---------- loop ----------
 let last = performance.now();
