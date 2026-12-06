@@ -85,6 +85,8 @@ export function disconnect() {
 
 export const createRoom = () => send({ t: 'create' });
 export const joinRoom = (code) => send({ t: 'join', code });
+// big screen: follow a room's matches without playing
+export const watchRoom = (code) => send({ t: 'watch', code });
 export const setRoomCfg = (cfg) => send({ t: 'cfg', ...cfg });
 export const startRoom = () => send({ t: 'start' });
 export function leaveRoom() { send({ t: 'leave' }); net.room = null; emit(); }
@@ -120,17 +122,24 @@ function beginMatch(m) {
   G.clock = MATCH.time;
   G.speed = ONLINE_SPEED;
   byId.clear();
+  const spectate = !m.you;
+  G.spectate = spectate;
+  G.specTarget = null;
+  G.specT = 0;
+  G.watchCode = net.room ? net.room.code : '';
+  G.player = null;
   for (const r of m.roster) {
-    const s = makeSoldier({ name: r.name, color: r.color, team: r.team, bot: r.bot, maxHp: r.maxHp, skin: r.skin });
+    // pass the hero too: without it every fighter was drawn with the default (Langur) body
+    const s = makeSoldier({ name: r.name, color: r.color, team: r.team, bot: r.bot, maxHp: r.maxHp, hero: r.skin, skin: r.skin });
     s.id = r.id;
     s.maxHp = r.maxHp;
     s.hp = r.maxHp;
     s.alive = false;
-    s.remote = r.pid !== m.you;
+    s.remote = spectate || r.pid !== m.you;
     s.dual = false;
     G.soldiers.push(s);
     byId.set(r.id, s);
-    if (r.pid === m.you) G.player = s;
+    if (!spectate && r.pid === m.you) G.player = s;
   }
   net.me = G.player;
   net.snaps = [];
