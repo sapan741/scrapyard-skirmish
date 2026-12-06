@@ -2006,6 +2006,7 @@ export function renderWorld() {
   ctx.scale(cam.scale, cam.scale);
   ctx.translate(-cam.x + sx, -cam.y + sy);
   drawArena();
+  drawOutOfBounds();
   drawItems();
   drawCorpses();
   for (const s of G.soldiers) if (s.alive && s !== G.player && inView(s.x, s.y, s.w, s.h)) drawSoldier(s);
@@ -2798,6 +2799,30 @@ function drawSpectate() {
     hudPanel(W / 2 - w / 2, H - 58 * u, w, 40 * u, 10 * u);
     text(name, W / 2, H - 38 * u, 20 * u, '#ffffff', 'center', 800, 'none');
   }
+}
+
+// Phones let the camera run a little past the map's sides and bottom (to keep the hero clear of
+// the thumb controls). Whatever lies outside the map is drawn as solid rock, not open sky.
+function drawOutOfBounds() {
+  const m = G.map;
+  if (!m) return;
+  const x0 = cam.x - cam.vw / 2 - 20;
+  const x1 = cam.x + cam.vw / 2 + 20;
+  const y0 = cam.y - cam.vh / 2 - 20;
+  const y1 = cam.y + cam.vh / 2 + 20;
+  if (x0 >= 0 && x1 <= m.w && y1 <= m.h) return;
+  ctx.fillStyle = '#34302b';
+  if (x0 < 0) ctx.fillRect(x0, y0, -x0, y1 - y0);
+  if (x1 > m.w) ctx.fillRect(m.w, y0, x1 - m.w, y1 - y0);
+  if (y1 > m.h) ctx.fillRect(Math.max(0, x0), m.h, Math.min(m.w, x1) - Math.max(0, x0), y1 - m.h);
+  // a dark rim so the edge reads as the end of the world
+  ctx.strokeStyle = 'rgba(12,10,8,0.85)';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  if (x0 < 0) { ctx.moveTo(0, y0); ctx.lineTo(0, Math.min(y1, m.h)); }
+  if (x1 > m.w) { ctx.moveTo(m.w, y0); ctx.lineTo(m.w, Math.min(y1, m.h)); }
+  if (y1 > m.h) { ctx.moveTo(Math.max(0, x0), m.h); ctx.lineTo(Math.min(m.w, x1), m.h); }
+  ctx.stroke();
 }
 
 export function renderHUD() {
