@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Room server for Thrust Squad online matches",
+  "description": "Room server for Vanveer online matches",
   "main": "index.mjs",
   "scripts": { "start": "node index.mjs" },
   "engines": { "node": ">=20" },
