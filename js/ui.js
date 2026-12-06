@@ -186,7 +186,9 @@ function refreshLobby() {
   $('pc-level').textContent = L.level;
   $('pc-xp').style.width = `${Math.round((L.into / L.need) * 100)}%`;
   document.querySelectorAll('#coin-count, .coin-count').forEach((el) => { el.textContent = P.coins.toLocaleString('en-US'); });
-  $('loadout-name').textContent = WEAPONS[h.weapon].name;
+  // the lobby box shows the gun from the Armory; the hero's own weapon is on the Characters screen
+  const gunKey = WEAPONS[P.loadout] ? P.loadout : 'pistol';
+  $('loadout-name').textContent = WEAPONS[gunKey].name;
   // modes hidden on the home screen, or a lost mode, fall back to Quick Play
   if (!document.querySelector(`.mode[data-mode="${settings.mode}"]:not([hidden])`)) settings.mode = document.querySelector('.mode[data-mode]:not([hidden])').dataset.mode;
   document.querySelectorAll('.mode').forEach((b) => b.classList.toggle('on', b.dataset.mode === settings.mode));
@@ -199,8 +201,8 @@ function refreshLobby() {
   $('daily-label').textContent = ready ? 'Free reward' : 'Come back tomorrow';
   requestAnimationFrame(() => {
     paintHeroHead($('tile-chars'), h.id);
-    paintGun($('loadout-gun'), h.weapon);
-    paintGun($('tile-gun'), h.weapon);
+    paintGun($('loadout-gun'), WEAPONS[profile().loadout] ? profile().loadout : 'pistol');
+    paintGun($('tile-gun'), WEAPONS[profile().loadout] ? profile().loadout : 'pistol');
     paintCrate($('tile-crate'), ready);
   });
 }
@@ -213,15 +215,14 @@ function renderArmory() {
   const cat = CATEGORIES.find((c) => c.id === activeTab) || CATEGORIES[0];
   $('armory-cards').innerHTML = cat.keys.map((k) => {
     const d = WEAPONS[k];
+    // three numbers are enough to compare guns at a glance
     const stats = weaponStats(k)
+      .filter(([label]) => ['Power', 'Fire rate', 'Range'].includes(label))
       .map(([label, pct, val]) => `<div class="statrow"><span>${label}</span><div class="statbar"><i style="width:${Math.max(4, pct)}%"></i></div><b>${escapeHtml(val)}</b></div>`)
       .join('');
     let act;
     let tag;
-    if (k === 'pistol') {
-      tag = 'Sidearm';
-      act = '<button class="act done" type="button" disabled>Always carried</button>';
-    } else if (P.loadout === k) {
+    if (P.loadout === k) {
       tag = 'Equipped';
       act = '<button class="act done" type="button" disabled>Equipped</button>';
     } else if (isUnlocked(k)) {

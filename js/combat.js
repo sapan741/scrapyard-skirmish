@@ -1,5 +1,5 @@
 import { G, cam, message } from './state.js';
-import { BODY, PHYS, MATCH, WEAPONS, NADES, NADE_TYPES, SKILL, MELEE, GUN_VIEW, HEROES, BUILT_HEROES, heroOf } from './config.js';
+import { BODY, PHYS, MATCH, WEAPONS, NADES, NADE_TYPES, SKILL, MELEE, GUN_VIEW, HEROES, BUILT_HEROES, heroOf, RETIRED } from './config.js';
 import { rand, pick } from './util.js';
 import { segRect, rayWall, los, overlapSolid, boxPhys, pointInSolid } from './physics.js';
 import { Snd } from './audio.js';
@@ -95,6 +95,7 @@ export function makeSoldier(o) {
     walk: 0, jetting: false, wasJetting: false, thrust: 0, thrustAng: 0, lean: 0,
     lives: o.lives ?? Infinity,
     primary: o.primary || null,
+    backup: o.backup || null, // second weapon: the gun chosen in the Armory
     in: { mx: 0, jet: false, fire: false, crouch: false, nade: false, melee: false, reload: false, swap: false, pick: false, ability: false },
     ai: o.bot ? { t: 0, target: null, vis: false, seeSince: -1, lastT: null, goalX: 0, goalY: 0, strafeT: 0, strafeDir: 1, dodgeT: 0, stuckT: 0, lastX: 0, fuelLock: false, err: 0, errT: 0, errTarget: 0, sideT: 0, sideDir: 1, mode: 'hunt', wanderT: 0 } : null,
   };
@@ -148,7 +149,8 @@ export function spawnSoldier(s) {
   s.dual = false; // two guns carried, one in hand at a time
   s.weapons = [null, null];
   giveWeapon(s, 0, starterFor(s));
-  giveWeapon(s, 1, 'pistol');
+  // every hero carries its signature weapon plus a gun (the player's Armory pick, otherwise a pistol)
+  giveWeapon(s, 1, s.backup && WEAPONS[s.backup] && !RETIRED.includes(s.backup) ? s.backup : 'pistol');
   s.cur = 0;
   // bots carry no grenades
   s.nades = s.bot ? { frag: 0, prox: 0, gas: 0 } : { frag: 2, prox: 1, gas: 1 };

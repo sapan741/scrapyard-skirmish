@@ -110,7 +110,7 @@ export function unlock(key) {
 }
 
 export function equip(key) {
-  if (key === 'pistol' || !isUnlocked(key)) return false;
+  if (!isUnlocked(key)) return false;
   P.loadout = key;
   save();
   return true;
