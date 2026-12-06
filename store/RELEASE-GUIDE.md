@@ -1,4 +1,4 @@
-# Releasing Thrust Squad on Google Play
+# Releasing Vanveer on Google Play
 
 Everything is prepared in the repository. These are the steps only the account owner can do.
 
@@ -30,7 +30,7 @@ Open https://github.com/sapan741/scrapyard-skirmish/settings/secrets/actions and
 Each run gets a higher version code automatically, so you can upload new builds without editing anything.
 
 ## 5. Create the app and upload
-1. In Play Console: **Create app**. Name: Thrust Squad. Default language: English. App or game: Game. Free.
+1. In Play Console: **Create app**. Name: Vanveer. Default language: English. App or game: Game. Free.
 2. Fill in **Store listing** using `store/listing.md` and upload the icon, feature graphic and screenshots from this folder.
 3. Complete every item under **App content** using the answers in `store/listing.md`.
 4. **Testing > Closed testing**: create a track, add testers (email list or a Google Group), upload the `.aab` and roll it out. Share the opt-in link with your testers.
