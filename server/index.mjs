@@ -46,7 +46,9 @@ function originOk(origin) {
     return false;
   }
 }
-const MAX_PER_IP = +process.env.MAX_PER_IP || 4;
+// Phones on one venue Wi-Fi share a public address, so this stays generous.
+const MAX_PER_IP = +process.env.MAX_PER_IP || 64;
+const MAX_WATCHERS = 5; // big-screen viewers per room
 const perIp = new Map();
 const ipOf = (req) => String(req.headers['fly-client-ip'] || req.socket.remoteAddress || '?');
 
@@ -91,17 +93,20 @@ function roomState(room) {
   return {
     t: 'room', code: room.code, host: room.host, state: room.worker ? 'play' : 'lobby', cfg: room.cfg,
     players: [...room.players.values()].map((p) => ({ pid: p.pid, name: p.name, color: p.color, inMatch: !!p.inMatch })),
+    watchers: room.watchers.size,
   };
 }
 
 function broadcast(room, msg) {
   const data = typeof msg === 'string' ? msg : JSON.stringify(msg);
   for (const p of room.players.values()) send(p.ws, data);
+  for (const p of room.watchers.values()) send(p.ws, data);
 }
 
 function pushRoom(room) {
   const st = roomState(room);
   for (const p of room.players.values()) send(p.ws, { ...st, you: p.pid });
+  for (const p of room.watchers.values()) send(p.ws, { ...st, you: 0, watching: true });
 }
 
 function startMatch(room) {
@@ -118,11 +123,14 @@ function startMatch(room) {
   w.on('message', (m) => {
     if (typeof m === 'string') {
       for (const p of room.players.values()) if (p.inMatch) send(p.ws, m);
+      for (const p of room.watchers.values()) send(p.ws, m);
       return;
     }
     if (m.t === 'start') {
       room.roster = m.roster;
+      room.startMsg = m; // late big-screen viewers catch up from this
       for (const p of room.players.values()) if (p.inMatch) send(p.ws, { ...m, you: p.pid });
+      for (const p of room.watchers.values()) send(p.ws, { ...m, you: 0 });
     } else if (m.t === 'rename') {
       broadcast(room, m);
     } else if (m.t === 'end') {
@@ -143,6 +151,7 @@ function stopMatch(room) {
   const w = room.worker;
   room.worker = null;
   room.roster = null;
+  room.startMsg = null;
   for (const p of room.players.values()) p.inMatch = false;
   if (w) w.terminate().catch(() => {});
   if (rooms.has(room.code)) pushRoom(room);
@@ -151,6 +160,13 @@ function stopMatch(room) {
 function leaveRoom(p) {
   const room = p.room;
   if (!room) return;
+  if (p.watching) {
+    room.watchers.delete(p.pid);
+    p.room = null;
+    p.watching = false;
+    pushRoom(room);
+    return;
+  }
   room.players.delete(p.pid);
   if (room.worker && p.inMatch) room.worker.postMessage({ t: 'leave', pid: p.pid });
   p.room = null;
@@ -158,6 +174,7 @@ function leaveRoom(p) {
   if (!room.players.size) {
     if (room.worker) room.worker.terminate().catch(() => {});
     rooms.delete(room.code);
+    for (const w of room.watchers.values()) { w.room = null; w.watching = false; send(w.ws, { t: 'left' }); }
     return;
   }
   if (room.host === p.pid) room.host = room.players.keys().next().value;
@@ -203,7 +220,7 @@ wss.on('connection', (ws, req) => {
         if (rooms.size >= MAX_ROOMS) { send(ws, { t: 'err', msg: 'Server is full. Try again soon.' }); break; }
         const code = makeCode();
         if (!code) { send(ws, { t: 'err', msg: 'Could not create a room.' }); break; }
-        const r = { code, host: p.pid, players: new Map(), worker: null, roster: null, cfg: { mode: 'ffa', map: 0, bots: 3, skill: 1, time: 300 } };
+        const r = { code, host: p.pid, players: new Map(), watchers: new Map(), worker: null, roster: null, startMsg: null, cfg: { mode: 'ffa', map: 0, bots: 3, skill: 1, time: 300 } };
         rooms.set(code, r);
         r.players.set(p.pid, p);
         p.room = r;
@@ -215,10 +232,24 @@ wss.on('connection', (ws, req) => {
         const r = rooms.get(code);
         if (!r) { send(ws, { t: 'err', msg: `No room called ${code}.` }); break; }
         if (r.players.size >= MAX_PLAYERS) { send(ws, { t: 'err', msg: 'That room is full (10 players).' }); break; }
-        if (room && room !== r) leaveRoom(p);
+        if (room && (room !== r || p.watching)) leaveRoom(p);
         r.players.set(p.pid, p);
         p.room = r;
         pushRoom(r);
+        break;
+      }
+      case 'watch': {
+        // a big screen follows a room's matches without taking a player slot
+        const code = clean(m.code, 4).toUpperCase();
+        const r = rooms.get(code);
+        if (!r) { send(ws, { t: 'err', msg: `No room called ${code}.` }); break; }
+        if (r.watchers.size >= MAX_WATCHERS) { send(ws, { t: 'err', msg: 'Too many screens are watching this room.' }); break; }
+        if (room) leaveRoom(p);
+        r.watchers.set(p.pid, p);
+        p.room = r;
+        p.watching = true;
+        pushRoom(r);
+        if (r.worker && r.startMsg) send(ws, { ...r.startMsg, you: 0 });
         break;
       }
       case 'cfg':

@@ -619,9 +619,40 @@ export function computeScale() {
   return s;
 }
 
+// Spectator camera: follow the leading fighter, change every few seconds or when they die.
+function spectateCamera(dt) {
+  G.specT = (G.specT || 0) - dt;
+  const t = G.specTarget;
+  if (!t || !t.alive || G.specT <= 0) {
+    const alive = G.soldiers.filter((s) => s.alive);
+    if (alive.length) {
+      const humans = alive.filter((s) => !s.bot);
+      const pool = humans.length ? humans : alive;
+      pool.sort((a, b) => (b.kills || 0) - (a.kills || 0));
+      const best = pool.slice(0, 3);
+      const next = best.length > 1 && best[0] === t ? best[1 + Math.floor(Math.random() * (best.length - 1))] : best[0];
+      if (next !== t) G.specTarget = next;
+      G.specT = 7;
+    }
+  }
+  const f = G.specTarget;
+  const targetScale = computeScale(); // same framing as a player sees, so fighters read well on a projector
+  cam.scale = cam.scale ? lerp(cam.scale, targetScale, 1 - Math.exp(-4 * dt)) : targetScale;
+  cam.vw = view.W / cam.scale;
+  cam.vh = view.H / cam.scale;
+  const m = G.map;
+  const tx = f ? f.x + f.w / 2 : m.w / 2;
+  const ty = f ? f.y + f.h / 2 : m.h / 2;
+  const k = 1 - Math.exp(-3.5 * dt);
+  cam.x += (tx - cam.x) * k;
+  cam.y += (ty - cam.y) * k;
+  cam.x = cam.vw >= m.w ? m.w / 2 : clamp(cam.x, cam.vw / 2, m.w - cam.vw / 2);
+  cam.y = cam.vh >= m.h ? m.h / 2 : clamp(cam.y, cam.vh / 2, m.h - cam.vh / 2);
+}
+
 export function updateCamera(dt, look) {
   const p = G.player;
-  if (!p) return;
+  if (!p) { if (G.spectate && G.map) spectateCamera(dt); return; }
   let focus = p;
   if (!p.alive && G.killer && G.killer.alive) focus = G.killer;
   const targetScale = computeScale() * (G.shotZoom || 1); // shotZoom: close-ups for store art

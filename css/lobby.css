@@ -403,6 +403,10 @@
 .end-num span { display: block; margin-top: 4px; font-size: 16px; opacity: 0.8; }
 .end-num em { position: absolute; top: -10px; right: -6px; font-style: normal; font-family: var(--display); font-weight: 600; font-size: 13px; padding: 3px 8px; border-radius: 8px; color: var(--ink); background: linear-gradient(180deg, var(--amber-hi), var(--amber)); box-shadow: 0 2px 0 var(--amber-lo); }
 #end .actions { grid-template-columns: 1fr 1fr; align-items: stretch; }
+.end-wait { display: none; margin: 0 0 8px; color: var(--mist); font-size: 18px; }
+#end.watching .end-wait { display: block; }
+#end.watching #again { display: none; }
+#end.watching .actions { grid-template-columns: 1fr; }
 #end .actions button { margin: 0; padding: 12px; font-size: 20px; }
 #end .table-wrap { max-height: 46vh; overflow-y: auto; margin-bottom: 12px; }
 #end-table { width: 100%; table-layout: fixed; }

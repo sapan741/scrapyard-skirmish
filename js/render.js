@@ -2349,7 +2349,7 @@ function drawMessages() {
     y += m.size + 10;
   }
   ctx.globalAlpha = 1;
-  if (G.pickPrompt && G.player.alive && !G.touch) {
+  if (G.pickPrompt && G.player && G.player.alive && !G.touch) {
     // just the gun on offer, twice the old size
     const py = H - view.safe.b - 108;
     // soft shadow under the gun so it reads over any background, no box
@@ -2742,7 +2742,66 @@ function drawEnemyArrows() {
   }
 }
 
+// Big-screen spectator overlay: room code, clock, live standings, kill feed and who the camera follows.
+function drawSpectate() {
+  const { W, H } = view;
+  const u = Math.max(1, Math.min(W / 1280, H / 720));
+  // top left: live tag and room
+  ctx.fillStyle = '#e5343d';
+  rr(18 * u, 16 * u, 64 * u, 30 * u, 7 * u);
+  ctx.fill();
+  text('LIVE', 50 * u, 31 * u, 17 * u, '#ffffff', 'center', 800, 'none');
+  text(`Room ${G.watchCode || ''}`, 94 * u, 31 * u, 19 * u, '#ffffff', 'left', 800);
+  // top centre: time left
+  const secs = Math.max(0, Math.ceil(G.clock || 0));
+  const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+  hudPanel(W / 2 - 62 * u, 12 * u, 124 * u, 42 * u, 10 * u);
+  text(clock, W / 2, 33 * u, 28 * u, secs <= 30 ? '#ff8a6b' : '#ffffff', 'center', 800, 'none');
+  if (G.mode === 'tdm' && G.teamScore) {
+    text(`Red ${G.teamScore.A}`, W / 2 - 80 * u, 33 * u, 22 * u, '#ff6b5f', 'right', 800);
+    text(`${G.teamScore.B} Blue`, W / 2 + 80 * u, 33 * u, 22 * u, '#5ab0ff', 'left', 800);
+  }
+  // right: standings by kills
+  const rows = G.soldiers.slice().sort((a, b) => (b.kills || 0) - (a.kills || 0) || (a.deaths || 0) - (b.deaths || 0)).slice(0, 10);
+  const bw = 280 * u;
+  const rh = 30 * u;
+  const bx = W - bw - 18 * u;
+  const by = 16 * u;
+  hudPanel(bx, by, bw, rh * (rows.length + 1) + 10 * u, 12 * u);
+  text('Player', bx + 44 * u, by + rh * 0.65, 14 * u, '#c9d3da', 'left', 700, 'none');
+  text('Kills', bx + bw - 78 * u, by + rh * 0.65, 14 * u, '#c9d3da', 'center', 700, 'none');
+  text('Deaths', bx + bw - 30 * u, by + rh * 0.65, 14 * u, '#c9d3da', 'center', 700, 'none');
+  rows.forEach((s, i) => {
+    const y = by + rh * (i + 1.65);
+    if (s === G.specTarget) {
+      ctx.fillStyle = 'rgba(242,169,59,0.25)';
+      rr(bx + 5 * u, y - rh / 2, bw - 10 * u, rh, 6 * u);
+      ctx.fill();
+    }
+    ctx.globalAlpha = s.alive ? 1 : 0.55;
+    text(String(i + 1), bx + 20 * u, y, 18 * u, '#f2a93b', 'center', 800, 'none');
+    ctx.fillStyle = s.color;
+    ctx.beginPath();
+    ctx.arc(bx + 36 * u, y, 5 * u, 0, Math.PI * 2);
+    ctx.fill();
+    text(s.name, bx + 46 * u, y, 18 * u, '#ffffff', 'left', 700, 'none');
+    text(String(s.kills || 0), bx + bw - 78 * u, y, 19 * u, '#ffe08a', 'center', 800, 'none');
+    text(String(s.deaths || 0), bx + bw - 30 * u, y, 17 * u, '#dfe6ec', 'center', 700, 'none');
+    ctx.globalAlpha = 1;
+  });
+  drawFeed(70 * u);
+  drawMessages();
+  if (G.specTarget) {
+    const name = `Watching ${G.specTarget.name}`;
+    ctx.font = `600 ${Math.round(20 * u * 1.12)}px ${BODY_FONT}`;
+    const w = ctx.measureText(name).width + 36 * u;
+    hudPanel(W / 2 - w / 2, H - 58 * u, w, 40 * u, 10 * u);
+    text(name, W / 2, H - 38 * u, 20 * u, '#ffffff', 'center', 800, 'none');
+  }
+}
+
 export function renderHUD() {
+  if (!G.player && G.spectate && !G.noHud) { drawSpectate(); return; }
   if (!G.player || G.noHud) return; // noHud: clean frames for store screenshots
   const hud = [];
   drawHurt();

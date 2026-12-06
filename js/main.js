@@ -13,7 +13,7 @@ import { loadSprites, spritesReady } from './sprites.js';
 import * as Cloud from './cloud.js';
 import { Music } from './music.js';
 import { net, netFrame, setNetHooks, leaveMatch } from './net.js';
-import { initOnlineUI, showOnlineScreen } from './online-ui.js';
+import { initOnlineUI, showOnlineScreen, startWatching } from './online-ui.js';
 import { setSaveHook, loadProfile, touchProfile, saveLocal } from './meta.js';
 import { MAPS } from './maps.js';
 import { initNative, isNative, buzz, portal } from './native.js';
@@ -136,7 +136,7 @@ G.hooks.onEnd = (res) => {
   const you = (res.rows || []).find((r) => r.you) || { kills: 0, deaths: 0 };
   const length = matchStartedAt ? Math.max(0, Math.round((performance.now() - matchStartedAt) / 1000)) : Math.round(G.time || 0);
   matchStartedAt = 0;
-  Cloud.track('match_end', {
+  if (!G.spectate) Cloud.track('match_end', {
     mode: res.mode,
     map: res.map,
     character: activeCharacter(),
@@ -144,7 +144,7 @@ G.hooks.onEnd = (res) => {
     kills: you.kills,
     deaths: you.deaths,
   });
-  applyMatch(res);
+  if (!G.spectate) applyMatch(res); // a big screen earns no XP or coins
   const newBest = cupAfterMatch(res, you);
   // Kept deliberately simple: the result, your kills and score, and the next step.
   $('end-title').textContent = res.mode === 'surv' ? (res.won ? 'You win' : `Wave ${res.wave} of ${WAVES.length}`) : res.winner;
@@ -333,6 +333,8 @@ setNetHooks({
   onEnd: (res) => {
     G.hooks.onEnd(res);
     $('again').textContent = 'Back to room';
+    // a big screen keeps the final standings up until the host starts the next match
+    $('end').classList.toggle('watching', !!G.spectate);
   },
 });
 
@@ -417,7 +419,14 @@ runLoading([
   () => backdrop(MAPS[0]),
   () => { ['255,190,110', '255,150,60', '255,230,190', '120,240,255', '255,200,140'].forEach(glowSprite); },
   () => scorchSprite(),
-], () => { showScreen('menu'); Music.play('lobby'); });
+], () => {
+  // vanveer.in/?watch=ABCD opens straight into a room as a big-screen viewer
+  let watch = '';
+  try { watch = (new URLSearchParams(location.search).get('watch') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); } catch (e) { /* no query */ }
+  if (watch.length === 4) { startWatching(watch); return; }
+  showScreen('menu');
+  Music.play('lobby');
+});
 
 // ---------- PWA ----------
 if (!isNative() && !portal() && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {

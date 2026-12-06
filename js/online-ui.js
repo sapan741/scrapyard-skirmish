@@ -1,6 +1,6 @@
 // Online screen: connect, create or join a room by code, see who is in, and (host) set
 // up and start the match.
-import { net, onNet, connect, createRoom, joinRoom, setRoomCfg, startRoom, leaveRoom, netAvailable } from './net.js';
+import { net, onNet, connect, createRoom, joinRoom, watchRoom, setRoomCfg, startRoom, leaveRoom, netAvailable } from './net.js';
 import { showScreen, currentScreen, toast } from './ui.js';
 import { escapeHtml } from './util.js';
 import { Snd } from './audio.js';
@@ -9,6 +9,7 @@ const $ = (id) => document.getElementById(id);
 
 export function initOnlineUI({ settings, loadout }) {
   const hello = () => ({ name: settings.name || 'Player', color: settings.color, loadout: loadout(), skin: settings.skin });
+  helloFn = hello;
 
   $('online-btn').addEventListener('click', () => {
     if (!netAvailable()) { $('ol-status').textContent = 'Online play is coming soon.'; return; }
@@ -23,6 +24,11 @@ export function initOnlineUI({ settings, loadout }) {
     whenOnline(() => joinRoom(code));
   };
   $('ol-join').addEventListener('click', join);
+  $('ol-watch').addEventListener('click', () => {
+    const code = $('ol-code').value.trim().toUpperCase();
+    if (code.length !== 4) { toast('Enter the 4-letter room code to watch'); return; }
+    startWatching(code);
+  });
   $('ol-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
   $('ol-code').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
   $('ol-leave').addEventListener('click', () => { Snd.play('ui', 0.8); leaveRoom(); });
@@ -72,7 +78,7 @@ function render(n) {
   $('ol-entry').classList.toggle('hidden', !!room);
   $('ol-room').classList.toggle('hidden', !room);
   if (!room) return;
-  const host = room.host === room.you;
+  const host = !room.watching && room.host === room.you;
   $('ol-roomcode').textContent = room.code;
   $('ol-players').innerHTML = room.players.map((p) => `<div class="ol-player"><i style="background:${escapeHtml(p.color)}"></i><span>${escapeHtml(p.name)}${p.pid === room.you ? ' (you)' : ''}</span>${p.pid === room.host ? '<em>Host</em>' : ''}</div>`).join('');
   const c = room.cfg;
@@ -85,11 +91,23 @@ function render(n) {
   $('ol-cfg').classList.toggle('locked', !host);
   $('ol-start').classList.toggle('hidden', !host);
   const total = room.players.length + Math.min(c.bots, maxBots);
-  $('ol-wait').textContent = room.state === 'play'
+  $('ol-share').classList.toggle('hidden', !!room.watching);
+  $('ol-wait').textContent = room.watching
+    ? (room.state === 'play' ? 'A match is running. It will show here in a moment.' : 'Watching on the big screen. The match appears here when the host starts it.')
+    : room.state === 'play'
     ? 'A match is running. You will join the next one.'
     : host ? `${room.players.length} player${room.players.length > 1 ? 's' : ''} + ${Math.min(c.bots, maxBots)} bots (${total} total). Start when everyone is in.`
       : 'Waiting for the host to start the match.';
   $('ol-start').disabled = room.state === 'play';
+}
+
+// Big screen: follow a room's matches (vanveer.in/?watch=ABCD opens straight into this).
+let helloFn = null;
+export function startWatching(code) {
+  if (!helloFn || !netAvailable()) return;
+  showOnlineScreen();
+  connect(helloFn());
+  whenOnline(() => watchRoom(code));
 }
 
 export function showOnlineScreen() {
