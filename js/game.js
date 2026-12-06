@@ -609,12 +609,17 @@ export function frameTimers(dt) {
 export function computeScale() {
   const { W, H } = view;
   // how much of the world fits on screen: tight enough that soldiers read clearly on a phone
-  let s = G.touch ? Math.max(W / 900, H / 490) : Math.max(W / 1000, H / 575);
+  // phones: a little more of the map, and more again on the tall maps, so enemies above and below show up
+  const tall = !!(G.map && G.map.h > 1500);
+  let s = G.touch ? Math.max(W / (tall ? 1080 : 1000), H / (tall ? 520 : 480)) : Math.max(W / 1000, H / 575);
   const p = G.player;
   if (cam.zoom && p && p.alive && curW(p)) {
-    // zoom out by the gun's level, but never past the point where the whole map width fits
+    // zoom out by the gun's level, but never past the point where the whole map width fits;
+    // on phones the zoom is capped so the hero never gets too small to see
     const fit = G.map ? view.W / (G.map.w + 120) : 0;
-    s = Math.min(s, Math.max(s / zoomOf(curW(p).key), fit));
+    const z = G.touch ? Math.min(1.5, zoomOf(curW(p).key)) : zoomOf(curW(p).key);
+    const floor = G.touch ? H / 608 : 0; // phones: the hero stays at least about 7% of the screen height
+    s = Math.min(s, Math.max(s / z, fit, floor));
   }
   return s;
 }
@@ -666,8 +671,12 @@ export function updateCamera(dt, look) {
   cam.x += (tx - cam.x) * k;
   cam.y += (ty - cam.y) * k;
   const m = G.map;
-  cam.x = cam.vw >= m.w ? m.w / 2 : clamp(cam.x, cam.vw / 2, m.w - cam.vw / 2);
+  // Phones: the camera may run a little past the map's sides and bottom, so a hero at the edge
+  // is never hidden under the thumb controls.
+  const padX = G.touch ? cam.vw * 0.14 : 0;
+  const padB = G.touch ? cam.vh * 0.22 : 0;
+  cam.x = cam.vw >= m.w ? m.w / 2 : clamp(cam.x, cam.vw / 2 - padX, m.w - cam.vw / 2 + padX);
   // Extra headroom so the top HUD never covers a player hugging the ceiling.
   const top = 64 / cam.scale;
-  cam.y = cam.vh >= m.h ? m.h / 2 : clamp(cam.y, cam.vh / 2 - top, m.h - cam.vh / 2);
+  cam.y = cam.vh >= m.h ? m.h / 2 : clamp(cam.y, cam.vh / 2 - top, m.h - cam.vh / 2 + padB);
 }
