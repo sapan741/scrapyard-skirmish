@@ -402,6 +402,12 @@
 #end .actions { grid-template-columns: 1fr 1fr; align-items: stretch; }
 #end .actions button { margin: 0; padding: 12px; font-size: 20px; }
 #end .table-wrap { max-height: 46vh; overflow-y: auto; margin-bottom: 12px; }
+#end-table { width: 100%; table-layout: fixed; }
+#end-table th, #end-table td { text-align: center; }
+#end-table th:nth-child(1), #end-table td:nth-child(1) { width: 14%; }
+#end-table th:nth-child(2), #end-table td:nth-child(2) { width: 42%; }
+#end-table th { font-size: 15px; }
+#end-table td { font-size: 18px; }
 .join-panel h3 { margin: 0 0 6px; }
 .join-field { display: block; margin: 0 0 10px; }
 .join-field span { display: block; font-size: 14px; opacity: 0.85; margin-bottom: 4px; }
