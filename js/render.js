@@ -1953,12 +1953,13 @@ function drawAimGuide() {
     glow(d.scope ? '255,60,50' : '120,240,255', ex, ey, 14, 0.9);
     ctx.globalCompositeOperation = 'source-over';
   }
-  // four short dashes a little ahead of the gun show where it points
+  // six short dashes a little ahead of the gun show where it points (the only aim mark)
+  const DASHES = 6;
   const m = muzzleOf(p);
-  const reach = 64 + 3 * 22 + 12;
+  const reach = 64 + (DASHES - 1) * 22 + 12;
   const tw = rayWall(m.x, m.y, dx * reach, dy * reach);
   ctx.lineCap = 'round';
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < DASHES; i++) {
     const a = 64 + i * 22;
     const b = a + 12;
     if (b > reach * tw) break;
@@ -1966,7 +1967,7 @@ function drawAimGuide() {
     const y0 = m.y + dy * a;
     const x1 = m.x + dx * b;
     const y1 = m.y + dy * b;
-    ctx.globalAlpha = 1 - i * 0.12;
+    ctx.globalAlpha = 1 - i * 0.09;
     ctx.strokeStyle = 'rgba(20,24,28,0.6)';
     ctx.lineWidth = 5;
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
@@ -1976,20 +1977,6 @@ function drawAimGuide() {
   }
   ctx.globalAlpha = 1;
   ctx.lineCap = 'butt';
-  if (G.touch) {
-    const dist = d.scope ? 360 : 150;
-    const x = sh.x + dx * dist;
-    const y = sh.y + dy * dist;
-    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(x, y, 9, 0, Math.PI * 2);
-    ctx.moveTo(x - 15, y); ctx.lineTo(x - 5, y);
-    ctx.moveTo(x + 5, y); ctx.lineTo(x + 15, y);
-    ctx.moveTo(x, y - 15); ctx.lineTo(x, y - 5);
-    ctx.moveTo(x, y + 5); ctx.lineTo(x, y + 15);
-    ctx.stroke();
-  }
 }
 
 function drawDamageNumbers() {
