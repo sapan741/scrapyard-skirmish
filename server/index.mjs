@@ -219,7 +219,7 @@ wss.on('connection', (ws, req) => {
         if (Date.now() - lastCreate < 3000) break; // one new room every few seconds per player
         lastCreate = Date.now();
         if (room) leaveRoom(p);
-        if (rooms.size >= MAX_ROOMS) { send(ws, { t: 'err', msg: 'Server is full. Try again soon.' }); break; }
+        if (rooms.size >= MAX_ROOMS) { send(ws, { t: 'err', msg: 'All online rooms are busy right now. Try again in a few minutes.' }); break; }
         const code = makeCode();
         if (!code) { send(ws, { t: 'err', msg: 'Could not create a room.' }); break; }
         const r = { code, host: p.pid, players: new Map(), watchers: new Map(), worker: null, roster: null, startMsg: null, cfg: { mode: 'ffa', map: 0, bots: 3, skill: 1, time: 300 } };
