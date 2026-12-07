@@ -52,7 +52,14 @@ const MAX_WATCHERS = 5; // big-screen viewers per room
 // Spectator mode is a backup, off unless the server is started with SPECTATE=1.
 const SPECTATE = process.env.SPECTATE === '1';
 const perIp = new Map();
-const ipOf = (req) => String(req.headers['fly-client-ip'] || req.socket.remoteAddress || '?');
+// Fly.io passes the player's address in fly-client-ip. On our own server, Caddy sits in front on the
+// same machine and passes it in x-forwarded-for; only trust that header when the request comes from Caddy.
+const ipOf = (req) => {
+  if (req.headers['fly-client-ip']) return String(req.headers['fly-client-ip']);
+  const local = /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(req.socket.remoteAddress || '');
+  const fwd = local && req.headers['x-forwarded-for'];
+  return String((fwd && fwd.split(',')[0].trim()) || req.socket.remoteAddress || '?');
+};
 
 // Token buckets: game input arrives about 30 times a second, everything else is rare.
 function bucket(rate, burst) {
