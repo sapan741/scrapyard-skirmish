@@ -31,6 +31,13 @@
     th.on { color: var(--gold); }
     tr.today td:first-child { box-shadow: inset 3px 0 0 var(--gold); }
     td.muted { color: var(--dim); }
+    .final { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 18px; }
+    .final h2 { margin: 0 0 6px; font-size: 17px; }
+    .final p { margin: 4px 0 10px; color: var(--dim); }
+    .final .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .final select { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: inherit; }
+    .final ol { margin: 10px 0 0; padding-left: 22px; }
+    .final .st { font-weight: 600; color: var(--gold); }
   </style>
 </head>
 <body>
@@ -44,6 +51,21 @@
   <main>
     <p id="msg" class="msg">Sign in with the owner's Google account to see player stats.</p>
     <section id="data" hidden>
+      <div class="final">
+        <h2>Cup Final</h2>
+        <p>Opening the Final closes Cup qualifying, takes the current top 8 as finalists and gives each of them one Quick Play round on the map below. Show the Final board on the big screen: vanveer.in/live.html?final</p>
+        <div class="row">
+          <span>Status: <span class="st" id="f-status">loading</span></span>
+          <label>Map <select id="f-map">
+            <option value="0">Village</option><option value="1">Jungle Kingdom</option><option value="2">Stepwell</option>
+            <option value="3">Golden City</option><option value="4">Waterfall Caves</option>
+          </select></label>
+          <button id="f-open">Open the Final</button>
+          <button id="f-close" class="ghost">Close the Final</button>
+          <button id="f-reset" class="ghost">Reset the Final</button>
+        </div>
+        <ol id="f-list"></ol>
+      </div>
       <div class="cards" id="cards"></div>
       <div class="tools">
         <input type="search" id="q" placeholder="Search name or batch">
@@ -141,6 +163,33 @@
         <td class="muted">${esc(p.device)}</td><td class="muted">${esc(p.src)}</td>
         <td class="muted">${fmtDate(p.firstSeen)}</td><td>${fmtDate(p.lastSeen)}</td></tr>`).join('');
     }
+
+    // ---- Cup Final controls
+    const cfgRef = F.doc(db, 'cupFinal', 'config');
+    let finalCfg = null;
+    function renderFinal() {
+      const c = finalCfg;
+      $('f-status').textContent = !c ? 'not set up' : c.open ? 'OPEN, finalists can play their round' : 'closed';
+      if (c && c.map != null) $('f-map').value = String(c.map);
+      const names = (c && c.names) || {};
+      $('f-list').innerHTML = c && c.finalists ? c.finalists.map((u) => `<li>${esc(names[u] || u)}</li>`).join('') : '';
+    }
+    F.onSnapshot(cfgRef, (d) => { finalCfg = d.exists() ? d.data() : null; renderFinal(); }, () => {});
+    $('f-open').addEventListener('click', async () => {
+      const top = await F.getDocs(F.query(F.collection(db, 'cup'), F.orderBy('best', 'desc'), F.limit(8)));
+      if (top.empty) { alert('No Cup scores yet.'); return; }
+      const names = {};
+      top.docs.forEach((d) => { const e = d.data(); names[d.id] = `${e.name}${e.batch ? ` (${e.batch})` : ''} - ${e.best}`; });
+      const list = top.docs.map((d) => d.id);
+      if (!confirm(`Open the Final for these ${list.length} players?\n\n${list.map((u) => names[u]).join('\n')}\n\nCup qualifying closes now.`)) return;
+      await F.setDoc(cfgRef, { open: true, finalists: list, names, map: Number($('f-map').value), round: String(Date.now()) });
+    });
+    $('f-close').addEventListener('click', async () => { if (finalCfg) await F.setDoc(cfgRef, { ...finalCfg, open: false }); });
+    $('f-reset').addEventListener('click', async () => {
+      if (!confirm('Reset the Final? This deletes the finalists list and all Final scores, and reopens Cup qualifying.')) return;
+      const snap = await F.getDocs(F.collection(db, 'cupFinal'));
+      await Promise.all(snap.docs.map((d) => F.deleteDoc(d.ref)));
+    });
 
     $('head').addEventListener('click', (e) => {
       const k = e.target.closest('th') && e.target.closest('th').dataset.k;
