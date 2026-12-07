@@ -1,6 +1,6 @@
 // Big-screen spectator mode is kept as a backup but switched off (Watch button and ?watch= link).
 export const SPECTATE_ENABLED = false;
-export const VERSION = '3.70.0';
+export const VERSION = '3.71.0';
 
 export const PHYS = {
   GRAV: 1375,
@@ -10,7 +10,7 @@ export const PHYS = {
   AIR_ACC: 1150,
   KNOCK_DECAY: 1100,
   JUMP_V: 470,
-  JET_ACC: 2420,
+  JET_ACC: 2950,
   MAX_FALL: 830,
   MAX_RISE: -495,
   FUEL_USE: 26 / 3, // jetpack flight time x3
@@ -44,26 +44,26 @@ export const MATCH = {
 // reserve -1 means unlimited.
 // range: fixed maximum travel distance in pixels (10 px = 1 m). Bullets stop there.
 export const WEAPONS = {
-  pistol: { name: 'Pistol', dmg: 20, rate: 0.26, mag: 12, reserve: -1, spread: 0.03, speed: 1500, life: 0.6, auto: false, reload: 1.0, len: 14, kick: 20, rank: 0, pref: 320, range: 700, snd: 'pistol', color: '#c9d1d9', shake: 1, zoom: 1.2 },
-  smg: { name: 'SMG', dmg: 10, rate: 0.065, mag: 55, reserve: 128, spread: 0.09, speed: 1450, life: 0.45, auto: true, reload: 1.3, len: 20, kick: 10, rank: 2, pref: 260, range: 560, snd: 'smg', color: '#8e9aa6', shake: 0.8, zoom: 1.3 },
-  assault: { name: 'Assault', dmg: 15, rate: 0.11, mag: 30, reserve: 120, spread: 0.045, speed: 1700, life: 0.7, auto: true, reload: 1.6, len: 28, kick: 14, rank: 4, pref: 360, range: 1000, snd: 'rifle', color: '#6f7d58', shake: 1.2, zoom: 1.8 },
+  pistol: { name: 'Pistol', dmg: 20, rate: 0.26, mag: 12, reserve: -1, spread: 0.03, speed: 1500, life: 0.6, auto: false, reload: 1.0, len: 14, kick: 20, rank: 0, pref: 320, range: 700, snd: 'pistol', color: '#c9d1d9', shake: 1, zoom: 1.5 },
+  smg: { name: 'SMG', dmg: 10, rate: 0.065, mag: 55, reserve: 128, spread: 0.09, speed: 1450, life: 0.45, auto: true, reload: 1.3, len: 20, kick: 10, rank: 2, pref: 260, range: 560, snd: 'smg', color: '#8e9aa6', shake: 0.8, zoom: 1.5 },
+  assault: { name: 'Assault', dmg: 15, rate: 0.11, mag: 30, reserve: 120, spread: 0.045, speed: 1700, life: 0.7, auto: true, reload: 1.6, len: 28, kick: 14, rank: 4, pref: 360, range: 1000, snd: 'rifle', color: '#6f7d58', shake: 1.2, zoom: 2 },
   // AKM: hits harder than the assault rifle, kicks more and spreads wider
-  akm: { name: 'AKM', dmg: 20, rate: 0.13, mag: 30, reserve: 120, spread: 0.06, speed: 1650, life: 0.7, auto: true, reload: 1.8, len: 30, kick: 18, rank: 4, pref: 380, range: 1000, snd: 'akm', color: '#8a5a32', shake: 1.5, zoom: 1.8 },
-  shotgun: { name: 'Shotgun', dmg: 11, pellets: 7, rate: 0.8, mag: 6, reserve: 24, spread: 0.2, speed: 1300, life: 0.28, auto: false, reload: 1.9, len: 30, kick: 140, rank: 3, pref: 120, range: 340, snd: 'shotgun', color: '#7a5a3a', shake: 3, zoom: 1.25 },
+  akm: { name: 'AKM', dmg: 20, rate: 0.13, mag: 30, reserve: 120, spread: 0.06, speed: 1650, life: 0.7, auto: true, reload: 1.8, len: 30, kick: 18, rank: 4, pref: 380, range: 1000, snd: 'akm', color: '#8a5a32', shake: 1.5, zoom: 2 },
+  shotgun: { name: 'Shotgun', dmg: 11, pellets: 7, rate: 0.8, mag: 6, reserve: 24, spread: 0.2, speed: 1300, life: 0.28, auto: false, reload: 1.9, len: 30, kick: 140, rank: 3, pref: 120, range: 340, snd: 'shotgun', color: '#7a5a3a', shake: 3, zoom: 1.5 },
   // botMult: bots hit softer with the heavy guns, so the player is not one-shot by a bot
-  sniper: { name: 'Sniper', dmg: 150, botMult: 0.65, headMult: 2, rate: 1.25, mag: 5, reserve: 15, spread: 0.004, speed: 3200, life: 0.8, auto: false, reload: 2.2, len: 38, kick: 90, rank: 4, pref: 700, range: 2600, snd: 'sniper', color: '#3f4a3c', shake: 3, scope: true, zoom: 3 },
-  rocket: { name: 'Rocket', dmg: 150, botMult: 0.6, direct: 2, splash: 115, rate: 1.1, mag: 1, reserve: 5, spread: 0.01, speed: 1050, life: 2.2, auto: false, reload: 2.0, autoReload: true, len: 32, kick: 120, rank: 5, pref: 450, range: 1300, snd: 'rocket', color: '#55613f', shake: 2, proj: 'rocket', zoom: 2.2 },
-  flamer: { name: 'Flamer', dmg: 5, rate: 0.035, mag: 120, reserve: 120, spread: 0.16, speed: 520, life: 0.42, auto: true, reload: 2.0, len: 34, kick: 4, rank: 2, pref: 130, range: 240, snd: 'flame', color: '#a0532d', shake: 0.3, proj: 'flame', zoom: 1.1 },
-  rail: { name: 'Railgun', dmg: 70, headMult: 1.6, rate: 0.95, mag: 4, reserve: 12, spread: 0, auto: false, reload: 2.0, len: 34, kick: 100, rank: 4, pref: 600, range: 1700, snd: 'rail', color: '#2f6f86', shake: 2.5, hitscan: true, zoom: 1.5 },
-  gada: { name: 'Iron Gada', dmg: 48, closeDmg: 78, rate: 0.48, mag: 8, reserve: -1, spread: 0.015, speed: 1060, life: 0.36, auto: false, reload: 0.9, len: 34, kick: 0, rank: 4, pref: 170, range: 350, snd: 'gada', color: '#f5c242', shake: 2.8, proj: 'gada', zoom: 1.15 },
-  chakra: { name: 'War Chakra', dmg: 29, rate: 0.42, mag: 6, reserve: 36, spread: 0.02, speed: 1120, life: 1.38, auto: false, reload: 1.35, len: 18, kick: 14, rank: 4, pref: 335, range: 760, snd: 'chakra', color: '#f4c242', shake: 1.6, proj: 'chakra', zoom: 1.45 },
-  trishul: { name: 'Wind Trishul', dmg: 85, botMult: 0.68, headMult: 1.6, rate: 0.9, mag: 4, reserve: 16, spread: 0.008, speed: 2100, life: 0.7, auto: false, reload: 1.8, len: 34, kick: 62, rank: 4, pref: 520, range: 1200, snd: 'trishul', color: '#9ab0c4', shake: 2.8, proj: 'trishul', zoom: 1.9 },
-  katar: { name: 'Katar Claws', dmg: 24, pellets: 2, closeDmg: 32, closeRange: 150, rate: 0.38, mag: 8, reserve: 48, spread: 0.035, speed: 1380, life: 0.25, auto: false, reload: 1.15, len: 24, kick: 14, rank: 4, pref: 160, range: 290, snd: 'katar', color: '#f0b848', shake: 1.5, proj: 'katar', zoom: 1.15 },
-  mortar: { name: 'Bronze Mortar', dmg: 80, botMult: 0.75, direct: 1.35, splash: 100, grav: 340, rate: 0.96, mag: 2, reserve: 14, spread: 0.015, speed: 940, life: 1.8, auto: false, reload: 1.85, autoReload: true, len: 32, kick: 100, rank: 4, pref: 380, range: 860, snd: 'mortar', color: '#d88c3e', shake: 2.4, proj: 'mortar', zoom: 1.75 },
+  sniper: { name: 'Sniper', dmg: 150, botMult: 0.65, headMult: 2, rate: 1.25, mag: 5, reserve: 15, spread: 0.004, speed: 3200, life: 0.8, auto: false, reload: 2.2, len: 38, kick: 90, rank: 4, pref: 700, range: 2600, snd: 'sniper', color: '#3f4a3c', shake: 3, scope: true, zoom: 6 },
+  rocket: { name: 'Rocket', dmg: 150, botMult: 0.6, direct: 2, splash: 115, rate: 1.1, mag: 1, reserve: 5, spread: 0.01, speed: 1050, life: 2.2, auto: false, reload: 2.0, autoReload: true, len: 32, kick: 120, rank: 5, pref: 450, range: 1300, snd: 'rocket', color: '#55613f', shake: 2, proj: 'rocket', zoom: 3 },
+  flamer: { name: 'Flamer', dmg: 5, rate: 0.035, mag: 120, reserve: 120, spread: 0.16, speed: 520, life: 0.42, auto: true, reload: 2.0, len: 34, kick: 4, rank: 2, pref: 130, range: 240, snd: 'flame', color: '#a0532d', shake: 0.3, proj: 'flame', zoom: 1 },
+  rail: { name: 'Railgun', dmg: 70, headMult: 1.6, rate: 0.95, mag: 4, reserve: 12, spread: 0, auto: false, reload: 2.0, len: 34, kick: 100, rank: 4, pref: 600, range: 1700, snd: 'rail', color: '#2f6f86', shake: 2.5, hitscan: true, zoom: 4 },
+  gada: { name: 'Iron Gada', dmg: 48, closeDmg: 78, rate: 0.48, mag: 8, reserve: -1, spread: 0.015, speed: 1060, life: 0.36, auto: false, reload: 0.9, len: 34, kick: 0, rank: 4, pref: 170, range: 350, snd: 'gada', color: '#f5c242', shake: 2.8, proj: 'gada', zoom: 1.2 },
+  chakra: { name: 'War Chakra', dmg: 29, rate: 0.42, mag: 6, reserve: 36, spread: 0.02, speed: 1120, life: 1.38, auto: false, reload: 1.35, len: 18, kick: 14, rank: 4, pref: 335, range: 760, snd: 'chakra', color: '#f4c242', shake: 1.6, proj: 'chakra', zoom: 2 },
+  trishul: { name: 'Wind Trishul', dmg: 85, botMult: 0.68, headMult: 1.6, rate: 0.9, mag: 4, reserve: 16, spread: 0.008, speed: 2100, life: 0.7, auto: false, reload: 1.8, len: 34, kick: 62, rank: 4, pref: 520, range: 1200, snd: 'trishul', color: '#9ab0c4', shake: 2.8, proj: 'trishul', zoom: 4 },
+  katar: { name: 'Katar Claws', dmg: 24, pellets: 2, closeDmg: 32, closeRange: 150, rate: 0.38, mag: 8, reserve: 48, spread: 0.035, speed: 1380, life: 0.25, auto: false, reload: 1.15, len: 24, kick: 14, rank: 4, pref: 160, range: 290, snd: 'katar', color: '#f0b848', shake: 1.5, proj: 'katar', zoom: 1.2 },
+  mortar: { name: 'Bronze Mortar', dmg: 80, botMult: 0.75, direct: 1.35, splash: 100, grav: 340, rate: 0.96, mag: 2, reserve: 14, spread: 0.015, speed: 940, life: 1.8, auto: false, reload: 1.85, autoReload: true, len: 32, kick: 100, rank: 4, pref: 380, range: 860, snd: 'mortar', color: '#d88c3e', shake: 2.4, proj: 'mortar', zoom: 3 },
   dragonfire: { name: 'Dragonfire', dmg: 9.5, botMult: 0.92, burn: 2.4, rate: 0.038, mag: 96, reserve: 280, spread: 0.13, speed: 760, life: 0.56, auto: true, reload: 1.4, len: 32, kick: 4, rank: 4, pref: 210, range: 380, snd: 'dragonfire', color: '#ff6c2c', shake: 0.35, proj: 'flame', zoom: 1.2 },
-  stinger: { name: 'Venom Stinger', dmg: 21, poison: 16, poisonDur: 2.6, rate: 0.23, mag: 12, reserve: 72, spread: 0.018, speed: 1480, life: 0.55, auto: true, reload: 1.3, len: 26, kick: 12, rank: 4, pref: 380, range: 680, snd: 'stinger', color: '#7cff4a', shake: 1.0, proj: 'stinger', zoom: 1.45 },
-  warbow: { name: 'Nomad War-Bow', dmg: 22, pellets: 2, rate: 0.42, mag: 8, reserve: 48, spread: 0.022, speed: 1560, life: 0.55, auto: false, reload: 1.3, len: 26, kick: 16, rank: 4, pref: 400, range: 680, snd: 'warbow', color: '#e8b848', shake: 1.4, proj: 'warbow', zoom: 1.5 },
-  horncannon: { name: 'Horn Cannon', dmg: 26, falloffAt: 420, falloffMult: 0.8, rate: 0.26, mag: 12, reserve: 72, spread: 0.03, speed: 1580, life: 0.45, auto: true, reload: 1.55, len: 30, kick: 28, rank: 4, pref: 320, range: 540, snd: 'horncannon', color: '#de9644', shake: 1.8, proj: 'horncannon', zoom: 1.35 },
+  stinger: { name: 'Venom Stinger', dmg: 21, poison: 16, poisonDur: 2.6, rate: 0.23, mag: 12, reserve: 72, spread: 0.018, speed: 1480, life: 0.55, auto: true, reload: 1.3, len: 26, kick: 12, rank: 4, pref: 380, range: 680, snd: 'stinger', color: '#7cff4a', shake: 1.0, proj: 'stinger', zoom: 2 },
+  warbow: { name: 'Nomad War-Bow', dmg: 22, pellets: 2, rate: 0.42, mag: 8, reserve: 48, spread: 0.022, speed: 1560, life: 0.55, auto: false, reload: 1.3, len: 26, kick: 16, rank: 4, pref: 400, range: 680, snd: 'warbow', color: '#e8b848', shake: 1.4, proj: 'warbow', zoom: 3 },
+  horncannon: { name: 'Horn Cannon', dmg: 26, falloffAt: 420, falloffMult: 0.8, rate: 0.26, mag: 12, reserve: 72, spread: 0.03, speed: 1580, life: 0.45, auto: true, reload: 1.55, len: 30, kick: 28, rank: 4, pref: 320, range: 540, snd: 'horncannon', color: '#de9644', shake: 1.8, proj: 'horncannon', zoom: 1.5 },
 };
 
 export const NADES = {
@@ -81,8 +81,11 @@ export const BOT_PACE = 0.7;
 // walk between flights instead of hovering all match
 export const BOT_JET = 0.3;
 // how a gun is drawn in the hands: arm pivot below the gameplay shoulder, and size
-// How far each gun's zoom pulls the camera out (1 = no zoom). The scope gun also gets a laser.
+// Each gun's zoom level, 1x to 6x (1 = no zoom button). The scope gun also gets a laser.
 export const zoomOf = (key) => (WEAPONS[key] && WEAPONS[key].zoom) || 1;
+// What a zoom level does to the view: pulls the camera out a little and, much more, lets it look
+// ahead along the aim, so a 6x sniper sees far down its line while the hero stays a readable size.
+export const zoomView = (z) => ({ out: 1 + (z - 1) * 0.14, far: (z - 1) * 150 });
 
 export const GUN_VIEW = {
   drop: 6,
@@ -94,10 +97,10 @@ export const GUN_VIEW = {
 // Character roster: stats, movement physics mode, signature weapon, ability, passive, and body rig.
 export const MOVE_TYPES = {
   fly: { name: 'Fly', jetScale: 1.0, fuelUseScale: 1.0, jumpV: 0, glideFall: 0, chargeMult: 1 },
-  glide: { name: 'Glide', jetScale: 0.70, fuelUseScale: 0.9, jumpV: 0, glideFall: 230, chargeMult: 1 },
-  high_leap: { name: 'High Leap', jetScale: 0.92, fuelUseScale: 0.68, jumpV: 520, leapCost: 6, glideFall: 0, chargeMult: 1 },
-  hover: { name: 'Hover', jetScale: 0.90, fuelUseScale: 0.80, jumpV: 0, glideFall: 0, hoverDamp: 1.25, chargeMult: 1 },
-  ground_charge: { name: 'Ground Charge', jetScale: 0.65, fuelUseScale: 1.0, jumpV: 360, glideFall: 0, chargeMult: 1.45 },
+  glide: { name: 'Glide', jetScale: 0.85, fuelUseScale: 0.9, jumpV: 0, glideFall: 230, chargeMult: 1 },
+  high_leap: { name: 'High Leap', jetScale: 0.95, fuelUseScale: 0.68, jumpV: 520, leapCost: 6, glideFall: 0, chargeMult: 1 },
+  hover: { name: 'Hover', jetScale: 0.93, fuelUseScale: 0.80, jumpV: 0, glideFall: 0, hoverDamp: 1.25, chargeMult: 1 },
+  ground_charge: { name: 'Ground Charge', jetScale: 0.82, fuelUseScale: 1.0, jumpV: 360, glideFall: 0, chargeMult: 1.45 },
 };
 
 export const HEROES = {

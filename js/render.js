@@ -2038,8 +2038,9 @@ export function renderWorld() {
   drawBackdropLayers();
   drawDust(dt);
   ctx.save();
-  const sx = (Math.random() - 0.5) * G.shake;
-  const sy = (Math.random() - 0.5) * G.shake;
+  // shake as a quick smooth wobble rather than a random jump every frame
+  const sx = Math.sin(now * 0.052) * G.shake * 0.45;
+  const sy = Math.cos(now * 0.043) * G.shake * 0.45;
   ctx.translate(W / 2, H / 2);
   ctx.scale(cam.scale, cam.scale);
   ctx.translate(-cam.x + sx, -cam.y + sy);

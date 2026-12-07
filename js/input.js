@@ -1,5 +1,5 @@
 import { G, cam, view } from './state.js';
-import { WEAPONS, NADE_TYPES, zoomOf } from './config.js';
+import { WEAPONS, NADE_TYPES, zoomOf, zoomView } from './config.js';
 import { clamp } from './util.js';
 import { curW, shoulder, nearWeapon } from './combat.js';
 
@@ -285,8 +285,9 @@ export function readPlayerInput() {
     const dx = clamp(move.dx / move.SR, -1, 1);
     const dy = clamp(move.dy / move.SR, -1, 1);
     mx = Math.abs(dx) < 0.2 ? 0 : dx;
-    // the stick must point clearly upward, so running diagonally does not fire the jetpack
-    if (dy < -0.58 && -dy > Math.abs(dx) * 0.75) jet = true;
+    // half way up, anywhere within about 60 degrees of straight up, fires the boots;
+    // a flat sideways push still only runs
+    if (dy < -0.5 && -dy > Math.abs(dx) * 0.58) jet = true;
     if (dy > 0.6 && Math.abs(dx) < 0.5) crouch = true;
   }
   if (aim) {
@@ -343,7 +344,7 @@ export function readPlayerInput() {
     // The camera stays on the hero, like Mini Militia: turning the aim stick must not slide the
     // world. Only a zoomed (scoped) gun looks ahead, along the aim, while the stick is held out.
     const w = curW(p);
-    const far = w && cam.zoom ? 140 + (zoomOf(w.key) - 1) * 260 : 0;
+    const far = w && cam.zoom ? zoomView(zoomOf(w.key)).far : 0;
     look.x = Math.cos(p.aim) * far * lastAimMag;
     look.y = Math.sin(p.aim) * far * 0.6 * lastAimMag;
   }

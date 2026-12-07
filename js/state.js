@@ -53,6 +53,7 @@ export const view = { W: 800, H: 450, DPR: 1, safe: { l: 0, r: 0, t: 0, b: 0 } }
 
 export function resetWorld() {
   cam.lx = 0;
+  cam.vy = 0;
   cam.ly = 0;
   G.spectate = false;
   G.specTarget = null;
