@@ -52,36 +52,35 @@ export const BACKDROPS = {
     const W = map.w + 2400;
     const [far, mid] = [def.theme.far, def.theme.mid];
     let a = '';
-    a += ridge(K, W, 500, 90, shade(far, 0.16), 0.8).svg;
-    const r2 = ridge(K, W, 610, 30, far, 1.4);
+    a += ridge(K, W, 470, 95, shade(far, 0.2), 0.7).svg;
+    a += ridge(K, W, 540, 60, shade(far, 0.08), 1.05).svg;
+    const r2 = ridge(K, W, 610, 32, far, 1.4);
     a += r2.svg + `<rect x="0" y="640" width="${W}" height="120" fill="${far}"/>`;
-    for (let x = 300; x < W; x += K.rr(500, 900)) {
-      for (let k = 0; k < 4; k++) a += house(x + k * 56, r2.at(x) + 6, 50, K.rr(30, 60), shade(far, -0.06), K.rnd() < 0.5 ? 'dome' : 'flat', shade('#e2b04a', -0.05));
+    for (let x = 260; x < W; x += K.rr(460, 820)) {
+      for (let k = 0; k < 4; k++) a += house(x + k * 56, r2.at(x) + 6, 50, K.rr(32, 68), shade(far, -0.07), K.rnd() < 0.55 ? 'dome' : 'flat', shade('#e2b04a', -0.04));
     }
     let b = '';
-    const m1 = ridge(K, W, 664, 14, mid, 2);
+    const m1 = ridge(K, W, 664, 16, mid, 2);
     b += m1.svg + `<rect x="0" y="680" width="${W}" height="80" fill="${mid}"/>`;
-    for (let x = 60; x < W; x += K.rr(120, 240)) b += tree(K, x, m1.at(x) + 6, K.rr(1.2, 1.8), shade(mid, -0.25), K.rnd() < 0.6 ? 'palm' : 'round');
-    for (let x = 200; x < W; x += K.rr(400, 700)) b += house(x, m1.at(x) + 8, 70, 46, '#e0b45a', 'dome', '#f2cc6a');
+    for (let x = 60; x < W; x += K.rr(110, 220)) b += tree(K, x, m1.at(x) + 6, K.rr(1.2, 1.85), shade(mid, -0.25), K.rnd() < 0.6 ? 'palm' : 'round');
+    for (let x = 200; x < W; x += K.rr(380, 680)) b += house(x, m1.at(x) + 8, 72, 48, '#e0b45a', 'dome', '#f4cf6c');
     return { far: layer(W, 0.5, a), mid: layer(W, 0.6, b) };
   },
-  // misty green mountains and dense forest (also used by the caves map)
+  // misty layered mountain ridges and lush rainforest foothills (used by jungle & caves)
   jungle(K, map, def) {
     const W = map.w + 2400;
     const [far, mid] = [def.theme.far, def.theme.mid];
     let a = '';
-    // tall peaks
-    for (let x = -100; x < W; x += K.rr(260, 420)) {
-      const h = K.rr(220, 380); const w = K.rr(240, 380);
-      a += `<path d="M${f1(x)} 640 L${f1(x + w * 0.45)} ${f1(640 - h)} L${f1(x + w * 0.55)} ${f1(640 - h + 14)} L${f1(x + w)} 640 Z" fill="${shade(far, 0.18)}"/>`;
-    }
-    const r2 = ridge(K, W, 560, 70, far, 1.3);
+    a += ridge(K, W, 420, 150, shade(far, 0.24), 0.75).svg;
+    a += ridge(K, W, 500, 105, shade(far, 0.12), 1.1).svg;
+    a += `<rect x="0" y="520" width="${W}" height="50" fill="#ffffff" opacity="0.1"/>`;
+    const r2 = ridge(K, W, 575, 68, far, 1.4);
     a += r2.svg + `<rect x="0" y="640" width="${W}" height="120" fill="${far}"/>`;
-    for (let x = 40; x < W; x += K.rr(40, 90)) a += tree(K, x, r2.at(x) + 10, K.rr(0.9, 1.4), shade(far, -0.12));
+    for (let x = 40; x < W; x += K.rr(38, 84)) a += tree(K, x, r2.at(x) + 10, K.rr(0.9, 1.4), shade(far, -0.14));
     let b = '';
-    const m1 = ridge(K, W, 650, 26, mid, 2);
+    const m1 = ridge(K, W, 650, 28, mid, 2);
     b += m1.svg + `<rect x="0" y="680" width="${W}" height="80" fill="${mid}"/>`;
-    for (let x = 20; x < W; x += K.rr(50, 110)) b += tree(K, x, m1.at(x) + 8, K.rr(1.5, 2.3), shade(mid, K.rr(-0.3, -0.12)), K.rnd() < 0.15 ? 'palm' : 'round');
+    for (let x = 20; x < W; x += K.rr(48, 105)) b += tree(K, x, m1.at(x) + 8, K.rr(1.5, 2.3), shade(mid, K.rr(-0.3, -0.12)), K.rnd() < 0.15 ? 'palm' : 'round');
     return { far: layer(W, 0.5, a), mid: layer(W, 0.6, b) };
   },
   fort(K, map, def) {
@@ -128,18 +127,17 @@ export const BACKDROPS = {
     const W = map.w + 2400;
     const [far, mid] = [def.theme.far, def.theme.mid];
     let a = '';
-    a += ridge(K, W, 480, 120, shade(far, 0.14), 0.7).svg;
-    const r2 = ridge(K, W, 590, 60, far, 1.2);
+    a += ridge(K, W, 470, 115, shade(far, 0.18), 0.7).svg;
+    a += ridge(K, W, 540, 80, shade(far, 0.08), 0.95).svg;
+    const r2 = ridge(K, W, 595, 58, far, 1.2);
     a += r2.svg + `<rect x="0" y="640" width="${W}" height="120" fill="${far}"/>`;
-    for (let x = 100; x < W; x += K.rr(120, 260)) a += tree(K, x, r2.at(x) + 8, K.rr(0.8, 1.2), shade(far, -0.1), K.rnd() < 0.25 ? 'palm' : 'round');
+    for (let x = 100; x < W; x += K.rr(110, 230)) a += tree(K, x, r2.at(x) + 8, K.rr(0.85, 1.25), shade(far, -0.11), K.rnd() < 0.25 ? 'palm' : 'round');
     let b = '';
     const m1 = ridge(K, W, 662, 18, mid, 2.2);
     b += m1.svg + `<rect x="0" y="680" width="${W}" height="80" fill="${mid}"/>`;
-    // field strips in two greens and mustard yellow
     for (let x = 0; x < W; x += K.rr(160, 320)) b += `<rect x="${f1(x)}" y="${f1(m1.at(x) + 6)}" width="${f1(K.rr(120, 260))}" height="12" fill="${K.pick([shade(mid, 0.1), shade(mid, -0.06), '#d7cf6a'])}" opacity="0.8"/>`;
-    for (let x = 80; x < W; x += K.rr(150, 300)) b += tree(K, x, m1.at(x) + 6, K.rr(1.2, 1.8), shade(mid, -0.25), K.rnd() < 0.3 ? 'palm' : 'round');
-    for (let x = 500; x < W; x += K.rr(600, 1000)) for (let k = 0; k < 2; k++) b += house(x + k * 60, m1.at(x) + 8, 48, 30, '#c9a483', 'tile', '#a9634a');
-    // electric poles with sagging wires
+    for (let x = 80; x < W; x += K.rr(150, 290)) b += tree(K, x, m1.at(x) + 6, K.rr(1.2, 1.8), shade(mid, -0.25), K.rnd() < 0.3 ? 'palm' : 'round');
+    for (let x = 500; x < W; x += K.rr(560, 960)) for (let k = 0; k < 2; k++) b += house(x + k * 60, m1.at(x) + 8, 48, 30, '#c9a483', 'tile', '#a9634a');
     const poles = [];
     for (let x = 120; x < W; x += 320) poles.push([x, m1.at(x) + 6]);
     for (const [x, y] of poles) b += `<path d="M${x} ${y} L${x} ${y - 110} M${x - 14} ${y - 104} h28" stroke="${shade(mid, -0.35)}" stroke-width="4"/>`;

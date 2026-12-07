@@ -106,7 +106,7 @@ function paintMap(key) {
   // ---------------- background ----------------
   const bg = [];
   // outdoor scenery goes behind the room interiors; lights and doors go inside them
-  const INSIDE = new Set(['torch', 'lamp', 'lantern', 'tubelight', 'gateDoors']);
+  const INSIDE = new Set(['torch', 'lamp', 'lantern', 'tubelight', 'gateDoors', 'treasure', 'stalactites', 'ladder']);
   const props = (def.decor || []).map((d) => {
     const fn = PROPS[d.k];
     if (!fn) { console.warn('no prop', d.k); return { d, out: {} }; }
@@ -187,8 +187,14 @@ function tops(K, shapes, pal, map) {
         let open = null;
         const emit = () => {
           if (seg.length > 1) {
-            if (open) out.push(`<path d="${L(seg.map(([x, y]) => [x, y + 7]))}" fill="none" stroke="${pal.grass[0]}" stroke-width="15" stroke-linecap="round"/><path d="${L(seg.map(([x, y]) => [x, y + 3]))}" fill="none" stroke="${pal.grass[1]}" stroke-width="6" stroke-linecap="round"/>`);
-            else out.push(`<path d="${L(seg.map(([x, y]) => [x, y + 3]))}" fill="none" stroke="${pal.rim}" stroke-width="5" stroke-linecap="round" opacity="0.8"/>`);
+            if (open) {
+              out.push(`<path d="${L(seg.map(([x, y]) => [x, y + 12]))}" fill="none" stroke="#301b0e" stroke-width="8" stroke-linecap="round" opacity="0.28"/>`);
+              out.push(`<path d="${L(seg.map(([x, y]) => [x, y + 8]))}" fill="none" stroke="${pal.grass[2]}" stroke-width="15" stroke-linecap="round"/>`);
+              out.push(`<path d="${L(seg.map(([x, y]) => [x, y + 5]))}" fill="none" stroke="${pal.grass[0]}" stroke-width="10" stroke-linecap="round"/>`);
+              out.push(`<path d="${L(seg.map(([x, y]) => [x, y + 2.5]))}" fill="none" stroke="${pal.grass[1]}" stroke-width="4.5" stroke-linecap="round"/>`);
+            } else {
+              out.push(`<path d="${L(seg.map(([x, y]) => [x, y + 3]))}" fill="none" stroke="${pal.rim}" stroke-width="4" stroke-linecap="round" opacity="0.28"/>`);
+            }
           }
           seg = [];
         };
@@ -217,9 +223,12 @@ function grassTufts(K, shapes, pal, map) {
         const nb = 1 + ((K.rnd() * 3) | 0);
         for (let k = 0; k < nb; k++) {
           const bx = x + K.rr(-4, 4);
-          const h = K.rr(5, 12);
+          const h = K.rr(6, 13);
           const lean = K.rr(-5, 5);
           out.push(`<path d="M${f1(bx - 2.2)} ${f1(y + 3)} Q${f1(bx + lean * 0.4)} ${f1(y - h * 0.6)} ${f1(bx + lean)} ${f1(y - h)} Q${f1(bx + lean * 0.2 + 1)} ${f1(y - h * 0.4)} ${f1(bx + 2.2)} ${f1(y + 3)} Z" fill="${pal.grass[k % 3]}" stroke="${INK}" stroke-width="0.8"/>`);
+        }
+        if (K.rnd() < 0.14) {
+          out.push(`<circle cx="${f1(x + K.rr(-4, 4))}" cy="${f1(y - K.rr(4, 9))}" r="2" fill="${K.pick(['#f6de68', '#fff4d6', '#ee7a52'])}" stroke="${INK}" stroke-width="0.5"/>`);
         }
       }
     }

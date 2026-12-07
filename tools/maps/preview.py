@@ -10,7 +10,12 @@ for name, hz in [('far', 0.42), ('mid', 0.6)]:
     L = Image.open(f'assets/maps/{key}-{name}.webp').convert('RGBA')
     lw = int((W+2400)*S); L = L.resize((lw, int(760*S)))
     y = int(h*hz) - L.height + int(120*S)
-    im.alpha_composite(L.crop((int(1200*S), 0, int(1200*S)+w, L.height)), (0, max(-L.height, y)))
+    crop = L.crop((int(1200*S), 0, int(1200*S)+w, L.height))
+    # extend bottom pixel band downwards to the bottom of the canvas (matching in-game render.js)
+    bot_col = crop.getpixel((w // 2, crop.height - 1))
+    if y + L.height < h:
+        im.paste(bot_col, (0, y + L.height, w, h))
+    im.alpha_composite(crop, (0, max(-L.height, y)))
 for n in ('bg','fg'):
     L = Image.open(f'assets/maps/{key}-{n}.webp').convert('RGBA').resize((w,h))
     im.alpha_composite(L)
