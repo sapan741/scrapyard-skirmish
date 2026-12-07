@@ -67,6 +67,10 @@ function snapshot() {
     r2(Math.max(0, s.burnT)), r2(Math.max(0, G.time - s.lastHurt)), r2(s.meleeAnim), s.kills, s.deaths,
     [s.nades.frag, s.nades.prox, s.nades.gas], NADE_TYPES.indexOf(s.nadeType), Number.isFinite(s.respawnT) ? r1(Math.max(0, s.respawnT)) : -1,
     r2(s.reloadDur || 1), r2(s.reloadDur2 || 1),
+    s.inSeq || 0, s.inSeq ? Math.round((G.time - s.inAt) * 1000) : 0,
+    // movement timers from abilities, so the phone's own prediction moves the same way
+    r2(Math.max(0, s.dashT || 0)), r2(s.pounceT || 0), r2(s.swoopT || 0), s.slamming ? r2(Math.max(0.01, s.slamT || 0)) : 0, r2(s.braceT || 0), r2(s.bulwarkT || 0), r2(s.slowT || 0),
+    r2(s.abilityCD || 0), r2(s.stampedeT || 0),
   ]);
   const B = G.bullets.map((b) => [r(b.x), r(b.y), r(b.vx), r(b.vy), b.kind, b.key, r2(b.life), b.mx == null ? null : r(b.mx), b.my == null ? null : r(b.my)]);
   const N = G.nades.map((n) => [r(n.x), r(n.y), r(n.vx), r(n.vy), n.type, r2(n.spin), n.stuck ? 1 : 0, r2(n.fuse)]);
@@ -111,8 +115,11 @@ parentPort.on('message', (m) => {
     if (m.nd) I.nade = true;
     if (m.ml) I.melee = true;
     if (m.pk) I.pick = true;
+    if (m.ab) I.ability = true;
     if (NADE_TYPES[m.nt]) s.nadeType = NADE_TYPES[m.nt];
     s.lastInput = Date.now();
+    // which input this is and when it took effect, so the phone can line its own record up with ours
+    if (Number.isFinite(m.q)) { s.inSeq = m.q | 0; s.inAt = G.time; }
   } else if (m.t === 'leave') {
     // a player who leaves mid-match is handed to the AI so the match stays balanced
     const s = byPid.get(m.pid);

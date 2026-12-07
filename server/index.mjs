@@ -195,7 +195,7 @@ wss.on('connection', (ws, req) => {
   perIp.set(ip, (perIp.get(ip) || 0) + 1);
   ws.on('close', () => { const n = (perIp.get(ip) || 1) - 1; if (n > 0) perIp.set(ip, n); else perIp.delete(ip); });
   const p = { pid: nextPid++, ws, name: 'Player', color: COLORS[0], loadout: 'assault', room: null, inMatch: false, alive: true };
-  const inputOk = bucket(60, 90);
+  const inputOk = bucket(75, 110); // 30 a second plus extra sends when a stick or button changes
   const otherOk = bucket(4, 10);
   let dropped = 0;
   let lastCreate = 0;

@@ -121,32 +121,17 @@ function updateHeroActive(s, dt, h) {
   }
 }
 
-function updateSoldier(s, dt) {
-  if (!s.alive) {
-    if (Number.isFinite(s.respawnT)) {
-      s.respawnT -= dt / G.speed;
-      if (s.respawnT <= 0) spawnSoldier(s);
-    }
-    return;
-  }
+// Movement physics for one soldier: running, crouch, leaps, jetpack, gravity, fuel and collisions.
+// The server and offline matches run it inside updateSoldier; online, each phone also runs it for its
+// own hero (predict = true, no sounds or landing effects) so the hero answers the sticks at once
+// instead of waiting a round trip for the server (see net.js).
+export function stepMovement(s, dt, predict = false) {
   const I = s.in;
   const h = s.hero ? HEROES[s.hero] : null;
   const mt = MOVE_TYPES[(h && h.moveType) || 'fly'] || MOVE_TYPES.fly;
   const maxFuel = s.maxFuel || (h ? h.fuel : 100);
-  s.spawnProt = Math.max(0, s.spawnProt - dt);
-  s.fireCD -= dt;
-  s.nadeCD -= dt;
-  s.meleeCD -= dt;
-  s.meleeAnim = Math.max(0, s.meleeAnim - dt);
-  s.abilityCD = Math.max(0, (s.abilityCD || 0) - dt);
   s.leapCD = Math.max(0, (s.leapCD || 0) - dt);
   s.wallFuelCD = Math.max(0, (s.wallFuelCD || 0) - dt);
-  if (s.braceT > 0) s.braceT = Math.max(0, s.braceT - dt);
-  if (h) updateHeroActive(s, dt, h);
-  // a held aim stick (I.rep) re-arms single-shot guns each time they are ready, like the bots
-  if (!I.fire || I.rep || (s.bot && s.fireCD <= 0)) s.latch = false;
-  if (s.dual) { s.fireCD2 -= dt; if (!I.fire || I.rep) s.latch2 = false; }
-
   // stagger after being shoved: no jetpack and little control for a moment
   let mxIn = I.mx;
   let jetIn = I.jet;
@@ -193,7 +178,7 @@ function updateSoldier(s, dt) {
     s.onGround = false;
     s.leapCD = 0.45;
     s.fuel = Math.max(0, s.fuel - (mt.leapCost || 0));
-    if (!G.headless) Snd.play('leap', s === G.player ? 0.65 : volAt(s.x, s.y) * 0.3, s.x);
+    if (!G.headless && !predict) Snd.play('leap', s === G.player ? 0.65 : volAt(s.x, s.y) * 0.3, s.x);
   }
   // Acrobat passive: wall touch mid-air refreshes stamina burst cleanly
   if (h && h.passive && h.passive.id === 'acrobat' && !s.onGround && s.hitWall !== 0 && s.wallFuelCD <= 0) {
@@ -251,12 +236,40 @@ function updateSoldier(s, dt) {
   const vyBefore = s.vy;
   const wasGround = s.onGround;
   moveBody(s, dt);
-  if (s.slamming && !wasGround && s.onGround) landVaultSlam(s);
-  if (!G.headless && !wasGround && s.onGround && vyBefore > 480) landingFx(s.x + s.w / 2, s.y + s.h, Math.min(1.5, vyBefore / 600));
-  if (!wasGround && s.onGround && vyBefore > 260) Snd.play('land', s === G.player ? Math.min(1, vyBefore / 700) : volAt(s.x, s.y) * 0.4, s.x);
+  if (s.slamming && !wasGround && s.onGround && !predict) landVaultSlam(s);
+  if (!G.headless && !predict && !wasGround && s.onGround && vyBefore > 480) landingFx(s.x + s.w / 2, s.y + s.h, Math.min(1.5, vyBefore / 600));
+  if (!predict && !wasGround && s.onGround && vyBefore > 260) Snd.play('land', s === G.player ? Math.min(1, vyBefore / 700) : volAt(s.x, s.y) * 0.4, s.x);
   updateThrusters(s, dt);
   // open sky: soft limit at the top of the world instead of a ceiling
   if (s.y < 12) { s.y = 12; if (s.vy < 0) s.vy = 0; }
+  return jetIn;
+}
+
+function updateSoldier(s, dt) {
+  if (!s.alive) {
+    if (Number.isFinite(s.respawnT)) {
+      s.respawnT -= dt / G.speed;
+      if (s.respawnT <= 0) spawnSoldier(s);
+    }
+    return;
+  }
+  const I = s.in;
+  const h = s.hero ? HEROES[s.hero] : null;
+  const mt = MOVE_TYPES[(h && h.moveType) || 'fly'] || MOVE_TYPES.fly;
+  const maxFuel = s.maxFuel || (h ? h.fuel : 100);
+  s.spawnProt = Math.max(0, s.spawnProt - dt);
+  s.fireCD -= dt;
+  s.nadeCD -= dt;
+  s.meleeCD -= dt;
+  s.meleeAnim = Math.max(0, s.meleeAnim - dt);
+  s.abilityCD = Math.max(0, (s.abilityCD || 0) - dt);
+  if (s.braceT > 0) s.braceT = Math.max(0, s.braceT - dt);
+  if (h) updateHeroActive(s, dt, h);
+  // a held aim stick (I.rep) re-arms single-shot guns each time they are ready, like the bots
+  if (!I.fire || I.rep || (s.bot && s.fireCD <= 0)) s.latch = false;
+  if (s.dual) { s.fireCD2 -= dt; if (!I.fire || I.rep) s.latch2 = false; }
+
+  const jetIn = stepMovement(s, dt);
 
   s.facing = Math.cos(s.aim) >= 0 ? 1 : -1;
   if (s.onGround) {
