@@ -2,17 +2,115 @@
 // local player's input, rebuilds the world from 20 Hz snapshots, smooths other players
 // by interpolating between snapshots, and replays the effects and sounds the server saw.
 import { G, cam, resetWorld, message } from './state.js';
-import { BODY, NADE_TYPES, MATCH, ONLINE_SPEED } from './config.js';
+import { BODY, NADE_TYPES, MATCH, ONLINE_SPEED, HEROES } from './config.js';
 import { MAPS } from './maps.js';
 import { makeSoldier, updateItems, announceKill } from './combat.js';
 import { particle } from './fx.js';
-import { thrusterFx } from './game.js';
+import { thrusterFx, stepMovement } from './game.js';
 import { Snd } from './audio.js';
 import { clamp } from './util.js';
 import { GAME_SERVER } from './net-config.js';
 
 const INTERP = 0.085; // seconds other players are drawn behind the newest snapshot
 const SEND_HZ = 30;
+
+// ---------- own-hero prediction ----------
+// The phone moves its own hero at once with the same physics the server runs, so the sticks
+// respond instantly instead of after a round trip. Each server snapshot is compared with where the
+// hero was one round trip ago (when the server last heard our input); the difference is eased
+// away over the next frames. A big gap (respawn, dash, explosion) snaps to the server's position.
+const pred = { on: false, hist: [], cx: 0, cy: 0, seq: 0, sentAt: new Map(), used: { mx: 0, jet: false, crouch: false } };
+const SNAP_DIST = 300; // beyond this (a pounce the phone only hears about late) jump straight there
+function resetPrediction() { pred.on = false; pred.hist.length = 0; pred.cx = 0; pred.cy = 0; }
+function predictOwn(me, dt, now) {
+  // same 120 Hz steps as the server, so a slow frame cannot carry the hero through a wall
+  const T = Math.min(0.1, dt) * G.speed;
+  const n = Math.max(1, Math.ceil(T * 120 - 1e-6));
+  // move by the input the server has been sent, so both sides follow the same timeline
+  const live = me.in;
+  me.in = { ...live, mx: pred.used.mx, jet: pred.used.jet, crouch: pred.used.crouch };
+  for (let i = 0; i < n; i++) stepMovement(me, T / n, true);
+  me.in = live;
+  const k = 1 - Math.exp(-10 * dt);
+  const ax = pred.cx * k;
+  const ay = pred.cy * k;
+  me.x += ax;
+  me.y += ay;
+  pred.cx -= ax;
+  pred.cy -= ay;
+  // shift the record by the same amount, so the next comparison only sees what is still wrong
+  for (const h of pred.hist) { h.x += ax; h.y += ay; }
+  pred.hist.push({ t: now, x: me.x, y: me.y, vx: me.vx, vy: me.vy, fuel: me.fuel });
+  while (pred.hist.length && pred.hist[0].t < now - 2) pred.hist.shift();
+}
+function pastState(t) {
+  const H = pred.hist;
+  if (!H.length || t < H[0].t) return null;
+  for (let i = H.length - 1; i > 0; i--) {
+    if (H[i - 1].t <= t) {
+      const a = H[i - 1];
+      const b = H[i];
+      const k = clamp((t - a.t) / Math.max(1e-4, b.t - a.t), 0, 1);
+      return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, vx: b.vx, vy: b.vy, fuel: a.fuel + (b.fuel - a.fuel) * k };
+    }
+  }
+  return H[H.length - 1];
+}
+function reconcile(me, row, recv) {
+  if (!pred.on) return;
+  // The server says which of our inputs it last applied and how long ago; our own record at
+  // (when we started using that input + that long) is the moment its snapshot describes.
+  // An older server without that note: estimate it from the round trip instead.
+  const sent = row[31] ? pred.sentAt.get(row[31]) : undefined;
+  let t;
+  if (sent != null) t = sent + row[32] / 1000 / G.speed;
+  else t = recv - clamp((net.ping || 120) / 1000, 0.02, 0.9) - 0.5 / SEND_HZ;
+  const was = pastState(t);
+  // ability timers (dash, pounce, slam...) as the server has them, counted down to now
+  if (row.length > 39) {
+    const el = Math.max(0, (recv - t) * G.speed);
+    const left = (v) => Math.max(0, v - el);
+    me.dashT = left(row[33]);
+    me.pounceT = left(row[34]);
+    me.swoopT = left(row[35]);
+    me.slamT = left(row[36]);
+    me.slamming = me.slamT > 0;
+    me.braceT = left(row[37]);
+    me.bulwarkT = left(row[38]);
+    me.slowT = left(row[39]);
+  }
+  // just started or just snapped: nothing recorded that far back yet, so nothing to compare
+  if (!was) return;
+  // fuel: the server's figure is a round trip old, so carry over only how far off we were then
+  const maxFuel = me.maxFuel || (me.hero && HEROES[me.hero] ? HEROES[me.hero].fuel : 100);
+  const ef = row[8] - was.fuel;
+  if (Math.abs(ef) > 0.5) {
+    me.fuel = clamp(me.fuel + ef, 0, maxFuel);
+    for (const h of pred.hist) h.fuel += ef;
+  }
+  const ex = row[1] - was.x;
+  const ey = row[2] - was.y;
+  if (Math.hypot(ex, ey) > SNAP_DIST) {
+    me.x = row[1];
+    me.y = row[2];
+    me.vx = row[3];
+    me.vy = row[4];
+    pred.hist.length = 0;
+    pred.cx = 0;
+    pred.cy = 0;
+    return;
+  }
+  // small differences are timing noise; leave them alone so the hero does not wobble
+  if (Math.hypot(ex, ey) < 3) { pred.cx = 0; pred.cy = 0; return; }
+  pred.cx = ex;
+  pred.cy = ey;
+  // a push the phone did not see (knockback, a blast, a leap only the server made) changes speed:
+  // add the difference, and note it in the record so the next snapshot does not add it again
+  const evx = row[3] - was.vx;
+  const evy = row[4] - was.vy;
+  if (Math.abs(evx) > 120) { me.vx += evx; for (const h of pred.hist) h.vx += evx; }
+  if (Math.abs(evy) > 160) { me.vy += evy; for (const h of pred.hist) h.vy += evy; }
+}
 
 const listeners = new Set();
 export const net = {
@@ -113,6 +211,8 @@ const byId = new Map();
 
 function beginMatch(m) {
   resetWorld();
+  resetPrediction();
+  lastSent = null;
   G.mode = m.mode;
   const mi = MAPS[+m.map] ? +m.map : 0;
   G.settings = { mode: m.mode, map: String(mi), speed: 'fast' };
@@ -175,15 +275,19 @@ function applySoldier(s, a, own) {
   const f = a[6];
   const wasAlive = s.alive;
   s.alive = !!(f & 1);
-  s.onGround = !!(f & 2);
-  const crouch = !!(f & 4);
-  s.crouch = crouch;
-  s.h = crouch ? BODY.CH : BODY.H;
-  s.jetting = !!(f & 8);
+  if (own && (!s.alive || !wasAlive)) resetPrediction();
+  // while predicting, our hero's ground, crouch and jet state come from the phone's own physics
+  if (!(own && pred.on)) {
+    s.onGround = !!(f & 2);
+    const crouch = !!(f & 4);
+    s.crouch = crouch;
+    s.h = crouch ? BODY.CH : BODY.H;
+    s.jetting = !!(f & 8);
+  }
   s.dual = !!(f & 16);
   const prevHp = s.hp;
   s.hp = a[7];
-  s.fuel = a[8];
+  if (!(own && pred.on)) s.fuel = a[8];
   s.thrust = a[9];
   s.thrustAng = a[10];
   s.lean = a[11];
@@ -205,6 +309,11 @@ function applySoldier(s, a, own) {
   s.respawnT = a[28] < 0 ? Infinity : a[28];
   s.reloadDur = a[29];
   s.reloadDur2 = a[30];
+  if (a.length > 39 && !(own && pred.on)) {
+    s.dashT = a[33]; s.pounceT = a[34]; s.swoopT = a[35]; s.slamT = a[36]; s.slamming = a[36] > 0;
+    s.braceT = a[37]; s.bulwarkT = a[38]; s.slowT = a[39];
+  }
+  if (a.length > 41) { s.abilityCD = a[40]; s.stampedeT = a[41]; }
   if (own && s.alive && wasAlive && s.hp < prevHp - 0.5) {
     G.hurtFlash = Math.min(0.6, G.hurtFlash + (prevHp - s.hp) / s.maxHp * 2.5);
     G.shake = Math.max(G.shake, 3);
@@ -225,6 +334,7 @@ function onSnap(m) {
     const s = byId.get(a[0]);
     if (!s) continue;
     applySoldier(s, a, s === me);
+    if (s === me && s.alive) reconcile(s, a, now);
   }
   G.clock = m.clock;
   G.ending = m.ending;
@@ -264,6 +374,8 @@ export function netFrame(dt) {
   if (!net.online) return;
   const now = performance.now() / 1000;
   G.time += dt * G.speed;
+  // send first: the phone's own prediction this frame uses exactly what was sent
+  sendInput(now, dt);
   const S = net.snaps;
   if (S.length) {
     const renderRt = (now - net.off) * 1000 - INTERP * 1000;
@@ -279,9 +391,26 @@ export function netFrame(dt) {
     const age = Math.min(0.12, now - newest.recv);
     for (const s of G.soldiers) {
       if (s === G.player) {
-        // our own soldier: newest state, nudged forward by its velocity for responsiveness
         const n = newest.S.find((x) => x[0] === s.id);
-        if (n) { s.x = n[1] + n[3] * age; s.y = n[2] + n[4] * age; s.vx = n[3]; s.vy = n[4]; }
+        if (s.alive && n) {
+          if (!pred.on) {
+            // start predicting from the server's latest position
+            s.x = n[1] + n[3] * age;
+            s.y = n[2] + n[4] * age;
+            s.vx = n[3];
+            s.vy = n[4];
+            s.onGround = !!(n[6] & 2);
+            pred.on = true;
+            pred.hist.length = 0;
+          }
+          predictOwn(s, dt, now);
+        } else if (n) {
+          resetPrediction();
+          s.x = n[1];
+          s.y = n[2];
+          s.vx = n[3];
+          s.vy = n[4];
+        }
         continue;
       }
       const sb = ib.get(s.id);
@@ -311,18 +440,30 @@ export function netFrame(dt) {
   const reps = Math.max(1, Math.min(4, Math.round(dt * 120)));
   for (const s of G.soldiers) if (s.alive) for (let i = 0; i < reps; i++) thrusterFx(s);
   if (G.clock > 0 && !G.ending) G.clock = Math.max(0, G.clock - dt);
-  sendInput(now);
 }
 
-function sendInput(now) {
+let lastSent = null;
+function sendInput(now, dt) {
   const p = G.player;
-  if (!p || now - net.lastSend < 1 / SEND_HZ) return;
-  net.lastSend = now;
+  if (!p) return;
   const I = p.in;
+  // besides the steady 30 a second, send at once when movement input changes, so the server
+  // starts the move at the same moment the phone's own prediction does
+  const dir = Math.abs(I.mx) < 0.2 ? 0 : Math.sign(I.mx);
+  const changed = lastSent && (lastSent.dir !== dir || lastSent.jet !== !!I.jet || lastSent.cr !== !!I.crouch || lastSent.fire !== !!I.fire);
+  const gap = now - net.lastSend;
+  if (gap < 1 / SEND_HZ && !(changed && gap >= 1 / 50)) return;
+  net.lastSend = now;
+  lastSent = { dir, jet: !!I.jet, cr: !!I.crouch, fire: !!I.fire };
+  pred.used = { mx: Math.round(I.mx * 100) / 100, jet: !!I.jet, crouch: !!I.crouch };
+  const q = ++pred.seq;
+  // the phone has been moving on this input since the start of this frame
+  pred.sentAt.set(q, now - (dt || 0));
+  pred.sentAt.delete(q - 200);
   send({
-    t: 'in', mx: Math.round(I.mx * 100) / 100, jet: I.jet ? 1 : 0, cr: I.crouch ? 1 : 0, fire: I.fire ? 1 : 0, rep: I.rep ? 1 : 0,
+    t: 'in', q, mx: Math.round(I.mx * 100) / 100, jet: I.jet ? 1 : 0, cr: I.crouch ? 1 : 0, fire: I.fire ? 1 : 0, rep: I.rep ? 1 : 0,
     aim: Math.round(p.aim * 1000) / 1000, nt: NADE_TYPES.indexOf(p.nadeType),
-    sw: I.swap ? 1 : 0, rl: I.reload ? 1 : 0, nd: I.nade ? 1 : 0, ml: I.melee ? 1 : 0, pk: I.pick ? 1 : 0,
+    sw: I.swap ? 1 : 0, rl: I.reload ? 1 : 0, nd: I.nade ? 1 : 0, ml: I.melee ? 1 : 0, pk: I.pick ? 1 : 0, ab: I.ability ? 1 : 0,
   });
-  I.swap = I.reload = I.nade = I.melee = I.pick = false;
+  I.swap = I.reload = I.nade = I.melee = I.pick = I.ability = false;
 }
