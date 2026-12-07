@@ -88,7 +88,7 @@ iOS apps can only be built on a Mac with Xcode.
 
 1. Install Xcode from the Mac App Store and open it once to finish setup.
 2. In the project folder: `npm install`, then `npm run ios`. Xcode opens the App project.
-3. Select the **App** target, open **Signing & Capabilities**, tick **Automatically manage signing**, and choose your Apple ID as **Team** (Xcode, Settings, Accounts to add it). If the bundle identifier is taken, change `com.scrapyardskirmish.game` to something unique.
+3. Select the **App** target, open **Signing & Capabilities**, tick **Automatically manage signing**, and choose your Apple ID as **Team** (Xcode, Settings, Accounts to add it). If the bundle identifier is taken, change `in.vanveer.game` to something unique.
 4. Plug in the iPhone, select it as the run destination, and press **Run**.
 5. First time only: on the iPhone open Settings, General, VPN & Device Management, and trust your developer certificate. Also enable Settings, Privacy & Security, Developer Mode if prompted, then restart.
 
