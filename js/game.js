@@ -348,7 +348,8 @@ export function startMatch(settings) {
   G.solids = G.map.solids;
   G.spots = G.map.spots.map((s) => ({ ...s, active: true, timer: 0 }));
   G.clock = MATCH.time;
-  G.speed = SPEEDS[settings.speed] || SPEEDS.normal;
+  // Quick Play counts for the Vanveer Cup, so it always runs at normal speed: every score is earned the same way
+  G.speed = settings.mode === 'surv' ? SPEEDS.normal : SPEEDS[settings.speed] || SPEEDS.normal;
   const skill = +settings.skill;
   const nb = 3; // fixed: Deathmatch is you vs 3 bots, Team Battle is 2 vs 2
   const names = shuffle(BOT_NAMES);
@@ -665,10 +666,17 @@ export function updateCamera(dt, look) {
   cam.scale = cam.scale ? lerp(cam.scale, targetScale, 1 - Math.exp(-10 * dt)) : targetScale;
   cam.vw = view.W / cam.scale;
   cam.vh = view.H / cam.scale;
-  let tx = focus.x + focus.w / 2;
-  let ty = focus.y + focus.h / 2;
-  if (focus === p && p.alive) { tx += look.x; ty += look.y; }
-  const k = 1 - Math.exp(-7 * dt);
+  // Look-ahead (scoped guns, mouse) eases in on its own, so the camera itself can follow the hero
+  // tightly: the hero stays put on screen while running or flying instead of drifting and catching up.
+  const want = focus === p && p.alive ? look : { x: 0, y: 0 };
+  const kl = 1 - Math.exp(-5 * dt);
+  cam.lx = (cam.lx || 0) + (want.x - (cam.lx || 0)) * kl;
+  cam.ly = (cam.ly || 0) + (want.y - (cam.ly || 0)) * kl;
+  const tx = focus.x + focus.w / 2 + cam.lx;
+  const ty = focus.y + focus.h / 2 + cam.ly;
+  // snap on a big jump (respawn, switching to the killer), otherwise follow closely
+  if (Math.hypot(tx - cam.x, ty - cam.y) > 900) { cam.x = tx; cam.y = ty; }
+  const k = 1 - Math.exp(-22 * dt);
   cam.x += (tx - cam.x) * k;
   cam.y += (ty - cam.y) * k;
   const m = G.map;

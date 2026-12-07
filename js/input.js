@@ -323,7 +323,9 @@ export function readPlayerInput() {
       aimFiring = false;
     }
   } else {
-    lastAimMag *= 0.95;
+    const nowA = performance.now() / 1000;
+    lastAimMag *= Math.exp(-3 * Math.min(0.1, Math.max(0, nowA - aimT))); // same fade at 60 and 120 Hz
+    aimT = nowA;
     aimPrev = null;
     aimSteady = 0;
     aimOut = 0;
@@ -338,11 +340,12 @@ export function readPlayerInput() {
     look.x = clamp((mouse.x - view.W / 2) / cam.scale * 0.3, -260, 260);
     look.y = clamp((mouse.y - view.H / 2) / cam.scale * 0.3, -160, 160);
   } else if (G.touch) {
+    // The camera stays on the hero, like Mini Militia: turning the aim stick must not slide the
+    // world. Only a zoomed (scoped) gun looks ahead, along the aim, while the stick is held out.
     const w = curW(p);
-    // a short lead without zoom keeps the player near the middle, clear of the thumbs
-    const far = w && cam.zoom ? 170 + (zoomOf(w.key) - 1) * 300 : 110;
-    look.x = Math.cos(p.aim) * far * Math.max(0.35, lastAimMag);
-    look.y = Math.sin(p.aim) * far * 0.6 * Math.max(0.35, lastAimMag);
+    const far = w && cam.zoom ? 140 + (zoomOf(w.key) - 1) * 260 : 0;
+    look.x = Math.cos(p.aim) * far * lastAimMag;
+    look.y = Math.sin(p.aim) * far * 0.6 * lastAimMag;
   }
 
   I.mx = mx;

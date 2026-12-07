@@ -41,7 +41,9 @@ function measureSafe() {
 
 // Render at the screen's real pixel density (up to 3x) so sprites stay sharp;
 // if frames run slow the cap drops once to 1.5x.
-let dprCap = 3;
+// Phones draw at most 2 device pixels per screen point: a 3x screen looks the same at 2x, and 3x
+// means 2.25 times more pixels to paint every frame, the main reason phones dropped below 60 fps.
+let dprCap = 2;
 function resize() {
   view.W = window.innerWidth;
   view.H = window.innerHeight;
@@ -260,22 +262,24 @@ setInterval(() => {
 let last = performance.now();
 const STEP = 1 / 120;
 
-// Keep the picture sharp and give up effects first. If frames stay slow:
-// stage 1 thins particles, stage 2 renders at 2x, stage 3 (very slow phones only) at 1.5x.
-let slowFrames = 0;
+// Smooth beats sharp: if frames keep missing 60 fps, give up effects first, then resolution.
+// Stage 1 thins particles and clouds, stage 2 renders at 1.5x, stage 3 (slowest phones) at 1.25x.
+// A frame counts as slow above 20 ms, so a phone stuck at 45-55 fps (judder) is caught too.
+let slowScore = 0;
 let qualityStage = 0;
 function frame(now) {
   const raw = (now - last) / 1000;
   const dt = Math.min(0.05, raw);
-  if (G.state === 'play' && !G.paused && qualityStage < 3) {
-    const limit = qualityStage === 0 ? 1 / 40 : qualityStage === 1 ? 1 / 34 : 1 / 26;
-    slowFrames = raw > limit ? slowFrames + 1 : Math.max(0, slowFrames - 2);
-    if (slowFrames > 150) {
-      slowFrames = 0;
+  if (G.state === 'play' && !G.paused && qualityStage < 3 && raw < 0.25) {
+    // slowScore climbs about 1 per slow frame and drains on good ones: roughly a third of frames
+    // slow for two seconds steps quality down
+    slowScore = raw > 0.02 ? slowScore + 1 : Math.max(0, slowScore - 0.5);
+    if (slowScore > 60) {
+      slowScore = 0;
       qualityStage++;
       if (qualityStage === 1) G.lowFx = true;
       else {
-        dprCap = qualityStage === 2 ? 2 : 1.5;
+        dprCap = qualityStage === 2 ? 1.5 : 1.25;
         resize();
       }
     }
