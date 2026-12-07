@@ -1,6 +1,6 @@
 import { G, cam, view, resetWorld, message } from './state.js';
 import { loadMapArt } from './terrain.js';
-import { SPEEDS, ONLINE_SPEED, PHYS, BODY, MATCH, WEAPONS, BOT_NAMES, FFA_COLORS, TEAM_COLORS, SURV_COLOR, WAVES, NADES, NADE_TYPES, BOT_PACE, BOT_JET, RETIRED, HEROES, BUILT_HEROES, MOVE_TYPES, heroOf, zoomOf } from './config.js';
+import { SPEEDS, ONLINE_SPEED, PHYS, BODY, MATCH, WEAPONS, BOT_NAMES, FFA_COLORS, TEAM_COLORS, SURV_COLOR, WAVES, NADES, NADE_TYPES, BOT_PACE, BOT_JET, RETIRED, HEROES, BUILT_HEROES, MOVE_TYPES, heroOf, zoomOf, zoomView } from './config.js';
 import { MAPS, TRAINING } from './maps.js';
 import { startTraining, updateTraining } from './training.js';
 import { clamp, approach, shuffle, pick, store, lerp } from './util.js';
@@ -180,6 +180,8 @@ export function stepMovement(s, dt, predict = false) {
     s.fuel = Math.max(0, s.fuel - (mt.leapCost || 0));
     if (!G.headless && !predict) Snd.play('leap', s === G.player ? 0.65 : volAt(s.x, s.y) * 0.3, s.x);
   }
+  // boots without a leap kick off the ground on a fresh press instead of creeping up
+  if (mt.jumpV <= 0 && jetPressed && s.onGround && s.fuel > 0) s.vy = Math.min(s.vy, -210);
   // Acrobat passive: wall touch mid-air refreshes stamina burst cleanly
   if (h && h.passive && h.passive.id === 'acrobat' && !s.onGround && s.hitWall !== 0 && s.wallFuelCD <= 0) {
     s.fuel = Math.min(maxFuel, s.fuel + h.passive.wallFuel);
@@ -193,7 +195,8 @@ export function stepMovement(s, dt, predict = false) {
   if (jetIn && s.fuel <= 0 && s.wasJetting && !s.onGround) s.dryT = PHYS.DRY_GLIDE;
   if (s.onGround || (jetIn && s.fuel > 0)) s.dryT = 0;
   const want = jetIn && s.fuel > 0 ? 1 : 0;
-  s.jetPow = approach(s.jetPow || 0, want, dt * (want ? 7 : 10));
+  // the boots reach full thrust in about 60 ms, so a push of the stick lifts at once
+  s.jetPow = approach(s.jetPow || 0, want, dt * (want ? 16 : 10));
   if (want) {
     s.jetting = true;
     const drainMul = h && h.fuelDrainScale ? h.fuelDrainScale : 1;
@@ -624,17 +627,16 @@ export function frameTimers(dt) {
 export function computeScale() {
   const { W, H } = view;
   // how much of the world fits on screen: tight enough that soldiers read clearly on a phone
-  // phones: a little more of the map, and more again on the tall maps, so enemies above and below show up
+  // phones: heroes drawn large, like Mini Militia; a little more room on the tall maps
   const tall = !!(G.map && G.map.h > 1500);
-  let s = G.touch ? Math.max(W / (tall ? 1080 : 1000), H / (tall ? 520 : 480)) : Math.max(W / 1000, H / 575);
+  let s = G.touch ? Math.max(W / (tall ? 900 : 833), H / (tall ? 433 : 400)) : Math.max(W / 1000, H / 575);
   const p = G.player;
   if (cam.zoom && p && p.alive && curW(p)) {
-    // zoom out by the gun's level, but never past the point where the whole map width fits;
-    // on phones the zoom is capped so the hero never gets too small to see
+    // pull out by the gun's zoom level, never past the point where the whole map width fits,
+    // and on phones never so far that the hero drops below about 6% of the screen height
     const fit = G.map ? view.W / (G.map.w + 120) : 0;
-    const z = G.touch ? Math.min(1.5, zoomOf(curW(p).key)) : zoomOf(curW(p).key);
-    const floor = G.touch ? H / 608 : 0; // phones: the hero stays at least about 7% of the screen height
-    s = Math.min(s, Math.max(s / z, fit, floor));
+    const floor = G.touch ? H / 700 : 0;
+    s = Math.min(s, Math.max(s / zoomView(zoomOf(curW(p).key)).out, fit, floor));
   }
   return s;
 }
@@ -681,17 +683,25 @@ export function updateCamera(dt, look) {
   cam.vh = view.H / cam.scale;
   // Look-ahead (scoped guns, mouse) eases in on its own, so the camera itself can follow the hero
   // tightly: the hero stays put on screen while running or flying instead of drifting and catching up.
-  const want = focus === p && p.alive ? look : { x: 0, y: 0 };
-  const kl = 1 - Math.exp(-5 * dt);
+  const want = focus === p && p.alive ? { x: clamp(look.x, -cam.vw * 0.38, cam.vw * 0.38), y: clamp(look.y, -cam.vh * 0.32, cam.vh * 0.32) } : { x: 0, y: 0 };
+  // the zoomed look-ahead glides, so small wobbles of the aim thumb do not swing the view
+  const kl = 1 - Math.exp(-3.5 * dt);
   cam.lx = (cam.lx || 0) + (want.x - (cam.lx || 0)) * kl;
   cam.ly = (cam.ly || 0) + (want.y - (cam.ly || 0)) * kl;
   const tx = focus.x + focus.w / 2 + cam.lx;
   const ty = focus.y + focus.h / 2 + cam.ly;
   // snap on a big jump (respawn, switching to the killer), otherwise follow closely
-  if (Math.hypot(tx - cam.x, ty - cam.y) > 900) { cam.x = tx; cam.y = ty; }
-  const k = 1 - Math.exp(-22 * dt);
-  cam.x += (tx - cam.x) * k;
-  cam.y += (ty - cam.y) * k;
+  if (Math.hypot(tx - cam.x, ty - cam.y) > 900) { cam.x = tx; cam.y = ty; cam.vy = 0; }
+  // sideways the camera holds the hero tightly; up and down it is softer, so landings, steps
+  // and recoil kicks do not jolt the whole screen
+  cam.x += (tx - cam.x) * (1 - Math.exp(-20 * dt));
+  // vertical: a critically damped spring, which smooths short bumps far better than a plain ease
+  const wy = 13;
+  const ey = cam.y - ty;
+  const tmp = ((cam.vy || 0) + wy * ey) * dt;
+  const ex = Math.exp(-wy * dt);
+  cam.vy = ((cam.vy || 0) - wy * tmp) * ex;
+  cam.y = ty + (ey + tmp) * ex;
   const m = G.map;
   // Phones: the camera may run a little past the map's sides and bottom, so a hero at the edge
   // is never hidden under the thumb controls.

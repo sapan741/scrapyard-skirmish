@@ -321,7 +321,7 @@ export function tryFire(s) {
   // single-shot launchers load the next round on their own
   if (d.autoReload && w.mag <= 0 && w.res !== 0) startReload(s);
   if (isP && d.proj !== 'rocket' && d.proj !== 'flame' && !d.hitscan && Math.random() < 0.5) Snd.play('shell', 0.8, mx);
-  if (isP) G.shake = Math.max(G.shake, d.shake);
+  if (isP) G.shake = Math.max(G.shake, d.shake * 0.6); // your own gun: a light kick, the screen stays readable
 }
 
 function railShot(s, sh, ang, d) {

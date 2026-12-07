@@ -139,7 +139,7 @@ export function weaponStats(key) {
     ['Accuracy', acc, String(acc)],
     ['Clip size', Math.min(100, Math.round((d.mag / 40) * 100)), String(d.mag)],
     ['Range', range, `${Math.round(d.range / 10)} m`],
-    ['Zoom', Math.round(Math.min(100, ((d.zoom || 1) - 1) / 2 * 100)), `${d.zoom || 1}x`],
+    ['Zoom', Math.round(Math.min(100, ((d.zoom || 1) - 1) / 5 * 100)), `${d.zoom || 1}x`],
   ];
 }
 
