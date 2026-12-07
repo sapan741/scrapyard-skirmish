@@ -5,7 +5,7 @@ primary_region = "sin"
 [env]
   # everyone on the venue Wi-Fi shares one address
   MAX_PER_IP = "500"
-  MAX_ROOMS = "45"
+  MAX_ROOMS = "5"
 
 [build]
   dockerfile = "Dockerfile"
@@ -30,9 +30,9 @@ primary_region = "sin"
     method = "GET"
     path = "/health"
 
-# Event week (reunion, 13 Dec 2026): two dedicated cores and 4 GB. A busy room of 10 players
-# needs about 4% of a core and 30 MB, so this holds about 400 online players.
-# Scale back to shared-cpu-1x / 256mb after the event.
+# Backup server only: the main game server runs on our own cloud server in India (game.vanveer.in),
+# because Fly.io routes some Indian networks through London. Small and free-plan sized; a busy room
+# needs about 30 MB, so rooms are capped to fit in 256 MB.
 [[vm]]
-  size = "performance-2x"
-  memory = "4gb"
+  size = "shared-cpu-1x"
+  memory = "256mb"
