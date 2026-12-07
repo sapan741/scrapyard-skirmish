@@ -21,7 +21,8 @@ export const PHYS = {
 };
 
 // Simulation speed presets; timers (respawn, match clock) always run in real seconds.
-export const SPEEDS = { slow: 0.68, normal: 0.8, fast: 1 };
+// Normal is real time, like online matches; Slow is for younger or newer players.
+export const SPEEDS = { slow: 0.8, normal: 1, fast: 1.12 };
 // online matches always run at full speed
 export const ONLINE_SPEED = 1;
 

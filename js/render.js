@@ -80,24 +80,52 @@ function inView(x, y, w, h, pad = 60) {
 
 // ---------- sky and backdrop ----------
 const dust = [];
-function drawSky() {
-  const { W, H } = view;
-  const bd = backdrop(G.map);
+// The sky, the sun's glow and the sunset haze never change during a match, so they are painted
+// once into a screen-sized picture and copied in a single draw each frame. Painting them live
+// cost about three full screens of pixels every frame, which phones cannot afford at 60 fps.
+const skyCache = { key: '', canvas: null };
+function skyPicture(bd, W, H) {
+  const key = `${G.map && G.map.name}|${W}|${H}`;
+  if (skyCache.key === key && skyCache.canvas) return skyCache.canvas;
+  const c = skyCache.canvas || document.createElement('canvas');
+  // the sky is soft gradients only, so it is painted at screen size (not device pixels) and scaled up
+  c.width = Math.max(1, Math.round(W));
+  c.height = Math.max(1, Math.round(H));
+  const g2 = c.getContext('2d');
   const [top, mid, low] = bd.sky;
-  const g = ctx.createLinearGradient(0, 0, 0, H);
+  const g = g2.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, top);
   g.addColorStop(0.55, mid);
   g.addColorStop(1, low);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
-  if (bd.flat) return;
-  // sun with layered glow
-  const sx = W * 0.7 - (cam.x / G.map.w) * W * 0.08;
-  const sy = H * 0.24 + (cam.y / G.map.h) * H * 0.08;
-  const R = Math.min(W, H);
-  glow('255,200,140', sx, sy, R * 1.8, 0.3);
-  glow('255,225,185', sx, sy, R * 0.34, 0.55);
-  glow('255,245,225', sx, sy, R * 0.09, 0.9);
+  g2.fillStyle = g;
+  g2.fillRect(0, 0, W, H);
+  if (!bd.flat) {
+    const sx = W * 0.7;
+    const sy = H * 0.26;
+    const R = Math.min(W, H);
+    for (const [rgb, size, a] of [['255,200,140', R * 1.8, 0.3], ['255,225,185', R * 0.34, 0.55], ['255,245,225', R * 0.09, 0.9]]) {
+      g2.globalAlpha = a;
+      g2.drawImage(glowSprite(rgb), sx - size / 2, sy - size / 2, size, size);
+    }
+    g2.globalAlpha = 1;
+  }
+  // warm sunset haze over the whole scene
+  const sun = g2.createLinearGradient(0, 0, 0, H);
+  sun.addColorStop(0, 'rgba(70,32,68,0.34)');
+  sun.addColorStop(0.55, 'rgba(218,98,42,0.22)');
+  sun.addColorStop(1, 'rgba(255,180,75,0.24)');
+  g2.fillStyle = sun;
+  g2.fillRect(0, 0, W, H);
+  skyCache.key = key;
+  skyCache.canvas = c;
+  return c;
+}
+
+function drawSky() {
+  const { W, H } = view;
+  const bd = backdrop(G.map);
+  ctx.drawImage(skyPicture(bd, W, H), 0, 0, W, H);
+  if (bd.flat || G.lowFx) return;
   // drifting clouds
   const cw = bd.clouds.width * 2;
   const ch = bd.clouds.height * 2;
@@ -1974,13 +2002,29 @@ function drawDamageNumbers() {
   ctx.globalAlpha = 1;
 }
 
+// Dark edges, painted once per screen size at quarter resolution (a soft gradient scales up cleanly).
+const vigCache = { key: '', canvas: null };
 function drawVignette() {
   const { W, H } = view;
-  const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.max(W, H) * 0.75);
-  g.addColorStop(0, 'rgba(0,0,0,0)');
-  g.addColorStop(1, `rgba(0,0,0,${G.map && G.map.theme && G.map.theme.vignette != null ? G.map.theme.vignette : 0.42})`);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, H);
+  const a = G.map && G.map.theme && G.map.theme.vignette != null ? G.map.theme.vignette : 0.42;
+  const key = `${W}|${H}|${a}`;
+  if (vigCache.key !== key) {
+    const c = vigCache.canvas || document.createElement('canvas');
+    const q = 4;
+    c.width = Math.max(1, Math.round(W / q));
+    c.height = Math.max(1, Math.round(H / q));
+    const g2 = c.getContext('2d');
+    g2.clearRect(0, 0, c.width, c.height);
+    const w = c.width, h = c.height;
+    const g = g2.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.45, w / 2, h / 2, Math.max(w, h) * 0.75);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, `rgba(0,0,0,${a})`);
+    g2.fillStyle = g;
+    g2.fillRect(0, 0, w, h);
+    vigCache.canvas = c;
+    vigCache.key = key;
+  }
+  ctx.drawImage(vigCache.canvas, 0, 0, W, H);
 }
 
 let lastT = 0;
@@ -1990,13 +2034,7 @@ export function renderWorld() {
   const dt = Math.min(0.05, (now - lastT) / 1000 || 0.016);
   lastT = now;
   drawSky();
-  // Warm sunset atmospheric haze over the lobby arena
-  const sun = ctx.createLinearGradient(0, 0, 0, H);
-  sun.addColorStop(0, 'rgba(70,32,68,0.34)');
-  sun.addColorStop(0.55, 'rgba(218,98,42,0.22)');
-  sun.addColorStop(1, 'rgba(255,180,75,0.24)');
-  ctx.fillStyle = sun;
-  ctx.fillRect(0, 0, W, H);
+  // (the sunset haze is part of the cached sky picture)
   drawBackdropLayers();
   drawDust(dt);
   ctx.save();
@@ -2039,13 +2077,7 @@ export function renderMenuScene(t, map) {
   cam.y = clamp(map.h * 0.5, cam.vh / 2, map.h - cam.vh / 2);
   const { W, H } = view;
   drawSky();
-  // Warm sunset atmospheric haze over the lobby arena
-  const sun = ctx.createLinearGradient(0, 0, 0, H);
-  sun.addColorStop(0, 'rgba(70,32,68,0.34)');
-  sun.addColorStop(0.55, 'rgba(218,98,42,0.22)');
-  sun.addColorStop(1, 'rgba(255,180,75,0.24)');
-  ctx.fillStyle = sun;
-  ctx.fillRect(0, 0, W, H);
+  // (the sunset haze is part of the cached sky picture)
   drawBackdropLayers();
   drawDust(0.016);
   ctx.save();
