@@ -30,6 +30,25 @@ service cloud.firestore {
         && request.resource.data.updated == request.time
         && (resource == null || request.time > resource.data.updated + duration.value(30, 's'));
     }
+    // Cup Final on stage: the owner opens it from the admin page, naming the 8 finalists and the
+    // map. Each finalist gets exactly one round: their entry can be created once, never changed.
+    match /cupFinal/config {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+    match /cupFinal/{uid} {
+      allow read: if true;
+      allow delete: if isOwner();
+      allow create: if request.auth != null && request.auth.uid == uid && uid != 'config'
+        && get(/databases/$(db)/documents/cupFinal/config).data.open == true
+        && uid in get(/databases/$(db)/documents/cupFinal/config).data.finalists
+        && request.resource.data.keys().hasOnly(['name', 'batch', 'score', 'kills', 'updated'])
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 12
+        && request.resource.data.batch is string && request.resource.data.batch.size() <= 4
+        && request.resource.data.score is int && request.resource.data.score >= 0 && request.resource.data.score <= 9000
+        && request.resource.data.kills is int && request.resource.data.kills >= 0 && request.resource.data.kills <= 40
+        && request.resource.data.updated == request.time;
+    }
     // Feedback and crash reports: write-only for players. The document id is the player's
     // id plus the current minute, and existing reports can't be overwritten, so each
     // player can send at most one report a minute. Read them in the Firebase console.

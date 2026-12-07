@@ -5,7 +5,7 @@ import { Snd } from './audio.js';
 import { startMatch, update, frameTimers, updateCamera } from './game.js';
 import { bindInput, readPlayerInput, clearInput } from './input.js';
 import { setContext, renderWorld, renderHUD, renderMenuScene, drawControlsEditor } from './render.js';
-import { initUI, showScreen, hideScreens, tickUI, runLoading, currentScreen, editorState, ensureControls } from './ui.js';
+import { initUI, showScreen, hideScreens, tickUI, runLoading, currentScreen, editorState, ensureControls, toast } from './ui.js';
 import { profile, applyMatch } from './meta.js';
 import { metalPattern, cratePattern, sandbagPattern, trussPattern, hazardPattern, backdrop, glowSprite, scorchSprite } from './art.js';
 import { loadMapArt } from './terrain.js';
@@ -99,7 +99,9 @@ function play(mode) {
   show('pause', false);
   G.touch = matchMedia('(pointer: coarse)').matches;
   settings.loadout = profile().loadout;
-  startMatch({ ...settings, mode: m, map: settings.map || '0' });
+  // a finalist's Quick Play round is always on the Final's map
+  const finalMap = m === 'surv' && amFinalist() && final.cfg.map != null ? String(final.cfg.map) : null;
+  startMatch({ ...settings, mode: m, map: finalMap || settings.map || '0' });
   matchStartedAt = performance.now();
   Cloud.track('match_start', { mode: G.mode, map: G.map ? G.map.name : String(settings.map || '0'), character: activeCharacter() });
   $('again').textContent = m === 'train' ? 'Play a match' : 'Play again';
@@ -190,7 +192,32 @@ function sendCup() {
   return Cloud.submitCup({ name: settings.name || 'Player', batch: P.batch === '-' ? '' : P.batch, best: P.cupBest, kills: P.cupKills })
     .then((ok) => { if (ok) { P.cupSent = P.cupBest; saveLocal(); } return ok; });
 }
+// Cup Final on stage. The host opens it from the admin page; each of the 8 finalists then gets one
+// Quick Play round on the chosen map, and that score goes to the Final board (live.html?final).
+const final = { cfg: null, uid: null, toastShown: '' };
+const amFinalist = () => !!(final.cfg && final.cfg.open && final.uid && (final.cfg.finalists || []).includes(final.uid)
+  && profile().finalDone !== final.cfg.round);
+Cloud.watchFinal(async (cfg) => {
+  final.cfg = cfg;
+  Cloud.setFinalOpen(!!cfg); // once the Final has been opened, qualifying stays closed
+  if (!final.uid) final.uid = await Cloud.myUid();
+  if (amFinalist() && final.toastShown !== cfg.round) {
+    final.toastShown = cfg.round;
+    settings.mode = 'surv';
+    toast('You are in the Vanveer Cup Final. Tap Quick Play when the host says go. You get one round.');
+  }
+});
+function finalAfterMatch(res, you) {
+  if (online || res.mode !== 'surv' || !amFinalist()) return false;
+  const P = profile();
+  P.finalDone = final.cfg.round;
+  saveLocal();
+  Cloud.submitFinal({ name: settings.name || 'Player', batch: P.batch === '-' ? '' : P.batch, score: res.score, kills: you.kills })
+    .then((ok) => toast(ok ? `Final round recorded: ${res.score}. Watch the big screen.` : 'Could not send your Final score. Tell the host.'));
+  return true;
+}
 function cupAfterMatch(res, you) {
+  if (finalAfterMatch(res, you)) return false;
   if (online || res.mode !== 'surv' || !Cloud.cupOpen()) return false;
   const P = profile();
   if (res.score <= P.cupBest) return false;

@@ -36,14 +36,17 @@
     .scan { font-size: 3.4vh; color: var(--bone); }
     .url { font-size: 4.4vh; color: var(--gold); letter-spacing: 0.04em; }
     .note { font-size: 2.2vh; color: var(--dim); max-width: 36vh; }
+    li.win { background: linear-gradient(90deg, rgba(242, 182, 50, 0.32), rgba(242, 182, 50, 0.04)); }
+    li.win .s { color: #fff3c4; }
+    li .wait { color: var(--dim); font-size: 2.8vh; text-align: right; }
     @media (prefers-reduced-motion: reduce) { .live, li.flash { animation: none; } }
   </style>
 </head>
 <body>
   <div class="stage">
     <main>
-      <h1>VANVEER CUP</h1>
-      <p class="sub"><span class="live"></span>Live leaderboard. Top 8 fight the final on stage.</p>
+      <h1 id="title">VANVEER CUP</h1>
+      <p class="sub" id="sub"><span class="live"></span>Live leaderboard. Top 8 fight the final on stage.</p>
       <ol id="board"><li class="empty">Loading...</li></ol>
     </main>
     <aside>
@@ -62,7 +65,30 @@
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const board = document.getElementById('board');
     const last = new Map();
-    F.onSnapshot(F.query(F.collection(db, 'cup'), F.orderBy('best', 'desc'), F.limit(10)), (snap) => {
+    // live.html?final shows the Final on stage: the 8 finalists and their one-round scores
+    if (new URLSearchParams(location.search).has('final')) {
+      document.getElementById('title').textContent = 'VANVEER CUP FINAL';
+      document.getElementById('sub').innerHTML = '<span class="live"></span>One Quick Play round each. Highest score wins.';
+      let cfg = null; let scores = {};
+      const draw = () => {
+        if (!cfg || !cfg.finalists) { board.innerHTML = '<li class="empty">The Final has not started yet.</li>'; return; }
+        const names = cfg.names || {};
+        const rows = cfg.finalists.map((u) => ({ u, name: String(names[u] || 'Player').replace(/ - \d+$/, ''), e: scores[u] }));
+        rows.sort((a, b) => (b.e ? b.e.score : -1) - (a.e ? a.e.score : -1));
+        const done = rows.filter((r) => r.e).length;
+        const allIn = done === rows.length || !cfg.open;
+        board.innerHTML = '<li class="head"><span>#</span><span>Finalist</span><span></span><span class="k">Kills</span><span class="s">Score</span></li>'
+          + rows.map((r, i) => {
+            const changed = r.e && last.get(r.u) !== r.e.score; if (r.e) last.set(r.u, r.e.score);
+            const win = allIn && i === 0 && r.e;
+            return `<li class="${win ? 'win' : ''} ${changed ? 'flash' : ''}"><span class="rk">${r.e ? i + 1 : ''}</span><span>${esc(r.name)}</span><span></span>`
+              + (r.e ? `<span class="k">${r.e.kills | 0}</span><span class="s">${r.e.score | 0}</span>` : '<span></span><span class="wait">playing...</span>') + '</li>';
+          }).join('')
+          + (allIn && done ? `<li class="empty">Winner: ${esc(rows[0].name)}</li>` : '');
+      };
+      F.onSnapshot(F.doc(db, 'cupFinal', 'config'), (d) => { cfg = d.exists() ? d.data() : null; draw(); }, () => {});
+      F.onSnapshot(F.collection(db, 'cupFinal'), (snap) => { scores = {}; snap.docs.forEach((d) => { if (d.id !== 'config') scores[d.id] = d.data(); }); draw(); }, () => {});
+    } else F.onSnapshot(F.query(F.collection(db, 'cup'), F.orderBy('best', 'desc'), F.limit(10)), (snap) => {
       if (snap.empty) { board.innerHTML = '<li class="empty">No scores yet. Be the first.</li>'; return; }
       board.innerHTML = '<li class="head"><span>#</span><span>Player</span><span>Batch</span><span class="k">Kills</span><span class="s">Score</span></li>'
         + snap.docs.map((d, i) => {

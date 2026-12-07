@@ -214,7 +214,10 @@ export async function report(kind, text, version) {
 // ---------- Vanveer Cup: each player's best Quick Play score, readable by everyone ----------
 // Open until the end of the reunion day (13 Dec 2026, India time).
 export const CUP_END = Date.UTC(2026, 11, 13, 18, 30);
-export const cupOpen = () => Date.now() < CUP_END;
+// qualifying also closes the moment the owner opens the Final
+let finalOpen = false;
+export const setFinalOpen = (v) => { finalOpen = !!v; };
+export const cupOpen = () => Date.now() < CUP_END && !finalOpen;
 
 export async function submitCup(entry) {
   if (!state.enabled) return false;
@@ -225,6 +228,47 @@ export async function submitCup(entry) {
     await F.setDoc(F.doc(db, 'cup', u.uid), {
       name: String(entry.name || 'Player').slice(0, 12), batch: String(entry.batch || '').slice(0, 4),
       best: Math.max(0, Math.min(9000, entry.best | 0)), kills: Math.max(0, Math.min(40, entry.kills | 0)),
+      updated: F.serverTimestamp(),
+    });
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+// Cup Final: { open, finalists: [uid], names: { uid: name }, map } or null when not set up.
+export async function finalConfig() {
+  if (!state.enabled) return null;
+  try {
+    const { F, db } = await loadSdk();
+    const d = await F.getDoc(F.doc(db, 'cupFinal', 'config'));
+    return d.exists() ? d.data() : null;
+  } catch (e) {
+    return null;
+  }
+}
+// live updates of the Final config, so phones already open react when the host starts it
+export async function watchFinal(cb) {
+  if (!state.enabled) return;
+  try {
+    const { F, db } = await loadSdk();
+    F.onSnapshot(F.doc(db, 'cupFinal', 'config'), (d) => cb(d.exists() ? d.data() : null), () => {});
+  } catch (e) { /* offline: no Final */ }
+}
+export async function myUid() {
+  if (!state.enabled) return null;
+  try { const { auth } = await loadSdk(); return auth.currentUser ? auth.currentUser.uid : null; } catch (e) { return null; }
+}
+// one round per finalist: the entry can only be created once
+export async function submitFinal(entry) {
+  if (!state.enabled) return false;
+  try {
+    const { F, db, auth } = await loadSdk();
+    const u = auth.currentUser;
+    if (!u) return false;
+    await F.setDoc(F.doc(db, 'cupFinal', u.uid), {
+      name: String(entry.name || 'Player').slice(0, 12), batch: String(entry.batch || '').slice(0, 4),
+      score: Math.max(0, Math.min(9000, entry.score | 0)), kills: Math.max(0, Math.min(40, entry.kills | 0)),
       updated: F.serverTimestamp(),
     });
     return true;
