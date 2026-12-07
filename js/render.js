@@ -2374,13 +2374,15 @@ function drawHurt() {
 
 function drawMessages() {
   const { W, H } = view;
-  let y = H * 0.6;
+  // below the hero's feet, clear of the aim line; a little smaller on phones
+  const fs = G.touch ? 0.85 : 1;
+  let y = H * 0.64;
   for (const m of G.msgs) {
     const k = m.t / m.dur;
     ctx.globalAlpha = Math.min(1, m.t * 3);
     const sc = 1 + Math.max(0, k - 0.85) * 2;
-    text(m.text, W / 2, y, m.size * sc, m.color, 'center', 900);
-    y += m.size + 10;
+    text(m.text, W / 2, y, m.size * sc * fs, m.color, 'center', 900);
+    y += m.size * fs + 9;
   }
   ctx.globalAlpha = 1;
   if (G.pickPrompt && G.player && G.player.alive && !G.touch) {
@@ -2413,7 +2415,7 @@ function drawBoard() {
   const { W, H } = view;
   const rows = standings();
   const w = Math.min(520, W - 40);
-  const rowH = 24;
+  const rowH = Math.max(15, Math.min(24, Math.floor((H - 40 - 56) / Math.max(1, rows.length)))); // always fits the screen
   const h = 56 + rows.length * rowH;
   const x = (W - w) / 2;
   const y = Math.max(20, (H - h) / 2);
@@ -2694,7 +2696,7 @@ function drawTouch() {
       const maxCd = p.abilityMaxCD || 8;
       opts.disabled = cd > 0;
       if (cd > 0) opts.badge = `${Math.ceil(cd)}s`;
-      else if (p.braceT > 0 || p.slamming) opts.badge = 'ON';
+      else if (p.braceT > 0 || p.slamming || p.pounceT > 0 || p.stampedeT > 0 || p.swoopT > 0 || p.bulwarkT > 0) opts.badge = 'ON';
     }
     drawControlButton(b, alpha, opts);
   }
@@ -2708,7 +2710,7 @@ export function drawControlsEditor(work, selected) {
   ctx.fillRect(0, 0, view.W, view.H);
   drawStick(L.stickL, null, work.swap, alpha, selected === 'stickL');
   drawStick(L.stickR, null, !work.swap, alpha, selected === 'stickR');
-  for (const id of ['nade', 'melee', 'zoom', 'pick']) {
+  for (const id of ['nade', 'melee', 'ability', 'zoom', 'pick']) {
     drawControlButton({ id, ...L[id] }, alpha, { selected: selected === id, gun: id === 'pick' ? 'assault' : null });
   }
 }
