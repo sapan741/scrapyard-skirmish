@@ -71,6 +71,7 @@ function render(n) {
   if (n.status === 'online' && pending) { const f = pending; pending = null; f(); }
   const st = $('ol-status');
   st.classList.toggle('err', !!n.error);
+  $('ol-offline').classList.toggle('hidden', !(n.error && !n.room));
   if (n.error) st.textContent = n.error;
   else if (n.status === 'connecting') st.textContent = 'Connecting to the game server...';
   else if (n.status === 'online' && !n.room) st.textContent = 'Create a room and share the code, or join a friend.';

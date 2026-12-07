@@ -443,6 +443,13 @@ export function initUI(opts) {
   cupApi = opts.cloud || null;
   $('cup-tile').addEventListener('click', () => { Snd.init(); Snd.play('ui', 0.8); openCup(); });
   $('cup-close').addEventListener('click', () => { Snd.play('ui', 0.8); $('cup').classList.add('hidden'); });
+  // shown on the Online screen when the server is full or unreachable: play against bots instead
+  $('ol-offline').addEventListener('click', () => {
+    Snd.play('ui', 0.8);
+    settings.mode = 'surv';
+    saveSettings();
+    askName(openMapPick);
+  });
   $('cup-play').addEventListener('click', () => {
     Snd.play('ui', 0.8);
     $('cup').classList.add('hidden');

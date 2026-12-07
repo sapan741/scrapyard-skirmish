@@ -2,6 +2,11 @@
 app = "scrapyard-skirmish"
 primary_region = "sin"
 
+[env]
+  # everyone on the venue Wi-Fi shares one address
+  MAX_PER_IP = "500"
+  MAX_ROOMS = "45"
+
 [build]
   dockerfile = "Dockerfile"
 
@@ -15,8 +20,8 @@ primary_region = "sin"
 
   [http_service.concurrency]
     type = "connections"
-    soft_limit = 200
-    hard_limit = 250
+    soft_limit = 450
+    hard_limit = 500
 
   [[http_service.checks]]
     interval = "30s"
@@ -25,6 +30,9 @@ primary_region = "sin"
     method = "GET"
     path = "/health"
 
+# Event week (reunion, 13 Dec 2026): two dedicated cores and 4 GB. A busy room of 10 players
+# needs about 4% of a core and 30 MB, so this holds about 400 online players.
+# Scale back to shared-cpu-1x / 256mb after the event.
 [[vm]]
-  size = "shared-cpu-1x"
-  memory = "256mb"
+  size = "performance-2x"
+  memory = "4gb"
