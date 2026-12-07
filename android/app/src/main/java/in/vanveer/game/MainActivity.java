@@ -1,4 +1,4 @@
-package com.scrapyardskirmish.game;
+package in.vanveer.game;
 
 import android.os.Bundle;
 import android.view.WindowManager;
