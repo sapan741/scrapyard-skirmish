@@ -2,7 +2,7 @@
 import { G, view } from './state.js';
 import { MAPS } from './maps.js';
 import { ROCK, CAVE } from './terrain.js';
-import { WEAPONS, PLAYER_COLORS, VERSION, HEROES, BUILT_HEROES, HERO_ORDER, MOVE_TYPES, heroOf } from './config.js';
+import { WEAPONS, PLAYER_COLORS, VERSION, HEROES, BUILT_HEROES, HERO_ORDER, MOVE_TYPES, DEFAULT_HERO, heroOf } from './config.js';
 import { escapeHtml } from './util.js';
 import { Snd } from './audio.js';
 import { drawHero, drawHeroShowcase, triggerShowcase, drawGunIcon, setMenuSkin } from './render.js';
@@ -19,7 +19,7 @@ let onTrain = null;
 const PRIVACY_URL = 'https://vanveer.in/privacy.html';
 let saveSettings = () => {};
 let activeTab = 'rifles';
-let viewHeroId = 'langur';
+let viewHeroId = DEFAULT_HERO;
 let lastTickT = 0;
 
 export function currentScreen() { return current; }

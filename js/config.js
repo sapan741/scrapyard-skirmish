@@ -1,6 +1,6 @@
 // Big-screen spectator mode is kept as a backup but switched off (Watch button and ?watch= link).
 export const SPECTATE_ENABLED = false;
-export const VERSION = '3.72.1';
+export const VERSION = '3.72.2';
 
 export const PHYS = {
   GRAV: 1375,
@@ -270,7 +270,9 @@ export const HEROES = {
 
 export const HERO_ORDER = ['langur', 'bear', 'tiger', 'elephant', 'dragon', 'scorpion', 'centaur', 'rhino'];
 export const BUILT_HEROES = HERO_ORDER.filter((id) => HEROES[id].built);
-export const heroOf = (id) => HEROES[id] || HEROES[BUILT_HEROES[0]];
+// The hero a new player starts with.
+export const DEFAULT_HERO = HEROES.bear && HEROES.bear.built ? 'bear' : BUILT_HEROES[0];
+export const heroOf = (id) => HEROES[id] || HEROES[DEFAULT_HERO];
 
 // Melee: an instant jab that kills any enemy in reach in one hit.
 // lunge: forward speed the punch throws the body to; dash: how long that speed is held
