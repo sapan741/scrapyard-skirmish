@@ -12,6 +12,21 @@ import { makeSoldier } from '../js/combat.js';
 let failures = 0;
 const fail = (msg) => { failures++; console.error('FAIL:', msg); };
 
+// Bot behaviour is random, so a short match can end with no kills by chance. Each run uses
+// a fixed seed (same result on every machine) and a "nothing happened" run is retried with
+// two other seeds before it counts as a failure: a real bug fails all three.
+function seedRandom(seed) {
+  let a = seed >>> 0;
+  Math.random = () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const hash = (str) => [...str].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+
 // ---- stub 2D context ----
 const gradient = { addColorStop() {} };
 const ctxStub = new Proxy({}, {
@@ -47,6 +62,21 @@ let ended = null;
 G.hooks.onEnd = (res) => { ended = res; };
 
 function run(mode, map, bots, seconds, autopilot) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const r = runOnce(mode, map, bots, seconds, autopilot, attempt);
+    if (r.kills > 0 && r.shots > 0) return r;
+    if (attempt < 2) console.log(`  retrying with another seed (${r.kills} kills, ${r.shots} shots)`);
+    else {
+      const label = `${mode.padEnd(4)} map${map} bots${bots}`;
+      if (r.kills === 0) fail(`${label}: no kills happened with 3 different seeds`);
+      if (r.shots === 0) fail(`${label}: nobody fired with 3 different seeds`);
+      return r;
+    }
+  }
+}
+
+function runOnce(mode, map, bots, seconds, autopilot, attempt) {
+  seedRandom(hash(`${mode}/${map}/${bots}/${attempt}`));
   ended = null;
   startMatch({ name: 'Tester', mode, map: String(map), bots: String(bots), skill: '2', color: '#f2a93b', speed: 'normal' });
   if (autopilot) {
@@ -85,9 +115,7 @@ function run(mode, map, bots, seconds, autopilot) {
   const label = `${mode.padEnd(4)} map${map} bots${bots}`;
   const usedWeapons = new Set(G.soldiers.flatMap((s) => s.weapons.filter(Boolean).map((w) => w.key)));
   console.log(`${label}: ${(frames / 60).toFixed(0)}s sim, kills=${kills}, shots=${shots}, wave=${G.wave}, maxBullets=${stats.maxBullets}, particles<=${stats.maxParticles}, ended=${ended ? ended.winner : 'no'}, weapons=[${[...usedWeapons].join(',')}]`);
-  if (kills === 0) fail(`${label}: no kills happened`);
-  if (shots === 0) fail(`${label}: nobody fired`);
-  return { kills, ended };
+  return { kills, shots, ended };
 }
 
 for (const map of MAPS.keys()) {

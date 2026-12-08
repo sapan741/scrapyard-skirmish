@@ -8,19 +8,55 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.email == 'saxenasapan99@gmail.com'
         && request.auth.token.email_verified == true;
     }
+    // Saves are written by the game on the player's phone, so these checks only catch saves
+    // that were edited by hand: impossible numbers, and progress that grows faster than real
+    // play can. Lowering numbers is always allowed (Reset progress, spending coins).
+    function n(p, k) { return p.get(k, 0); }
+    function sane(p) {
+      return n(p, 'coins') is number && n(p, 'coins') >= 0 && n(p, 'coins') <= 1000000
+        && n(p, 'xp') is number && n(p, 'xp') >= 0 && n(p, 'xp') <= 100000000
+        && n(p, 'matches') is number && n(p, 'matches') >= 0
+        && n(p, 'wins') is number && n(p, 'wins') >= 0 && n(p, 'wins') <= n(p, 'matches')
+        && n(p, 'kills') is number && n(p, 'kills') >= 0
+        && n(p, 'deaths') is number && n(p, 'deaths') >= 0
+        && n(p, 'cupBest') is number && n(p, 'cupBest') >= 0 && n(p, 'cupBest') <= 9000;
+    }
+    // Growth since the last save, limited by the time that has passed (at most one match
+    // every 20 seconds) and by the matches played. Offline play is fine: the time since the
+    // last cloud save covers it.
+    function gain(p, q, k) { return n(p, k) - n(q, k) > 0 ? n(p, k) - n(q, k) : 0; }
+    function plausibleGrowth(p, q, secs) {
+      return gain(p, q, 'matches') <= secs / 20 + 3
+        && gain(p, q, 'xp') <= gain(p, q, 'matches') * 1500 + 300
+        && gain(p, q, 'kills') <= gain(p, q, 'matches') * 150 + 10
+        && gain(p, q, 'coins') <= gain(p, q, 'matches') * 1000 + 2500;
+    }
+    function secsSinceLastSave() {
+      return resource.data.get('updated', null) is timestamp
+        ? (request.time - resource.data.updated).seconds() : 86400 * 365;
+    }
     match /players/{uid} {
       allow read, delete: if request.auth != null && request.auth.uid == uid;
       allow read: if isOwner();
-      allow create, update: if request.auth != null && request.auth.uid == uid
+      allow create: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['profile', 'name', 'color', 'savedAt', 'updated', 'v'])
         && request.resource.data.name is string && request.resource.data.name.size() <= 12
-        && request.resource.data.profile is map;
+        && request.resource.data.profile is map
+        && sane(request.resource.data.profile);
+      allow update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['profile', 'name', 'color', 'savedAt', 'updated', 'v'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 12
+        && request.resource.data.profile is map
+        && sane(request.resource.data.profile)
+        && (!(resource.data.get('profile', null) is map)
+          || plausibleGrowth(request.resource.data.profile, resource.data.profile, secsSinceLastSave()));
     }
     // Vanveer Cup leaderboard: everyone can read it; each player writes only their own entry,
     // at most once every 30 seconds, with scores capped to what a Quick Play match can give.
     match /cup/{uid} {
       allow read: if true;
-      allow delete: if request.auth != null && request.auth.uid == uid;
+      // The player can remove their own entry; the owner can remove a cheated one.
+      allow delete: if (request.auth != null && request.auth.uid == uid) || isOwner();
       allow create, update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['name', 'batch', 'best', 'kills', 'updated'])
         && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 12
