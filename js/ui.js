@@ -390,15 +390,17 @@ export function runLoading(steps, done) {
 
 // ---------- wiring ----------
 // ---------- account ----------
+let canGoogle = () => true;
 function renderAccount(st) {
   const box = $('account');
   if (!box) return;
   box.classList.toggle('hidden', !st.enabled);
   if (!st.enabled) return;
   const u = st.user;
-  // Google sign-in uses a popup, which app WebViews block; native sign-in comes separately.
-  const native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())
-    || !!document.documentElement.dataset.portal;
+  // Game portals embed the game in a frame where Google's popup is blocked; the Android app
+  // signs in natively instead (see cloud.js), when that build has the sign-in plugin.
+  const portal = !!document.documentElement.dataset.portal;
+  const native = portal || !canGoogle();
   let msg;
   if (st.error && !u) msg = 'Cloud save is offline. Progress is kept on this device.';
   else if (!u) msg = 'Connecting...';
@@ -534,11 +536,13 @@ export function initUI(opts) {
 
   if (opts.cloud) {
     const c = opts.cloud;
+    if (c.canSignInWithGoogle) canGoogle = c.canSignInWithGoogle;
     c.onCloud((st) => { renderAccount(st); if (current === 'profile') renderProfile(); refreshLobby(); });
     renderAccount(c.cloudState());
     $('acct-google').addEventListener('click', () => {
       Snd.play('ui', 0.8);
-      c.signInGoogle().then(() => toast('Signed in')).catch(() => toast('Sign-in failed. Try again.'));
+      c.signInGoogle().then(() => { if (c.cloudState().user && !c.cloudState().user.guest) toast('Signed in'); })
+        .catch(() => toast('Sign-in failed. Try again.'));
     });
     $('acct-out').addEventListener('click', () => {
       Snd.play('ui', 0.8);

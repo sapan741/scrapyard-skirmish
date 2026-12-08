@@ -57,7 +57,7 @@ Play offline against bots or online with friends. No ads. No real-money purchase
 | --- | --- | --- |
 | App icon | ../icons/icon-512.png | 512 x 512 PNG |
 | Feature graphic | feature-graphic-1024x500.png | 1024 x 500 PNG |
-| Phone screenshots | `screenshot-1-lobby.png`, `screenshot-2-warriors.png`, `screenshot-3-combat.png`, `screenshot-4-armory.png`, `screenshot-5-arena.png` | 2 to 8 images, 16:9 landscape, 1920 x 1080 |
+| Phone screenshots (regenerate with `node tools/store-shots.mjs . 8952 store`) | `screenshot-1-lobby.png`, `screenshot-2-warriors.png`, `screenshot-3-combat.png`, `screenshot-4-armory.png`, `screenshot-5-arena.png` | 2 to 8 images, 16:9 landscape, 1920 x 1080 |
 
 ## App content answers
 

@@ -157,19 +157,58 @@ export async function push(now = false) {
   }).catch((e) => fail(e));
 }
 
+// In the Android app Google sign-in runs natively (Credential Manager through the Capacitor
+// social-login plugin): web popups are blocked inside app WebViews. The plugin returns a
+// Google ID token, which Firebase turns into the same account as signing in on the website.
+// GOOGLE_WEB_CLIENT_ID is the project's public OAuth web client ID (not a secret).
+const GOOGLE_WEB_CLIENT_ID = '687157857945-1hvaun2iq7rh0enp5plou2tgtsiqqnve.apps.googleusercontent.com';
+const isNativeApp = () => {
+  const c = globalThis.Capacitor;
+  return !!(c && typeof c.isNativePlatform === 'function' && c.isNativePlatform());
+};
+const socialLogin = () => {
+  const c = globalThis.Capacitor;
+  return c && c.Plugins ? c.Plugins.SocialLogin : null;
+};
+export const canSignInWithGoogle = () => state.enabled && (!isNativeApp() || !!socialLogin());
+let socialReady = null;
+async function nativeGoogleCredential(A) {
+  const sl = socialLogin();
+  if (!sl) throw Object.assign(new Error('Google sign-in is not available in this build'), { code: 'native/unavailable' });
+  if (!socialReady) socialReady = sl.initialize({ google: { webClientId: GOOGLE_WEB_CLIENT_ID, skipAuthOnlyAuthorizationAfterSignIn: true } });
+  await socialReady;
+  let res;
+  try {
+    res = await sl.login({ provider: 'google', options: {} });
+  } catch (e) {
+    // closing the Google account picker is not an error worth showing
+    if (/cancel/i.test(String((e && (e.code || e.message)) || ''))) throw Object.assign(new Error('cancelled'), { code: 'auth/popup-closed-by-user' });
+    throw e;
+  }
+  const token = res && res.result && res.result.idToken;
+  if (!token) throw Object.assign(new Error('Google did not return an ID token'), { code: 'native/no-token' });
+  return A.GoogleAuthProvider.credential(token);
+}
+
 // Link the current guest to Google. If that Google account already has a save, switch
 // to it (its progress is the one the player chose to keep across devices).
 export async function signInGoogle() {
   if (!state.enabled) return;
   const { A, auth } = await loadSdk();
+  const native = isNativeApp();
   const provider = new A.GoogleAuthProvider();
+  let nativeCred = null;
   try {
-    if (auth.currentUser && auth.currentUser.isAnonymous) await A.linkWithPopup(auth.currentUser, provider);
+    if (native) {
+      nativeCred = await nativeGoogleCredential(A);
+      if (auth.currentUser && auth.currentUser.isAnonymous) await A.linkWithCredential(auth.currentUser, nativeCred);
+      else await A.signInWithCredential(auth, nativeCred);
+    } else if (auth.currentUser && auth.currentUser.isAnonymous) await A.linkWithPopup(auth.currentUser, provider);
     else await A.signInWithPopup(auth, provider);
     await pull();
   } catch (e) {
     if (e && e.code === 'auth/credential-already-in-use') {
-      const cred = A.GoogleAuthProvider.credentialFromError(e);
+      const cred = A.GoogleAuthProvider.credentialFromError(e) || nativeCred;
       if (cred) {
         hooks.resetLocalTime();
         await A.signInWithCredential(auth, cred);
@@ -189,6 +228,8 @@ export async function signOutCloud() {
   if (!fb) return;
   await push(true);
   try { localStorage.removeItem('ssk_google'); } catch (e) { /* ignore */ }
+  // forget the Google account in the app too, so the picker shows again next time
+  if (isNativeApp() && socialLogin()) await socialLogin().logout({ provider: 'google' }).catch(() => {});
   await fb.A.signOut(fb.auth);
 }
 
@@ -314,7 +355,8 @@ export async function deleteAccount() {
     await A.deleteUser(u);
   } catch (e) {
     if (e && e.code === 'auth/requires-recent-login' && !u.isAnonymous) {
-      await A.reauthenticateWithPopup(u, new A.GoogleAuthProvider());
+      if (isNativeApp()) await A.reauthenticateWithCredential(u, await nativeGoogleCredential(A));
+      else await A.reauthenticateWithPopup(u, new A.GoogleAuthProvider());
       await A.deleteUser(u);
     } else throw e;
   }
