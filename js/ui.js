@@ -42,15 +42,46 @@ export function ensureControls(settings) {
 const editor = { work: null, sel: 'melee', drag: null };
 export const editorState = () => editor;
 
+let histPushed = false;
+let onboardTimer = 0;
+let onboardShown = false;
+
 export function showScreen(id) {
+  if (id !== 'menu' && onboardTimer) { clearTimeout(onboardTimer); onboardTimer = 0; }
   current = id;
   for (const s of SCREENS) $(s).classList.toggle('hidden', s !== id);
+  if (id !== 'loading' && id !== 'menu' && id !== 'none' && typeof history !== 'undefined' && !histPushed) {
+    try { history.pushState({ scr: id }, ''); histPushed = true; } catch (e) { /* ignore */ }
+  }
   if (id === 'menu') { refreshLobby(); refreshCupTile(); }
   if (id === 'armory') renderArmory();
   if (id === 'characters') { viewHeroId = heroOf(settings.hero || settings.skin).id; triggerShowcase('idle', viewHeroId); renderCharacters(); }
   if (id === 'profile') renderProfile();
   if (id === 'settings') syncSettings();
   if (id === 'pass') renderPass();
+}
+
+export function goBack() {
+  if (!$('feedback').classList.contains('hidden')) { $('feedback').classList.add('hidden'); return true; }
+  if (!$('help').classList.contains('hidden')) { $('help').classList.add('hidden'); return true; }
+  if (!$('mappick').classList.contains('hidden')) { $('mappick').classList.add('hidden'); return true; }
+  if (!$('cup').classList.contains('hidden')) { $('cup').classList.add('hidden'); return true; }
+  if (!$('join').classList.contains('hidden')) {
+    if (joinNext) {
+      joinNext = null;
+      $('join').classList.add('hidden');
+    } else if (profile().joined) {
+      $('join').classList.add('hidden');
+    }
+    return true;
+  }
+  if (current === 'editor') { Snd.play('ui', 0.8); closeEditor(false); return true; }
+  if (current !== 'menu' && current !== 'loading' && current !== 'none') {
+    Snd.play('ui', 0.8);
+    showScreen('menu');
+    return true;
+  }
+  return false;
 }
 
 export function hideScreens() {
@@ -462,7 +493,14 @@ export function initUI(opts) {
   $('join-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const name = $('join-name').value.replace(/[^\w .-]/g, '').trim().slice(0, 12);
-    if (name.length < 2) { $('join-err').hidden = false; $('join-name').focus(); return; }
+    if (name.length < 2) {
+      $('join-err').hidden = false;
+      $('join-err').classList.remove('hidden');
+      $('join-name').focus();
+      return;
+    }
+    $('join-err').hidden = true;
+    $('join-err').classList.add('hidden');
     settings.name = name;
     const P = profile();
     P.batch = $('join-batch').value;
@@ -475,6 +513,39 @@ export function initUI(opts) {
     Snd.play('ui', 0.8);
     const next = joinNext; joinNext = null;
     if (next) next();
+  });
+  $('join-name').addEventListener('input', () => {
+    const name = $('join-name').value.replace(/[^\w .-]/g, '').trim();
+    if (name.length >= 2) {
+      $('join-err').hidden = true;
+      $('join-err').classList.add('hidden');
+    }
+  });
+  $('join-google').addEventListener('click', async () => {
+    if (!cupApi || !cupApi.signInGoogle) return;
+    Snd.play('ui', 0.8);
+    try {
+      await cupApi.signInGoogle();
+      const st = cupApi.cloudState();
+      if (st.user && !st.user.guest) {
+        toast('Signed in');
+        const P = profile();
+        const curName = (settings.name && settings.name !== 'Player') ? settings.name : '';
+        if (P.joined && curName.length >= 2) {
+          $('join').classList.add('hidden');
+          refreshLobby();
+          const next = joinNext; joinNext = null;
+          if (next) next();
+          return;
+        }
+        const gName = (st.user.name || '').replace(/[^\w .-]/g, '').trim().slice(0, 12);
+        if (!$('join-name').value.trim() && gName.length >= 2) $('join-name').value = gName;
+        syncJoinAccount();
+        $('join-name').focus();
+      }
+    } catch (err) {
+      toast('Sign-in failed. Try again.');
+    }
   });
   $('mappick-close').addEventListener('click', () => $('mappick').classList.add('hidden'));
 
@@ -537,7 +608,23 @@ export function initUI(opts) {
   if (opts.cloud) {
     const c = opts.cloud;
     if (c.canSignInWithGoogle) canGoogle = c.canSignInWithGoogle;
-    c.onCloud((st) => { renderAccount(st); if (current === 'profile') renderProfile(); refreshLobby(); });
+    c.onCloud((st) => {
+      renderAccount(st);
+      if (current === 'profile') renderProfile();
+      refreshLobby();
+      syncJoinAccount();
+      // If a cloud save with an existing fighter name arrived, close the onboarding prompt automatically
+      if (!$('join').classList.contains('hidden') && profile().joined && settings.name && settings.name !== 'Player') {
+        $('join').classList.add('hidden');
+        const next = joinNext; joinNext = null;
+        if (next) next();
+      }
+      if (onboardTimer && st.ready) {
+        clearTimeout(onboardTimer);
+        onboardTimer = 0;
+        openOnboardingIfReady();
+      }
+    });
     renderAccount(c.cloudState());
     $('acct-google').addEventListener('click', () => {
       Snd.play('ui', 0.8);
@@ -553,6 +640,7 @@ export function initUI(opts) {
   const nameInput = $('pname');
   nameInput.addEventListener('input', () => {
     settings.name = nameInput.value.replace(/[^\w .-]/g, '').slice(0, 12);
+    if (settings.name.trim().length >= 2 && settings.name !== 'Player') profile().joined = true;
     saveSettings();
   });
   setMenuSkin(settings.hero || settings.skin);
@@ -691,6 +779,19 @@ export function initUI(opts) {
   });
   $('version').textContent = VERSION;
   $('lobby-version').textContent = `v${VERSION}`;
+  if (typeof window !== 'undefined') {
+    window.addEventListener('popstate', () => {
+      histPushed = false;
+      if (G.state === 'play') { G.hooks.togglePause && G.hooks.togglePause(); return; }
+      if (G.state === 'end') { $('tomenu').click(); return; }
+      if (goBack() && current !== 'menu' && current !== 'none') {
+        try { history.pushState({ scr: current }, ''); histPushed = true; } catch (e) { /* ignore */ }
+      }
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && G.state !== 'play' && G.state !== 'end') goBack();
+    });
+  }
 }
 
 export function renderRewards(r) {
@@ -845,16 +946,45 @@ async function openCup() {
   } else if (!P.cupBest) $('cup-you').textContent = 'You have no Cup score yet.';
 }
 
-// First match: ask for a name and school batch once (players who already set a name keep it).
+// First launch / first match: ask a new player to sign in or choose a name & optional batch.
 let joinNext = null;
+function syncJoinAccount() {
+  const box = $('join-acct');
+  if (!box) return;
+  const st = cupApi ? cupApi.cloudState() : { enabled: false };
+  const u = st.user;
+  const signed = !!(u && !u.guest);
+  const showGoogle = st.enabled && canGoogle() && !document.documentElement.dataset.portal;
+  box.classList.toggle('hidden', !showGoogle && !signed);
+  $('join-google').classList.toggle('hidden', signed || !showGoogle);
+  $('join-acct-msg').textContent = signed
+    ? `Signed in as ${u.email || u.name || 'Google player'}. Confirm your fighter name below.`
+    : 'Or enter a guest fighter name below';
+}
 function askName(next) {
-  if (profile().joined) { next(); return; }
-  joinNext = next;
+  if (profile().joined) { if (next) next(); return; }
+  joinNext = next || null;
   const n = settings.name && settings.name !== 'Player' ? settings.name : '';
   $('join-name').value = n;
   $('join-batch').value = profile().batch || '';
   $('join-err').hidden = true;
+  $('join-err').classList.add('hidden');
+  syncJoinAccount();
   $('join').classList.remove('hidden');
+}
+function openOnboardingIfReady() {
+  if (onboardShown || current !== 'menu') return;
+  if (profile().joined || profile().matches > 0 || (settings.name && settings.name !== 'Player')) return;
+  if (!$('help').classList.contains('hidden') || !$('cup').classList.contains('hidden') || !$('mappick').classList.contains('hidden')) return;
+  onboardShown = true;
+  askName(null);
+}
+export function promptNewPlayer() {
+  if (onboardShown || profile().joined || profile().matches > 0 || (settings.name && settings.name !== 'Player')) return;
+  const st = cupApi ? cupApi.cloudState() : { enabled: false, ready: true };
+  if (!st.enabled || st.ready) { openOnboardingIfReady(); return; }
+  clearTimeout(onboardTimer);
+  onboardTimer = setTimeout(() => { onboardTimer = 0; openOnboardingIfReady(); }, 900);
 }
 
 function openMapPick() {
