@@ -11,7 +11,7 @@ import { metalPattern, cratePattern, sandbagPattern, trussPattern, hazardPattern
 import { loadMapArt } from './terrain.js';
 import { loadSprites, spritesReady } from './sprites.js';
 import * as Cloud from './cloud.js';
-import { Music } from './music.js';
+import { Music, Theme } from './music.js';
 import { net, netFrame, setNetHooks, leaveMatch } from './net.js';
 import { initOnlineUI, showOnlineScreen, startWatching } from './online-ui.js';
 import { setSaveHook, loadProfile, touchProfile, saveLocal } from './meta.js';
@@ -64,6 +64,7 @@ const saveSettings = () => { store.set('settings', settings); touchProfile(); };
 
 function syncMute() {
   $('mute').textContent = Snd.muted ? 'Sound: Off' : 'Sound: On';
+  if (Snd.muted) Theme.stop();
 }
 
 function toggleMute() {
@@ -183,7 +184,7 @@ syncMute();
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && G.state === 'play' && !G.paused && !G.net) setPaused(true);
-  if (document.hidden) touchProfile();
+  if (document.hidden) { touchProfile(); Theme.stop(); }
 });
 
 // Vanveer Cup: a Quick Play score that beats the player's best goes to the leaderboard.
@@ -424,8 +425,16 @@ window.addEventListener('unhandledrejection', (e) => {
 
 // Browsers only allow audio after a tap: unlock on the first one and start the music then.
 // The first tap also plays the War Call; the music waits until it has rung out.
+// Where the platform lets audio start on its own (the Android app), the Vanveer theme plays from
+// the loading screen instead: it stands in for the War Call and the lobby music follows it.
 Snd.preloadBrand();
-const firstTap = () => { Snd.init(); Snd.preloadSfx(); Music.preload(); if (Snd.warcall()) setTimeout(() => Music.resume(), 2800); else Music.resume(); };
+Theme.onEnd = () => { if (Snd.ac) Music.resume(); };
+Theme.start();
+const firstTap = () => {
+  Snd.init(); Snd.preloadSfx(); Music.preload();
+  if (Theme.active || Theme.played) { Snd.warcallDone = true; if (!Theme.active) Music.resume(); return; }
+  if (Snd.warcall()) setTimeout(() => Music.resume(), 2800); else Music.resume();
+};
 document.addEventListener('pointerdown', firstTap, { passive: true });
 document.addEventListener('keydown', firstTap);
 const musicSeg = $('music-seg');

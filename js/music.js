@@ -49,6 +49,52 @@ const RECORDED = { final: 'assets/audio/music-final.mp3' };
 const REC_LEVEL = { final: 0.7 }; // kept low so the music sits under the gunfire
 const SILENT = new Set(['battle', 'final']);
 
+// The Vanveer theme: a 24 second recorded track that plays from the loading screen and runs on
+// into the lobby once. It uses a plain audio element so it can start before the first tap where
+// the platform allows that (the Android app); browsers that block it skip it and keep the War Call.
+export const Theme = {
+  el: null,
+  active: false,
+  done: false,
+  played: false,
+  onEnd: null,
+
+  start() {
+    if (this.el || this.done || Snd.muted || Music.vol <= 0 || typeof Audio === 'undefined') return;
+    const el = new Audio('assets/audio/theme-loading.mp3');
+    el.volume = Math.min(1, Music.vol * 1.25);
+    el.addEventListener('ended', () => this.stop(true));
+    el.addEventListener('playing', () => { this.played = true; });
+    this.el = el;
+    let p;
+    try { p = el.play(); } catch (e) { this.stop(); return; }
+    this.active = true;
+    if (p && p.then) p.catch(() => this.stop()); // autoplay blocked: behave as if it never started
+  },
+
+  // fade out over about half a second (or at once when it ran to the end)
+  stop(ended) {
+    const el = this.el;
+    const was = this.active;
+    this.el = null;
+    this.active = false;
+    this.done = true;
+    if (el && !ended) {
+      let v = el.volume;
+      const t = setInterval(() => {
+        v -= 0.08;
+        if (v <= 0) { clearInterval(t); try { el.pause(); } catch (e) { /* gone */ } } else el.volume = v;
+      }, 40);
+    }
+    if (was && this.onEnd) this.onEnd();
+  },
+
+  setVolume(v) {
+    if (!this.el) return;
+    if (v <= 0) this.stop(); else this.el.volume = Math.min(1, v * 1.25);
+  },
+};
+
 export const Music = {
   out: null,
   bufs: {},
@@ -98,6 +144,10 @@ export const Music = {
   // name: 'lobby' | 'battle' | 'final' | null
   play(name) {
     this.want = name;
+    if (Theme.active) {
+      if (name === 'lobby') return; // the theme is still playing; the lobby music follows it
+      Theme.stop(); // leaving the lobby (a match, training) cuts the theme short
+    }
     if (!this.ensure()) return;
     if (name === this.track) { this.applyLevel(); return; }
     this.preload();
@@ -141,6 +191,7 @@ export const Music = {
   setVolume(v) {
     this.vol = v;
     store.set('musicVol', v);
+    Theme.setVolume(v);
     this.applyLevel();
   },
 
