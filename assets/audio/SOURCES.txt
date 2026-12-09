@@ -9,3 +9,5 @@ Processing script: tools/sfx/build.py
 
 Hit, punch, pickup, health, ignite, bullet whizz, Dragonfire roar, dhol start roll, dhol kill hit and the last-minute dhol music: generated with ElevenLabs (owner's subscription), December 2026.
 Loop baking for music: tools/sfx/loopify.py
+
+Vanveer theme on the loading screen (theme-loading.mp3): generated with ElevenLabs Music (owner's subscription), December 2026.

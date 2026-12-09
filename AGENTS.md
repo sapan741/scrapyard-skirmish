@@ -99,3 +99,5 @@ These were tuned and measured; change them only on purpose.
 - Joysticks are 30% smaller than the original size. Holding the aim stick out keeps firing.
 - Aim guide: six short dashes ahead of the gun, no ring reticle.
 - Music plays only in the last minute of a match.
+- The 24 second Vanveer theme plays from the loading screen into the lobby where audio may start
+  without a tap (the Android app); the lobby music follows it. Browsers keep the War Call on the first tap.

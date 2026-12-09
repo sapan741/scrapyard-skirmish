@@ -1,6 +1,6 @@
 // Big-screen spectator mode is kept as a backup but switched off (Watch button and ?watch= link).
 export const SPECTATE_ENABLED = false;
-export const VERSION = '3.73.0';
+export const VERSION = '3.74.0';
 
 export const PHYS = {
   GRAV: 1375,
