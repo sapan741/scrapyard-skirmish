@@ -1,8 +1,20 @@
 name: Play Store release
-# Builds a signed Android App Bundle (.aab) for Google Play.
-# Run it from the Actions tab ("Run workflow") or by pushing a tag like v3.4.0.
+# Builds a signed Android App Bundle (.aab) for Google Play, uploads to internal testing,
+# and promotes the release to the Closed testing track.
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: What to run
+        type: choice
+        default: build_and_release
+        options:
+          - build_and_release
+          - promote_to_closed
+      closed_track:
+        description: Closed testing track slug (blank auto-detects or uses alpha)
+        type: string
+        default: ''
   push:
     tags: ['v*']
 
@@ -11,6 +23,7 @@ permissions:
 
 jobs:
   bundle:
+    if: github.event_name != 'workflow_dispatch' || inputs.mode != 'promote_to_closed'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -73,3 +86,20 @@ jobs:
           tracks: internal
           status: completed
           releaseName: ${{ steps.play.outputs.name }}
+
+  promote_closed:
+    needs: [bundle]
+    if: always() && ((github.event_name == 'workflow_dispatch' && inputs.mode == 'promote_to_closed') || needs.bundle.result == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Promote internal release to Closed testing track
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          PACKAGE_NAME: in.vanveer.game
+          SOURCE_TRACK: internal
+          TARGET_TRACK: ${{ inputs.closed_track }}
+        run: node tools/play-promote.mjs
