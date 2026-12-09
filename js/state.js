@@ -55,6 +55,9 @@ export function resetWorld() {
   cam.lx = 0;
   cam.vy = 0;
   cam.ly = 0;
+  cam.fid = null;
+  cam.fx = 0;
+  cam.fy = 0;
   G.spectate = false;
   G.specTarget = null;
   G.bullets = [];

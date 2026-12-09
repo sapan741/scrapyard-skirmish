@@ -1,6 +1,6 @@
 // Big-screen spectator mode is kept as a backup but switched off (Watch button and ?watch= link).
 export const SPECTATE_ENABLED = false;
-export const VERSION = '3.74.1';
+export const VERSION = '3.74.2';
 
 export const PHYS = {
   GRAV: 1375,
@@ -10,10 +10,10 @@ export const PHYS = {
   AIR_ACC: 1150,
   KNOCK_DECAY: 1100,
   JUMP_V: 470,
-  JET_ACC: 2950,
+  JET_ACC: 2420,
   MAX_FALL: 830,
   MAX_RISE: -495,
-  FUEL_USE: 26 / 3, // jetpack flight time x3
+  FUEL_USE: 26, // 100% baseline jetpack burn rate
   FUEL_REGEN_GROUND: 60,
   FUEL_REGEN_AIR: 16,
   FUEL_DELAY: 0.45,
@@ -77,15 +77,17 @@ export const NADE_TYPES = ['frag', 'prox', 'gas'];
 export const BOT_PACE = 0.7;
 // bots get part of the jetpack: this share of the fuel, refilled at this share of the rate
 // (enough to climb after a flying player and fight in the air)
-// bots burn jetpack fuel faster and refill it slower than players (scale < 1), so they
-// walk between flights instead of hovering all match
-export const BOT_JET = 0.3;
+// bots burn jetpack fuel faster and refill it at half the player rate (50% bot jetpack share)
+export const BOT_JET = 0.5;
 // how a gun is drawn in the hands: arm pivot below the gameplay shoulder, and size
 // Each gun's zoom level, 1x to 6x (1 = no zoom button). The scope gun also gets a laser.
 export const zoomOf = (key) => (WEAPONS[key] && WEAPONS[key].zoom) || 1;
-// What a zoom level does to the view: pulls the camera out a little and, much more, lets it look
-// ahead along the aim, so a 6x sniper sees far down its line while the hero stays a readable size.
-export const zoomView = (z) => ({ out: 1 + (z - 1) * 0.14, far: (z - 1) * 150 });
+// What a zoom level does to the view: pulls the camera out smoothly across 1x-6x and gives
+// moderate look-ahead along aim without pushing the hero out of frame.
+export const zoomView = (z) => {
+  const level = Math.max(1, Math.min(6, z || 1));
+  return { out: 1 + (level - 1) * 0.22, far: Math.min(340, (level - 1) * 70) };
+};
 
 export const GUN_VIEW = {
   drop: 6,

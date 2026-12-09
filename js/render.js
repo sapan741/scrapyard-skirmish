@@ -1072,12 +1072,13 @@ function drawSoldier(s) {
   const gs = shoulder(s);
   const sh = { x: gs.x, y: gs.y + ARM_DROP };
   const w = curW(s);
-  const a = s.aim + (s.reloadT > 0 ? f * 0.45 : 0);
+  const a = s.aim;
   const dx = Math.cos(a);
   const dy = Math.sin(a);
   const recoil = s.fireCD > 0 && w ? Math.max(0, s.fireCD / WEAPONS[w.key].rate - 0.6) * 4 : 0;
+  const reloadDip = s.reloadT > 0 ? 1.5 : 0;
   const gx = sh.x + dx * (9 - recoil);
-  const gy2 = sh.y + 2 + dy * (9 - recoil);
+  const gy2 = sh.y + 2 + reloadDip + dy * (9 - recoil);
   const len = (w ? WEAPONS[w.key].len : 14) * GUN_HELD;
   const fgx = gx + dx * len * 0.55;
   const fgy = gy2 + dy * len * 0.55;
@@ -1287,9 +1288,7 @@ function spriteAt(im, x, y, a, len, thick, ax = 0.5) {
   ctx.drawImage(im, -len * ax, -thick / 2, len, thick);
   ctx.restore();
 }
-// Where to draw a projectile so it visibly leaves the gun: hidden until it passes the muzzle,
-// then eased from the barrel line onto its true path. Returns null while still inside the gun.
-const EASE = 160;
+// Where to draw a projectile along its true barrel path without sideways deflection.
 function seen(b) {
   const sp = Math.hypot(b.vx, b.vy) || 1;
   const ux = b.vx / sp;
@@ -1297,11 +1296,9 @@ function seen(b) {
   if (b.mx == null) return { x: b.x, y: b.y, ux, uy, out: Infinity };
   const rx = b.mx - b.x;
   const ry = b.my - b.y;
-  const out = -(rx * ux + ry * uy); // distance travelled past the muzzle
-  if (out <= 0) return null;
-  const side = rx * -uy + ry * ux; // barrel line offset from the true path
-  const k = Math.max(0, 1 - out / EASE) * side;
-  return { x: b.x - uy * k, y: b.y + ux * k, ux, uy, out };
+  const out = -(rx * ux + ry * uy);
+  if (out < 0 && Math.hypot(rx, ry) > 2) return null;
+  return { x: b.x, y: b.y, ux, uy, out: Math.max(0, out) };
 }
 // Flamethrower: a stream of cartoon flame tongues that grow, redden and turn to smoke as
 // they age, plus a bright jet at the nozzle while the trigger is held. Drawn normally (not
@@ -1938,16 +1935,20 @@ function drawAimGuide() {
   const sh = shoulder(p);
   const dx = Math.cos(p.aim);
   const dy = Math.sin(p.aim);
+  const m = muzzleOf(p);
+  const wallT = rayWall(sh.x, sh.y, m.x - sh.x, m.y - sh.y);
+  const ox = wallT < 1 ? sh.x + (m.x - sh.x) * Math.max(0, wallT - 0.05) : m.x;
+  const oy = wallT < 1 ? sh.y + (m.y - sh.y) * Math.max(0, wallT - 0.05) : m.y;
   if (d.scope || d.hitscan) {
     const range = d.scope ? 1800 : d.range;
-    const t = rayWall(sh.x, sh.y, dx * range, dy * range);
-    const ex = sh.x + dx * range * t;
-    const ey = sh.y + dy * range * t;
+    const t = rayWall(ox, oy, dx * range, dy * range);
+    const ex = ox + dx * range * t;
+    const ey = oy + dy * range * t;
     ctx.globalCompositeOperation = 'lighter';
     ctx.strokeStyle = d.scope ? 'rgba(255,60,50,0.5)' : 'rgba(120,240,255,0.35)';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(sh.x + dx * (d.len + 12), sh.y + dy * (d.len + 12));
+    ctx.moveTo(ox, oy);
     ctx.lineTo(ex, ey);
     ctx.stroke();
     glow(d.scope ? '255,60,50' : '120,240,255', ex, ey, 14, 0.9);
@@ -1955,18 +1956,17 @@ function drawAimGuide() {
   }
   // six short dashes a little ahead of the gun show where it points (the only aim mark)
   const DASHES = 6;
-  const m = muzzleOf(p);
   const reach = 64 + (DASHES - 1) * 22 + 12;
-  const tw = rayWall(m.x, m.y, dx * reach, dy * reach);
+  const tw = rayWall(ox, oy, dx * reach, dy * reach);
   ctx.lineCap = 'round';
   for (let i = 0; i < DASHES; i++) {
     const a = 64 + i * 22;
     const b = a + 12;
     if (b > reach * tw) break;
-    const x0 = m.x + dx * a;
-    const y0 = m.y + dy * a;
-    const x1 = m.x + dx * b;
-    const y1 = m.y + dy * b;
+    const x0 = ox + dx * a;
+    const y0 = oy + dy * a;
+    const x1 = ox + dx * b;
+    const y1 = oy + dy * b;
     ctx.globalAlpha = 1 - i * 0.09;
     ctx.strokeStyle = 'rgba(20,24,28,0.6)';
     ctx.lineWidth = 5;
@@ -2025,9 +2025,16 @@ export function renderWorld() {
   drawBackdropLayers();
   drawDust(dt);
   ctx.save();
-  // shake as a quick smooth wobble rather than a random jump every frame
-  const sx = Math.sin(now * 0.052) * G.shake * 0.45;
-  const sy = Math.cos(now * 0.043) * G.shake * 0.45;
+  // shake as a quick smooth wobble rather than a random jump every frame, clamped within map edges
+  const m = G.map;
+  let sx = Math.sin(now * 0.052) * G.shake * 0.45;
+  let sy = Math.cos(now * 0.043) * G.shake * 0.45;
+  if (m) {
+    const cx = clamp(cam.x - sx, cam.vw / 2, Math.max(cam.vw / 2, m.w - cam.vw / 2));
+    const cy = clamp(cam.y - sy, cam.vh / 2, Math.max(cam.vh / 2, m.h - cam.vh / 2));
+    sx = cam.x - cx;
+    sy = cam.y - cy;
+  }
   ctx.translate(W / 2, H / 2);
   ctx.scale(cam.scale, cam.scale);
   ctx.translate(-cam.x + sx, -cam.y + sy);
@@ -2056,7 +2063,7 @@ export function renderMenuScene(t, map) {
   G.map = map;
   G.solids = map.solids;
   G.time = t;
-  cam.scale = Math.max(view.W / 1500, view.H / 860);
+  cam.scale = Math.max(view.W / 1500, view.H / 860, view.W / map.w, view.H / map.h);
   cam.vw = view.W / cam.scale;
   cam.vh = view.H / cam.scale;
   const span = Math.max(1, map.w - cam.vw);

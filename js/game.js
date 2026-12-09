@@ -222,7 +222,8 @@ export function stepMovement(s, dt, predict = false) {
     if (s.vy > 120 + 600 * k) s.vy = 120 + 600 * k;
     s.dryT = Math.max(0, s.dryT - dt);
   }
-  const riseMax = mt.jumpV > 0 ? Math.min(PHYS.MAX_RISE, -mt.jumpV) : h && h.moveType === 'hover' ? PHYS.MAX_RISE * 0.85 : PHYS.MAX_RISE;
+  const baseRiseMax = mt.jumpV > 0 ? Math.min(PHYS.MAX_RISE, -mt.jumpV) : h && h.moveType === 'hover' ? PHYS.MAX_RISE * 0.85 : PHYS.MAX_RISE;
+  const riseMax = s.bot ? baseRiseMax * 0.85 : baseRiseMax;
   const fallMax = mt.glideFall > 0 && jetIn && s.vy > 0 ? mt.glideFall : PHYS.MAX_FALL;
   s.vy = clamp(s.vy + grav * dt, riseMax, fallMax);
   s.wasJetting = s.jetting;
@@ -405,8 +406,15 @@ export function startMatch(settings) {
   else if (G.mode === 'surv') startWave(1);
   else message(G.mode === 'ffa' ? `DEATHMATCH  -  FIRST TO ${MATCH.ffaLimit}` : `TEAM DEATHMATCH  -  FIRST TO ${MATCH.tdmLimit}`, '#ffffff', 2.4, 24);
 
-  cam.x = player.x;
-  cam.y = player.y;
+  cam.scale = computeScale();
+  cam.vw = view.W / cam.scale;
+  cam.vh = view.H / cam.scale;
+  const m = G.map;
+  cam.x = cam.vw >= m.w ? m.w / 2 : clamp(player.x + player.w / 2, cam.vw / 2, m.w - cam.vw / 2);
+  cam.y = cam.vh >= m.h ? m.h / 2 : clamp(player.y + player.h / 2, cam.vh / 2, m.h - cam.vh / 2);
+  cam.fid = player.id;
+  cam.fx = player.x + player.w / 2;
+  cam.fy = player.y + player.h / 2;
   cam.zoom = false;
   G.state = 'play';
 }
@@ -626,17 +634,15 @@ export function frameTimers(dt) {
 
 export function computeScale() {
   const { W, H } = view;
-  // how much of the world fits on screen: tight enough that soldiers read clearly on a phone
-  // phones: heroes drawn large, like Mini Militia; a little more room on the tall maps
   const tall = !!(G.map && G.map.h > 1500);
+  const fit = G.map ? Math.max(W / G.map.w, H / G.map.h) : 0;
   let s = G.touch ? Math.max(W / (tall ? 900 : 833), H / (tall ? 433 : 400)) : Math.max(W / 1000, H / 575);
+  s = Math.max(s, fit);
   const p = G.player;
   if (cam.zoom && p && p.alive && curW(p)) {
-    // pull out by the gun's zoom level, never past the point where the whole map width fits,
-    // and on phones never so far that the hero drops below about 6% of the screen height
-    const fit = G.map ? view.W / (G.map.w + 120) : 0;
-    const floor = G.touch ? H / 700 : 0;
-    s = Math.min(s, Math.max(s / zoomView(zoomOf(curW(p).key)).out, fit, floor));
+    const z = zoomOf(curW(p).key);
+    const floor = G.touch ? H / 860 : 0;
+    if (z > 1) s = Math.min(s, Math.max(s / zoomView(z).out, fit, floor));
   }
   return s;
 }
@@ -681,34 +687,37 @@ export function updateCamera(dt, look) {
   cam.scale = cam.scale ? lerp(cam.scale, targetScale, 1 - Math.exp(-10 * dt)) : targetScale;
   cam.vw = view.W / cam.scale;
   cam.vh = view.H / cam.scale;
-  // Look-ahead (scoped guns, mouse) eases in on its own, so the camera itself can follow the hero
-  // tightly: the hero stays put on screen while running or flying instead of drifting and catching up.
-  const want = focus === p && p.alive ? { x: clamp(look.x, -cam.vw * 0.38, cam.vw * 0.38), y: clamp(look.y, -cam.vh * 0.32, cam.vh * 0.32) } : { x: 0, y: 0 };
-  // the zoomed look-ahead glides, so small wobbles of the aim thumb do not swing the view
-  const kl = 1 - Math.exp(-3.5 * dt);
-  cam.lx = (cam.lx || 0) + (want.x - (cam.lx || 0)) * kl;
-  cam.ly = (cam.ly || 0) + (want.y - (cam.ly || 0)) * kl;
-  const tx = focus.x + focus.w / 2 + cam.lx;
-  const ty = focus.y + focus.h / 2 + cam.ly;
-  // snap on a big jump (respawn, switching to the killer), otherwise follow closely
-  if (Math.hypot(tx - cam.x, ty - cam.y) > 900) { cam.x = tx; cam.y = ty; cam.vy = 0; }
-  // sideways the camera holds the hero tightly; up and down it is softer, so landings, steps
-  // and recoil kicks do not jolt the whole screen
-  cam.x += (tx - cam.x) * (1 - Math.exp(-20 * dt));
-  // vertical: a critically damped spring, which smooths short bumps far better than a plain ease
-  const wy = 13;
-  const ey = cam.y - ty;
-  const tmp = ((cam.vy || 0) + wy * ey) * dt;
-  const ex = Math.exp(-wy * dt);
-  cam.vy = ((cam.vy || 0) - wy * tmp) * ex;
-  cam.y = ty + (ey + tmp) * ex;
+  const fx = focus.x + focus.w / 2;
+  const fy = focus.y + focus.h / 2;
+  const focusSwitched = cam.fid !== focus.id || Math.hypot(fx - (cam.fx || fx), fy - (cam.fy || fy)) > 350;
+  cam.fid = focus.id;
+  cam.fx = fx;
+  cam.fy = fy;
+  // Keep look-ahead bounded so the hero always remains comfortably inside the frame at every zoom level.
+  const want = focus === p && p.alive
+    ? { x: clamp(look.x, -cam.vw * 0.24, cam.vw * 0.24), y: clamp(look.y, -cam.vh * 0.20, cam.vh * 0.20) }
+    : { x: 0, y: 0 };
+  if (focusSwitched) {
+    cam.lx = want.x;
+    cam.ly = want.y;
+    cam.x = fx + cam.lx;
+    cam.y = fy + cam.ly;
+    cam.vy = 0;
+  } else {
+    const kl = 1 - Math.exp(-4.5 * dt);
+    cam.lx = (cam.lx || 0) + (want.x - (cam.lx || 0)) * kl;
+    cam.ly = (cam.ly || 0) + (want.y - (cam.ly || 0)) * kl;
+    const tx = fx + cam.lx;
+    const ty = fy + cam.ly;
+    cam.x += (tx - cam.x) * (1 - Math.exp(-20 * dt));
+    const wy = 13;
+    const ey = cam.y - ty;
+    const tmp = ((cam.vy || 0) + wy * ey) * dt;
+    const ex = Math.exp(-wy * dt);
+    cam.vy = ((cam.vy || 0) - wy * tmp) * ex;
+    cam.y = ty + (ey + tmp) * ex;
+  }
   const m = G.map;
-  // Phones: the camera may run a little past the map's sides and bottom, so a hero at the edge
-  // is never hidden under the thumb controls.
-  const padX = G.touch ? cam.vw * 0.14 : 0;
-  const padB = G.touch ? cam.vh * 0.22 : 0;
-  cam.x = cam.vw >= m.w ? m.w / 2 : clamp(cam.x, cam.vw / 2 - padX, m.w - cam.vw / 2 + padX);
-  // Extra headroom so the top HUD never covers a player hugging the ceiling.
-  const top = 64 / cam.scale;
-  cam.y = cam.vh >= m.h ? m.h / 2 : clamp(cam.y, cam.vh / 2 - top, m.h - cam.vh / 2 + padB);
+  cam.x = cam.vw >= m.w ? m.w / 2 : clamp(cam.x, cam.vw / 2, m.w - cam.vw / 2);
+  cam.y = cam.vh >= m.h ? m.h / 2 : clamp(cam.y, cam.vh / 2, m.h - cam.vh / 2);
 }
