@@ -1,5 +1,5 @@
 import { G, cam, view } from './state.js';
-import { WEAPONS, NADE_TYPES, zoomOf, zoomView } from './config.js';
+import { WEAPONS, NADE_TYPES, GUN_VIEW, zoomOf, zoomView } from './config.js';
 import { clamp } from './util.js';
 import { curW, shoulder, nearWeapon } from './combat.js';
 
@@ -304,7 +304,7 @@ export function readPlayerInput() {
       // steady the aim against thumb tremble: tiny wobbles are eased in, real turns go straight through
       if (Math.abs(diff) < 0.05 && Number.isFinite(p.aim)) {
         const cur = Math.atan2(Math.sin(a - p.aim), Math.cos(a - p.aim));
-        p.aim += cur * 0.45;
+        p.aim = Math.abs(cur) < 0.025 ? a : p.aim + cur * 0.68;
       } else p.aim = a;
     }
     const r = mag / aim.SR;
@@ -335,11 +335,16 @@ export function readPlayerInput() {
 
   if (!G.touch && mouse.inside) {
     const sh = shoulder(p);
+    const pivotY = sh.y + GUN_VIEW.drop + 2;
     const wx = cam.x + (mouse.x - view.W / 2) / cam.scale;
     const wy = cam.y + (mouse.y - view.H / 2) / cam.scale;
-    p.aim = Math.atan2(wy - sh.y, wx - sh.x);
-    look.x = clamp((mouse.x - view.W / 2) / cam.scale * 0.3, -260, 260);
-    look.y = clamp((mouse.y - view.H / 2) / cam.scale * 0.3, -160, 160);
+    p.aim = Math.atan2(wy - pivotY, wx - sh.x);
+    const w = curW(p);
+    const far = w && cam.zoom ? zoomView(zoomOf(w.key)).far : 0;
+    const baseLookX = clamp((mouse.x - view.W / 2) / cam.scale * 0.25, -220, 220);
+    const baseLookY = clamp((mouse.y - view.H / 2) / cam.scale * 0.25, -140, 140);
+    look.x = far ? clamp(baseLookX + Math.cos(p.aim) * far * 0.5, -cam.vw * 0.24, cam.vw * 0.24) : baseLookX;
+    look.y = far ? clamp(baseLookY + Math.sin(p.aim) * far * 0.35, -cam.vh * 0.20, cam.vh * 0.20) : baseLookY;
   } else if (G.touch) {
     // The camera stays on the hero, like Mini Militia: turning the aim stick must not slide the
     // world. Only a zoomed (scoped) gun looks ahead, along the aim, while the stick is held out.
@@ -348,6 +353,7 @@ export function readPlayerInput() {
     look.x = Math.cos(p.aim) * far * lastAimMag;
     look.y = Math.sin(p.aim) * far * 0.6 * lastAimMag;
   }
+  if (Number.isFinite(p.aim)) p.facing = Math.cos(p.aim) >= 0 ? 1 : -1;
 
   I.mx = mx;
   I.jet = jet;

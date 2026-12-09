@@ -1,5 +1,5 @@
 import { G, cam, message } from './state.js';
-import { BODY, PHYS, MATCH, WEAPONS, NADES, NADE_TYPES, SKILL, MELEE, GUN_VIEW, HEROES, BUILT_HEROES, heroOf, RETIRED } from './config.js';
+import { BODY, PHYS, MATCH, WEAPONS, NADES, NADE_TYPES, SKILL, MELEE, GUN_VIEW, HEROES, BUILT_HEROES, heroOf, RETIRED, zoomOf } from './config.js';
 import { rand, pick } from './util.js';
 import { segRect, rayWall, los, overlapSolid, boxPhys, pointInSolid } from './physics.js';
 import { Snd } from './audio.js';
@@ -194,6 +194,7 @@ export function swapWeapon(s, to) {
     s.fireCD = Math.max(s.fireCD, 0.25);
   }
   if (s === G.player) {
+    if (zoomOf(s.weapons[target].key) <= 1) cam.zoom = false;
     Snd.play('swap', 0.7);
   }
 }
@@ -256,12 +257,16 @@ export function tryFire(s) {
   const ang = s.aim;
   const reach = 9 + (d.len + 4) * GUN_VIEW.scale;
   const { x: mx, y: my } = muzzleOf(s);
+  // Spawn projectiles directly at the drawn barrel tip unless a wall sits between the shoulder and muzzle.
+  const wallT = rayWall(sh.x, sh.y, mx - sh.x, my - sh.y);
+  const sx = wallT < 1 ? sh.x + (mx - sh.x) * Math.max(0, wallT - 0.05) : mx;
+  const sy = wallT < 1 ? sh.y + (my - sh.y) * Math.max(0, wallT - 0.05) : my;
   let spreadMul = (s.crouch ? 0.55 : s.onGround ? 1 : 1.25) * (s.dual ? 1.2 : 1);
   if (s.bot) spreadMul *= SKILL[Math.max(0, Math.min(2, s.skill))].spread;
   else spreadMul *= MATCH.playerSpread;
   if (d.hitscan) {
     s.shots++;
-    railShot(s, sh, ang, d);
+    railShot(s, { x: sx, y: sy }, ang, d);
   } else if (d.proj === 'gada') {
     s.shots++;
     s.meleeAnim = MELEE.anim;
@@ -295,13 +300,13 @@ export function tryFire(s) {
       const a = ang + twin + (Math.random() - 0.5) * 2 * d.spread * spreadMul;
       const sp = d.speed * (n > 2 ? rand(0.85, 1.1) : 1);
       G.bullets.push({
-        x: sh.x + Math.cos(a) * 6, y: sh.y + Math.sin(a) * 6,
+        x: sx, y: sy,
         vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
         life: d.proj === 'flame' ? d.life * rand(0.85, 1.1) : d.proj === 'chakra' ? d.life : 9,
         dist: 0, range: d.range * (n > 2 ? rand(0.85, 1) : 1),
         owner: s, key: w.key, dmg: d.dmg * (s.bot && d.botMult ? d.botMult : 1), kind: d.proj || 'b',
         grav: d.grav || 0,
-        mx, my, // where the shot is drawn from; hits still trace from the shoulder
+        mx: sx, my: sy,
         sd: Math.random(), // per-shot seed for flicker
         hitIds: d.proj === 'chakra' ? new Set() : null, returning: false, bounces: 0,
       });
