@@ -5,7 +5,7 @@ import { Snd } from './audio.js';
 import { startMatch, update, frameTimers, updateCamera } from './game.js';
 import { bindInput, readPlayerInput, clearInput } from './input.js';
 import { setContext, renderWorld, renderHUD, renderMenuScene, drawControlsEditor } from './render.js';
-import { initUI, showScreen, hideScreens, tickUI, runLoading, currentScreen, editorState, ensureControls, toast } from './ui.js';
+import { initUI, showScreen, hideScreens, tickUI, runLoading, currentScreen, editorState, ensureControls, toast, goBack, promptNewPlayer } from './ui.js';
 import { profile, applyMatch } from './meta.js';
 import { metalPattern, cratePattern, sandbagPattern, trussPattern, hazardPattern, backdrop, glowSprite, scorchSprite } from './art.js';
 import { loadMapArt } from './terrain.js';
@@ -16,7 +16,7 @@ import { net, netFrame, setNetHooks, leaveMatch } from './net.js';
 import { initOnlineUI, showOnlineScreen, startWatching } from './online-ui.js';
 import { setSaveHook, loadProfile, touchProfile, saveLocal } from './meta.js';
 import { MAPS } from './maps.js';
-import { initNative, isNative, buzz, portal } from './native.js';
+import { initNative, isNative, buzz, portal, onBackButton } from './native.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -337,6 +337,11 @@ function drawMenuBackdrop(t) {
 }
 
 initNative();
+onBackButton(() => {
+  if (G.state === 'play') { setPaused(!G.paused); return true; }
+  if (G.state === 'end') { toMenu(); return true; }
+  return goBack();
+});
 settings.loadout = profile().loadout;
 ensureControls(settings);
 initUI({ settings, save: saveSettings, onPlay: play, onTrain: () => play('train'), onMute: syncMute, cloud: Cloud });
@@ -468,6 +473,7 @@ runLoading([
   if (SPECTATE_ENABLED && watch.length === 4) { startWatching(watch); return; }
   showScreen('menu');
   Music.play('lobby');
+  promptNewPlayer();
 });
 
 // ---------- PWA ----------

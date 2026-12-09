@@ -27,6 +27,16 @@ export function initNative() {
   if (so && so.lock) so.lock({ orientation: 'landscape' }).catch(() => {});
 }
 
+export function onBackButton(handler) {
+  if (!isNative()) return;
+  const app = plugin('App');
+  if (!app || !app.addListener) return;
+  app.addListener('backButton', ({ canGoBack }) => {
+    if (handler && handler()) return;
+    if (!canGoBack && app.minimizeApp) app.minimizeApp();
+  });
+}
+
 // style: 'light' | 'medium' | 'heavy'
 export function buzz(style = 'light', minGapMs = 70) {
   if (!isNative()) return;

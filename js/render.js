@@ -2888,13 +2888,17 @@ function drawTraining(hud) {
   const B = hudBoxes();
   const pulse = 0.5 + 0.5 * Math.sin(G.time * 6);
 
-  // lesson card under the top boxes
-  const cw = Math.min(G.touch ? 430 : 520, W - 40);
-  const lines = wrapLines(tv.hint, 15, cw - 28);
-  const ch = 38 + lines.length * 20;
+  // lesson card: placed cleanly below the left HUD + ability bar (never overlapping controls on 844x390 phones)
+  const p = G.player;
+  const ph = p && p.hero ? HEROES[p.hero] : null;
+  const cw = Math.min(G.touch ? 450 : 520, W - 40);
+  const lines = wrapLines(tv.hint, 14.5, cw - 28);
+  const ch = 36 + lines.length * 19;
   const cx = W / 2 - cw / 2;
-  const cy = B.T + B.h + (G.touch ? 40 : 14);
-  ctx.fillStyle = 'rgba(20,26,32,0.78)';
+  const topClear = B.T + B.h + (ph && ph.ability ? 64 : 34);
+  const overlapsLeft = cx < B.healthX + Math.max(B.healthW, ph && ph.ability ? 172 : 82);
+  const cy = (G.touch || overlapsLeft) ? topClear : B.T + B.h + 14;
+  ctx.fillStyle = 'rgba(20,26,32,0.82)';
   rr(cx, cy, cw, ch, 10);
   ctx.fill();
   ctx.strokeStyle = tv.passed ? '#7dff9a' : '#f2a93b';
@@ -2902,7 +2906,7 @@ function drawTraining(hud) {
   ctx.stroke();
   text(`${tv.n} / ${tv.of}`, cx + 14, cy + 17, 13, '#f2a93b', 'left', 800, 'none');
   text(tv.title, cx + 62, cy + 17, 18, '#ffffff', 'left', 900, 'none');
-  lines.forEach((l, i) => text(l, cx + 14, cy + 40 + i * 20, 15, '#dfe6ec', 'left', 600, 'none'));
+  lines.forEach((l, i) => text(l, cx + 14, cy + 38 + i * 19, 14.5, '#dfe6ec', 'left', 600, 'none'));
   // progress dots along the bottom edge of the card
   for (let i = 0; i < tv.of; i++) {
     ctx.fillStyle = i < tv.n - 1 || (i === tv.n - 1 && tv.passed) ? '#7dff9a' : i === tv.n - 1 ? '#f2a93b' : 'rgba(255,255,255,0.25)';
