@@ -49,7 +49,7 @@ await t('other player cannot write my save', assertFails(setDoc(doc(env.authenti
 await t('delete own save', assertSucceeds(deleteDoc(ref)));
 // cup: owner can delete an entry
 await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), 'cup/zed'), { name: 'Zed', batch: '', best: 9000, kills: 40, updated: Timestamp.now() }); });
-const owner = env.authenticatedContext('own', { email: 'support@vanveer.in', email_verified: true }).firestore();
+const owner = env.authenticatedContext('KZVa7Q3CoVdSSKqA0QqHuC61V9u2').firestore();
 await t('owner removes a cup entry', assertSucceeds(deleteDoc(doc(owner, 'cup/zed'))));
 await t('stranger cannot remove a cup entry', assertFails(deleteDoc(doc(env.authenticatedContext('eve').firestore(), 'cup/alice'))));
 

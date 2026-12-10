@@ -5,8 +5,7 @@ service cloud.firestore {
     // They can also delete it (Settings, Delete account and data).
     // The game's owner can read every save from the private admin page (vanveer.in/admin.html).
     function isOwner() {
-      return request.auth != null && request.auth.token.email == 'support@vanveer.in'
-        && request.auth.token.email_verified == true;
+      return request.auth != null && request.auth.uid == 'KZVa7Q3CoVdSSKqA0QqHuC61V9u2';
     }
     // Saves are written by the game on the player's phone, so these checks only catch saves
     // that were edited by hand: impossible numbers, and progress that grows faster than real
