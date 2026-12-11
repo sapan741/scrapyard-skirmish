@@ -1,6 +1,6 @@
 // Big-screen spectator mode is kept as a backup but switched off (Watch button and ?watch= link).
 export const SPECTATE_ENABLED = false;
-export const VERSION = '3.74.2';
+export const VERSION = '3.74.3';
 
 export const PHYS = {
   GRAV: 1375,
@@ -287,6 +287,10 @@ export const SKILL = [
   { err: 0.21, turn: 4.8, react: 0.7, nade: 0.15, spread: 1.6, burst: 0.7, pause: 0.7 },
   { err: 0.13, turn: 7, react: 0.45, nade: 0.25, spread: 1.3, burst: 0.9, pause: 0.5 },
 ];
+
+// Bots fire these guns (SMG and the rifles) one shot at a time instead of in bursts.
+// gap: seconds between shots, picked at random in this range.
+export const BOT_SINGLE = { guns: ['smg', 'assault', 'akm'], gap: [0.4, 0.7] };
 
 export const BOT_NAMES = ['Rook', 'Vexa', 'Gizmo', 'Tank', 'Moth', 'Blitz', 'Kilo', 'Zinc', 'Rust', 'Pike', 'Dozer', 'Echo', 'Flint', 'Sable', 'Crank', 'Bolt'];
 export const FFA_COLORS = ['#e8564a', '#3d8bf0', '#5cc46a', '#b36ae0', '#e0d24a', '#4ad3d3', '#f07ab0', '#9aa3ad', '#f2a93b'];

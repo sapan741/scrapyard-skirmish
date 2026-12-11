@@ -1,5 +1,5 @@
 import { G } from './state.js';
-import { SKILL, WEAPONS, BOT_PACE, HEROES } from './config.js';
+import { SKILL, WEAPONS, BOT_PACE, HEROES, BOT_SINGLE } from './config.js';
 import { rand, clamp, angDiff, pick } from './util.js';
 import { los, overlapSolid, pointInSolid } from './physics.js';
 import { isEnemy, center, curW } from './combat.js';
@@ -410,11 +410,19 @@ export function botThink(b, dt) {
     b.aim += clamp(angDiff(b.aim, desired), -sk.turn * BOT_PACE * dt, sk.turn * BOT_PACE * dt);
     const ready = A.seeSince >= 0 && G.time - A.seeSince > sk.react;
     const tooCloseForRocket = def.proj === 'rocket' && dist < 150;
-    // fire in bursts with pauses instead of holding the trigger
-    A.burstT = (A.burstT ?? sk.burst) - dt;
-    if (A.burstT <= -sk.pause) A.burstT = sk.burst * (0.7 + Math.random() * 0.6);
-    const inBurst = A.burstT > 0;
-    I.fire = ready && inBurst && !tooCloseForRocket && (b.dazzleT || 0) <= 0.35 && Math.abs(angDiff(b.aim, desired)) < 0.3 && dist < def.range;
+    const canShoot = ready && !tooCloseForRocket && (b.dazzleT || 0) <= 0.35 && Math.abs(angDiff(b.aim, desired)) < 0.3 && dist < def.range;
+    if (w && BOT_SINGLE.guns.includes(w.key)) {
+      // SMG and rifles: one shot, then a short gap before the next
+      A.shotT = (A.shotT ?? 0) - dt;
+      I.fire = canShoot && A.shotT <= 0 && b.reloadT <= 0;
+      if (I.fire) A.shotT = rand(BOT_SINGLE.gap[0], BOT_SINGLE.gap[1]);
+    } else {
+      // fire in bursts with pauses instead of holding the trigger
+      A.burstT = (A.burstT ?? sk.burst) - dt;
+      if (A.burstT <= -sk.pause) A.burstT = sk.burst * (0.7 + Math.random() * 0.6);
+      const inBurst = A.burstT > 0;
+      I.fire = canShoot && inBurst;
+    }
     // Use hero ability sensibly without risking pit falls
     if (h && h.ability && (b.abilityCD || 0) <= 0 && ready && Math.random() < (0.85 + b.skill * 0.5) * dt) {
       const aid = h.ability.id;
