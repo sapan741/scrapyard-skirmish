@@ -1,6 +1,6 @@
 // Big-screen spectator mode is kept as a backup but switched off (Watch button and ?watch= link).
 export const SPECTATE_ENABLED = false;
-export const VERSION = '3.74.3';
+export const VERSION = '3.75.0';
 
 export const PHYS = {
   GRAV: 1375,
@@ -287,6 +287,21 @@ export const SKILL = [
   { err: 0.21, turn: 4.8, react: 0.7, nade: 0.15, spread: 1.6, burst: 0.7, pause: 0.7 },
   { err: 0.13, turn: 7, react: 0.45, nade: 0.25, spread: 1.3, burst: 0.9, pause: 0.5 },
 ];
+
+// Adaptive bots (offline only): each death of the player makes the bots a little easier, each kill
+// a little harder, within these limits, measured in skill levels on top of the chosen difficulty.
+export const ADAPT = { min: -1, max: 0.5, onDeath: -0.2, onKill: 0.05 };
+// Skill blended between the levels above, for a fractional level (for example 0.6).
+export function skillAt(level) {
+  const x = Math.max(0, Math.min(2, level));
+  const i = Math.min(1, Math.floor(x));
+  const f = x - i;
+  const a = SKILL[i];
+  const b = SKILL[i + 1];
+  const out = {};
+  for (const k of Object.keys(a)) out[k] = a[k] + (b[k] - a[k]) * f;
+  return out;
+}
 
 // Bots fire these guns (SMG and the rifles) one shot at a time instead of in bursts.
 // gap: seconds between shots, picked at random in this range.

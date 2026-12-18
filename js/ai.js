@@ -1,8 +1,8 @@
 import { G } from './state.js';
-import { SKILL, WEAPONS, BOT_PACE, HEROES, BOT_SINGLE } from './config.js';
+import { WEAPONS, BOT_PACE, HEROES, BOT_SINGLE } from './config.js';
 import { rand, clamp, angDiff, pick } from './util.js';
 import { los, overlapSolid, pointInSolid } from './physics.js';
-import { isEnemy, center, curW } from './combat.js';
+import { isEnemy, center, curW, botSkill } from './combat.js';
 
 
 // ---------- Navigation grid ----------
@@ -233,7 +233,7 @@ function chooseGoal(b, A) {
 export function botThink(b, dt) {
   const A = b.ai;
   const I = b.in;
-  const sk = SKILL[clamp(b.skill, 0, 2)];
+  const sk = botSkill(b);
   const c = center(b);
   A.t -= dt;
   A.strafeT -= dt;

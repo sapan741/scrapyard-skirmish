@@ -98,6 +98,11 @@ These were tuned and measured; change them only on purpose.
   fires it from half way up, within about 60 degrees of straight up.
 - Joysticks are 30% smaller than the original size. Holding the aim stick out keeps firing.
 - Aim guide: six short dashes ahead of the gun, no ring reticle.
+- Touch aim help: an aim within about 4 degrees (single-shot guns) or 2 degrees (automatic guns) of a
+  visible enemy is pulled most of the way onto it; flames, melee and arcing shots get none. Shots start
+  at the barrel tip, but an enemy closer than the barrel is still hit.
+- Adaptive bots (offline): each death of the player makes bots a little easier, each kill a little harder
+  (`ADAPT` in `js/config.js`); half the shift carries into the next match.
 - Music plays only in the last minute of a match.
 - The 24 second Vanveer theme plays from the loading screen into the lobby where audio may start
   without a tap (the Android app); the lobby music follows it. Browsers keep the War Call on the first tap.

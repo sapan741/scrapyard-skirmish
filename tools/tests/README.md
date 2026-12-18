@@ -6,6 +6,7 @@ quick check for every change; these are for deeper work.
 | Script | What it measures | Needs a browser |
 | --- | --- | --- |
 | `jetpack.mjs` | Lift-off and climb for every hero | No |
+| `aim.mjs` | Every gun hits what it is aimed at, from point-blank to far, and the touch aim help lands more thumb-style shots (part of `npm test`) | No |
 | `camera.mjs` | Camera jerk, screen shake and zoom changes on a phone screen | Yes |
 | `prediction.mjs` + `lagproxy.mjs` | Online stick response and smoothness with added network delay | Yes |
 | `ability-online.mjs` | SKILL button online | Yes |

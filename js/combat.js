@@ -1,5 +1,5 @@
 import { G, cam, message } from './state.js';
-import { BODY, PHYS, MATCH, WEAPONS, NADES, NADE_TYPES, SKILL, MELEE, GUN_VIEW, HEROES, BUILT_HEROES, heroOf, RETIRED, zoomOf } from './config.js';
+import { BODY, PHYS, MATCH, WEAPONS, NADES, NADE_TYPES, skillAt, ADAPT, MELEE, GUN_VIEW, HEROES, BUILT_HEROES, heroOf, RETIRED, zoomOf } from './config.js';
 import { rand, pick } from './util.js';
 import { segRect, rayWall, los, overlapSolid, boxPhys, pointInSolid } from './physics.js';
 import { Snd } from './audio.js';
@@ -13,6 +13,9 @@ export function isEnemy(a, b) {
 
 export const shoulder = (s) => ({ x: s.x + s.w / 2, y: s.y + (s.crouch ? 11 : 15) });
 export const center = (s) => ({ x: s.x + s.w / 2, y: s.y + s.h / 2 });
+// A bot's skill for this moment: its chosen level plus the adaptive shift (offline matches only).
+export const botSkill = (b) => skillAt(b.skill + (G.adapt || 0));
+const adaptOn = () => !G.headless && !G.net && G.player && !G.player.bot && G.mode !== 'train';
 export const curW = (s) => s.weapons[s.cur];
 
 // World positions of the two jetpack nozzles, following the body's lean.
@@ -217,6 +220,37 @@ export function withOffhand(s, fn) {
   }
 }
 
+// Touch aim help: thumbs are rough, so an aim that passes close to a visible enemy is pulled onto it.
+// Only the angle on screen changes (the aim guide shows it), so online play stays in step with the server.
+// Single-shot guns get a wider pull than automatic ones; flames, melee and arcing shots get none.
+export const AIM_ASSIST = { single: 0.075, auto: 0.04, strength: 0.85 };
+export function aimAssist(s, a) {
+  const w = curW(s);
+  const d = w && WEAPONS[w.key];
+  if (!d || d.proj === 'flame' || d.proj === 'gada' || d.grav) return a;
+  const cone = d.auto ? AIM_ASSIST.auto : AIM_ASSIST.single;
+  const sh = shoulder(s);
+  const range = d.range || 1000;
+  let best = null;
+  let bestAbs = cone;
+  for (const v of G.soldiers) {
+    if (!v.alive || v === s || !isEnemy(s, v) || v.spawnProt > 0) continue;
+    const c = center(v);
+    const dist = Math.hypot(c.x - sh.x, c.y - sh.y);
+    if (dist > range || dist < 1) continue;
+    const diff = Math.atan2(Math.sin(Math.atan2(c.y - sh.y, c.x - sh.x) - a), Math.cos(Math.atan2(c.y - sh.y, c.x - sh.x) - a));
+    // near targets fill more of the view, so the cone also covers their body width
+    const reach = Math.max(cone, Math.atan2(v.w * 0.5, dist));
+    if (Math.abs(diff) > reach || Math.abs(diff) >= bestAbs + (reach - cone)) continue;
+    if (!los(sh.x, sh.y, c.x, c.y)) continue;
+    best = diff;
+    bestAbs = Math.abs(diff);
+  }
+  if (best == null) return a;
+  const k = 1 - bestAbs / (cone + 1e-9);
+  return a + best * AIM_ASSIST.strength * Math.max(0.35, Math.min(1, k + 0.35));
+}
+
 // Muzzle of the drawn gun: grip offset, gun length, and the barrel sitting above the grip.
 export function muzzleOf(s) {
   const w = curW(s);
@@ -258,11 +292,18 @@ export function tryFire(s) {
   const reach = 9 + (d.len + 4) * GUN_VIEW.scale;
   const { x: mx, y: my } = muzzleOf(s);
   // Spawn projectiles directly at the drawn barrel tip unless a wall sits between the shoulder and muzzle.
+  // An enemy standing closer than the barrel is long is hit too: the shot then starts just in front of them.
   const wallT = rayWall(sh.x, sh.y, mx - sh.x, my - sh.y);
-  const sx = wallT < 1 ? sh.x + (mx - sh.x) * Math.max(0, wallT - 0.05) : mx;
-  const sy = wallT < 1 ? sh.y + (my - sh.y) * Math.max(0, wallT - 0.05) : my;
+  let startT = wallT < 1 ? Math.max(0, wallT - 0.05) : 1;
+  for (const v of G.soldiers) {
+    if (!v.alive || v === s || !isEnemy(s, v)) continue;
+    const t = segRect(sh.x, sh.y, mx - sh.x, my - sh.y, v.x, v.y, v.w, v.h);
+    if (t >= 0 && t < wallT) startT = Math.min(startT, Math.max(0, t - 0.02));
+  }
+  const sx = sh.x + (mx - sh.x) * startT;
+  const sy = sh.y + (my - sh.y) * startT;
   let spreadMul = (s.crouch ? 0.55 : s.onGround ? 1 : 1.25) * (s.dual ? 1.2 : 1);
-  if (s.bot) spreadMul *= SKILL[Math.max(0, Math.min(2, s.skill))].spread;
+  if (s.bot) spreadMul *= botSkill(s).spread;
   else spreadMul *= MATCH.playerSpread;
   if (d.hitscan) {
     s.shots++;
@@ -630,6 +671,10 @@ export function kill(v, a, key, head) {
     cam.zoom = false;
   }
   if (realKill && a === G.player) announceKill(a, head, true);
+  if (adaptOn()) {
+    if (v === G.player) G.adapt = Math.max(ADAPT.min, (G.adapt || 0) + ADAPT.onDeath);
+    else if (realKill && a === G.player) G.adapt = Math.min(ADAPT.max, (G.adapt || 0) + ADAPT.onKill);
+  }
   v.respawnT = MATCH.respawn;
   if (G.hooks.onKill) G.hooks.onKill(v, a);
 }

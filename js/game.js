@@ -360,6 +360,9 @@ export function startMatch(settings) {
   resetWorld();
   G.settings = settings;
   G.mode = ['ffa', 'tdm', 'surv', 'train'].includes(settings.mode) ? settings.mode : 'ffa';
+  // adaptive bots carry half of the last match's shift into the next one, so a struggling player
+  // keeps some help and a strong player keeps some challenge
+  G.adapt = (G.adapt || 0) * 0.5;
   G.map = G.mode === 'train' ? TRAINING : MAPS[+settings.map] || MAPS[0];
   loadMapArt(G.map);
   G.solids = G.map.solids;

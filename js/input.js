@@ -1,7 +1,7 @@
 import { G, cam, view } from './state.js';
 import { WEAPONS, NADE_TYPES, GUN_VIEW, zoomOf, zoomView } from './config.js';
 import { clamp } from './util.js';
-import { curW, shoulder, nearWeapon } from './combat.js';
+import { curW, shoulder, nearWeapon, aimAssist } from './combat.js';
 
 const keys = new Set();
 const mouse = { x: 0, y: 0, down: false, inside: false };
@@ -21,6 +21,7 @@ const SETTLE_MAX = 0.2; // ...but never wait longer than this before the first s
 const FIRE_ON = 0.55;
 const FIRE_OFF = 0.4;
 let aimPrev = null;
+let thumbAim = NaN; // the aim stick's own angle, before any aim help
 let aimSteady = 0;
 let aimT = 0;
 let aimOut = 0; // seconds the thumb has been past the fire ring
@@ -302,10 +303,12 @@ export function readPlayerInput() {
       aimSteady = turn < STILL ? aimSteady + dtA : 0;
       aimPrev = a;
       // steady the aim against thumb tremble: tiny wobbles are eased in, real turns go straight through
-      if (Math.abs(diff) < 0.05 && Number.isFinite(p.aim)) {
-        const cur = Math.atan2(Math.sin(a - p.aim), Math.cos(a - p.aim));
-        p.aim = Math.abs(cur) < 0.025 ? a : p.aim + cur * 0.68;
-      } else p.aim = a;
+      if (Math.abs(diff) < 0.05 && Number.isFinite(thumbAim)) {
+        const cur = Math.atan2(Math.sin(a - thumbAim), Math.cos(a - thumbAim));
+        thumbAim = Math.abs(cur) < 0.025 ? a : thumbAim + cur * 0.68;
+      } else thumbAim = a;
+      // the thumb's own angle is kept apart, so the aim help never feeds back into the smoothing
+      p.aim = aimAssist(p, thumbAim);
     }
     const r = mag / aim.SR;
     lastAimMag = Math.min(1, r);
