@@ -961,7 +961,20 @@ function syncJoinAccount() {
     ? `Signed in as ${u.email || u.name || 'Google player'}. Confirm your fighter name below.`
     : 'Or enter a guest fighter name below';
 }
+// On game portals (CrazyGames, itch.io) nobody is asked for a name before playing:
+// the player gets a guest name and can change it later in Profile.
+export function autoGuest() {
+  const P = profile();
+  if (P.joined) return;
+  if (!settings.name || settings.name === 'Player') settings.name = `Guest${100 + Math.floor(Math.random() * 900)}`;
+  P.joined = true;
+  $('pname').value = settings.name;
+  $('pc-name').textContent = settings.name;
+  saveSettings();
+  touchProfile();
+}
 function askName(next) {
+  if (!profile().joined && document.documentElement.dataset.portal) autoGuest();
   if (profile().joined) { if (next) next(); return; }
   joinNext = next || null;
   const n = settings.name && settings.name !== 'Player' ? settings.name : '';

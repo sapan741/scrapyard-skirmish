@@ -512,3 +512,14 @@
 
 .armory-note { align-self: stretch; width: 100%; margin: 0 0 8px; text-align: center; font-size: 15px; color: var(--mist); }
 @media (max-height: 480px) { .armory-note { font-size: 13px; margin-bottom: 6px; } }
+
+/* Skip button for the training match: bottom centre, between the touch controls */
+.train-skip {
+  position: fixed; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); left: 50%; transform: translateX(-50%);
+  z-index: 25; padding: 6px 16px; font-family: var(--display); font-weight: 700; font-size: 15px; color: #fff;
+  background: rgba(20, 26, 32, 0.78); border: 2px solid rgba(242, 169, 59, 0.9); border-radius: 999px; cursor: pointer;
+}
+.train-skip:hover { background: rgba(40, 48, 56, 0.9); }
+
+/* Game portals: no reunion Cup tile */
+html[data-portal] #cup-tile { display: none; }

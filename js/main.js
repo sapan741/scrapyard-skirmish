@@ -5,7 +5,7 @@ import { Snd } from './audio.js';
 import { startMatch, update, frameTimers, updateCamera } from './game.js';
 import { bindInput, readPlayerInput, clearInput } from './input.js';
 import { setContext, renderWorld, renderHUD, renderMenuScene, drawControlsEditor } from './render.js';
-import { initUI, showScreen, hideScreens, tickUI, runLoading, currentScreen, editorState, ensureControls, toast, goBack, promptNewPlayer } from './ui.js';
+import { initUI, showScreen, hideScreens, tickUI, runLoading, currentScreen, editorState, ensureControls, toast, goBack, promptNewPlayer, autoGuest } from './ui.js';
 import { profile, applyMatch } from './meta.js';
 import { metalPattern, cratePattern, sandbagPattern, trussPattern, hazardPattern, backdrop, glowSprite, scorchSprite } from './art.js';
 import { loadMapArt } from './terrain.js';
@@ -108,9 +108,20 @@ function play(mode) {
   matchStartedAt = performance.now();
   Cloud.track('match_start', { mode: G.mode, map: G.map ? G.map.name : String(settings.map || '0'), character: activeCharacter() });
   $('again').textContent = m === 'train' ? 'Play a match' : 'Play again';
+  show('train-skip', m === 'train');
 }
 
+// Training can always be skipped: it counts as done and a Quick Play match starts.
+$('train-skip').addEventListener('click', () => {
+  const P = profile();
+  if (!P.trained) { P.trained = true; touchProfile(); }
+  show('train-skip', false);
+  settings.mode = 'surv';
+  play('surv');
+});
+
 function toMenu() {
+  show('train-skip', false);
   Music.play('lobby');
   const wasOnline = G.net || online;
   if (G.net) leaveMatch();
@@ -137,6 +148,7 @@ G.hooks.togglePause = () => setPaused(!G.paused);
 G.hooks.buzz = buzz;
 G.hooks.toggleMute = () => { toggleMute(); };
 G.hooks.onEnd = (res) => {
+  show('train-skip', false);
   Music.play('lobby');
   const you = (res.rows || []).find((r) => r.you) || { kills: 0, deaths: 0 };
   const length = matchStartedAt ? Math.max(0, Math.round((performance.now() - matchStartedAt) / 1000)) : Math.round(G.time || 0);
@@ -473,6 +485,8 @@ runLoading([
   if (SPECTATE_ENABLED && watch.length === 4) { startWatching(watch); return; }
   showScreen('menu');
   Music.play('lobby');
+  // On game portals a new player lands straight in the training match (skippable), not on a form
+  if (portal() && !profile().trained && !profile().matches) { autoGuest(); play('train'); return; }
   promptNewPlayer();
 });
 
