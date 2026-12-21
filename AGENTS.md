@@ -84,6 +84,10 @@ a 500 rupee budget alert. Do not scale either up without the owner.
   how long ago, plus ability timers, so both sides line up.
 - The snapshot row layout is defined in `server/room-worker.mjs` and read in `applySoldier()` in
   `js/net.js`. Add new fields only at the end: older cached clients must keep working.
+- Play Integrity (3.76.0): the Android app sends a token on `create` and `join` (`it`), bound to the
+  challenge in the server's `hi` (`ic`). The server checks it with Google (`server/integrity.mjs`), in
+  log mode by default. Browsers and older apps send none and must never be turned away. See
+  `store/PLAY-INTEGRITY.md`.
 
 ## Feel decisions (December 2026)
 

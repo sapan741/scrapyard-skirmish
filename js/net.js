@@ -10,6 +10,7 @@ import { thrusterFx, stepMovement } from './game.js';
 import { Snd } from './audio.js';
 import { clamp } from './util.js';
 import { GAME_SERVER } from './net-config.js';
+import { integrityAvailable, integrityToken, prepareIntegrity } from './integrity.js';
 
 const INTERP = 0.085; // seconds other players are drawn behind the newest snapshot
 const SEND_HZ = 30;
@@ -145,7 +146,9 @@ export function connect(hello) {
   emit();
   let ws;
   try { ws = new WebSocket(url); } catch (e) { net.status = 'error'; net.error = 'Could not reach the game server.'; emit(); return; }
+  prepareIntegrity();
   net.ws = ws;
+  net.ic = null;
   ws.onopen = () => {
     net.status = 'online';
     send({ t: 'hello', ...helloData });
@@ -181,8 +184,31 @@ export function disconnect() {
   emit();
 }
 
-export const createRoom = () => send({ t: 'create' });
-export const joinRoom = (code) => send({ t: 'join', code });
+// In the Android app 'create' and 'join' carry a Play Integrity token (`it`) bound to the
+// server's challenge from 'hi'. Elsewhere, or if anything about it fails, they go without one.
+const challengeWaiters = [];
+function gotChallenge(ic) {
+  net.ic = ic || null;
+  while (challengeWaiters.length) challengeWaiters.shift()();
+}
+function waitForChallenge(ms) {
+  if (net.ic) return Promise.resolve();
+  return new Promise((resolve) => {
+    challengeWaiters.push(resolve);
+    setTimeout(resolve, ms);
+  });
+}
+function withIntegrity(scope, go) {
+  if (!integrityAvailable()) { go(null); return; }
+  waitForChallenge(1500)
+    .then(() => (net.ic ? integrityToken(net.ic, scope) : null))
+    .then((it) => go(it), () => go(null));
+}
+export const createRoom = () => withIntegrity('create', (it) => send(it ? { t: 'create', it } : { t: 'create' }));
+export const joinRoom = (code) => {
+  const c = String(code || '').toUpperCase();
+  withIntegrity(c, (it) => send(it ? { t: 'join', code: c, it } : { t: 'join', code: c }));
+};
 // big screen: follow a room's matches without playing
 export const watchRoom = (code) => send({ t: 'watch', code });
 export const setRoomCfg = (cfg) => send({ t: 'cfg', ...cfg });
@@ -193,7 +219,7 @@ function onMessage(data) {
   let m;
   try { m = JSON.parse(data); } catch (e) { return; }
   switch (m.t) {
-    case 'hi': net.pid = m.pid; emit(); break;
+    case 'hi': net.pid = m.pid; gotChallenge(m.ic); emit(); break;
     case 'room': net.room = m; net.error = ''; emit(); break;
     case 'left': net.room = null; emit(); break;
     case 'err': net.error = m.msg; emit(); break;

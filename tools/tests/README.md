@@ -13,6 +13,8 @@ quick check for every change; these are for deeper work.
 | `load-local.sh` + `load-bots.mjs` | Server CPU and memory with many rooms of players | No |
 | `live-check.mjs` | The live site: version, errors, hero size, jetpack, zoom | Yes |
 | `live-online.mjs` | A real online match on the live site and server | Yes |
+| `integrity.mjs` | Play Integrity verifier on the server, Google mocked (part of `npm test`) | No |
+| `integrity-server.mjs` | Play Integrity on a local game server: old clients and browsers join, good app tokens join, failing ones are turned away in enforce mode (needs `cd server && npm install`) | No |
 
 Browser tests use puppeteer-core with an installed Chrome:
 

@@ -5,6 +5,7 @@
 import http from 'node:http';
 import { Worker } from 'node:worker_threads';
 import { WebSocketServer } from 'ws';
+import { createVerifier, newChallenge, requestHashFor } from './integrity.mjs';
 
 const PORT = +process.env.PORT || 8080;
 const MAX_PLAYERS = 10;
@@ -14,11 +15,12 @@ const COLORS = ['#f2a93b', '#5cc46a', '#b36ae0', '#4ad3d3', '#f07ab0', '#e0d24a'
 
 const rooms = new Map();
 let nextPid = 1;
+const integrity = createVerifier();
 
 const server = http.createServer((req, res) => {
   if (req.url === '/health') {
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((a, r) => a + r.players.size, 0) }));
+    res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((a, r) => a + r.players.size, 0), integrity: integrity.stats }));
     return;
   }
   res.writeHead(200, { 'content-type': 'text/plain' });
@@ -77,7 +79,7 @@ function bucket(rate, burst) {
 
 const wss = new WebSocketServer({
   server,
-  maxPayload: 2048,
+  maxPayload: 16384, // room for a Play Integrity token on 'create' and 'join'
   perMessageDeflate: false,
   verifyClient: ({ origin, req }, done) => {
     if (!originOk(origin)) { done(false, 403, 'Forbidden'); return; }
@@ -190,11 +192,61 @@ function leaveRoom(p) {
   pushRoom(room);
 }
 
+// Play Integrity (Android app only). The token rides along on 'create' and 'join' as `it`.
+// Log mode: the player goes straight in and the verdict is noted when Google answers.
+// Enforce mode: a token that fails the check stops the create or join. Browsers send no token
+// and are never held up or turned away.
+function withIntegrity(p, m, scope, go) {
+  const token = typeof m.it === 'string' && m.it ? m.it : null;
+  if (!integrity.enabled || !token) {
+    if (integrity.enabled) integrity.verify(null, null).catch(() => {}); // counts players without a token
+    go();
+    return;
+  }
+  const check = integrity.verify(token, requestHashFor(p.challenge, scope)).then((r) => {
+    p.integrity = r;
+    console.log(`play-integrity ${integrity.mode} pid=${p.pid} ${scope} ${r.ok ? 'pass' : 'fail'} ${r.reasons.join(',')}`);
+    return r;
+  }).catch((e) => {
+    console.error('play-integrity check error', e);
+    return { allow: true };
+  });
+  if (!integrity.enforce) { go(); return; }
+  check.then((r) => {
+    if (p.ws.readyState !== 1) return;
+    if (r.allow) go();
+    else send(p.ws, { t: 'err', msg: 'This copy of the game could not be verified. Please install Vanveer from Google Play to play online.' });
+  });
+}
+
+function createRoomFor(p) {
+  if (p.room) leaveRoom(p);
+  if (rooms.size >= MAX_ROOMS) { send(p.ws, { t: 'err', msg: 'All online rooms are busy right now. Try again in a few minutes.' }); return; }
+  const code = makeCode();
+  if (!code) { send(p.ws, { t: 'err', msg: 'Could not create a room.' }); return; }
+  const r = { code, host: p.pid, players: new Map(), watchers: new Map(), worker: null, roster: null, startMsg: null, cfg: { mode: 'ffa', map: 0, bots: 3, skill: 1, time: 300 } };
+  rooms.set(code, r);
+  r.players.set(p.pid, p);
+  p.room = r;
+  pushRoom(r);
+}
+
+function joinRoomFor(p, code) {
+  const r = rooms.get(code);
+  if (!r) { send(p.ws, { t: 'err', msg: `No room called ${code}.` }); return; }
+  if (r.players.size >= MAX_PLAYERS) { send(p.ws, { t: 'err', msg: 'That room is full (10 players).' }); return; }
+  const room = p.room;
+  if (room && (room !== r || p.watching)) leaveRoom(p);
+  r.players.set(p.pid, p);
+  p.room = r;
+  pushRoom(r);
+}
+
 wss.on('connection', (ws, req) => {
   const ip = ipOf(req);
   perIp.set(ip, (perIp.get(ip) || 0) + 1);
   ws.on('close', () => { const n = (perIp.get(ip) || 1) - 1; if (n > 0) perIp.set(ip, n); else perIp.delete(ip); });
-  const p = { pid: nextPid++, ws, name: 'Player', color: COLORS[0], loadout: 'assault', room: null, inMatch: false, alive: true };
+  const p = { pid: nextPid++, ws, name: 'Player', color: COLORS[0], loadout: 'assault', room: null, inMatch: false, alive: true, challenge: newChallenge(), integrity: null };
   const inputOk = bucket(75, 110); // 30 a second plus extra sends when a stick or button changes
   const otherOk = bucket(4, 10);
   let dropped = 0;
@@ -219,32 +271,18 @@ wss.on('connection', (ws, req) => {
         p.color = /^#[0-9a-f]{6}$/i.test(m.color) ? m.color : COLORS[0];
         p.loadout = clean(m.loadout, 10) || 'assault';
         p.skin = clean(m.skin, 12) || null;
-        send(ws, { t: 'hi', pid: p.pid });
+        send(ws, { t: 'hi', pid: p.pid, ic: p.challenge }); // ic: Play Integrity challenge, ignored by older clients
         if (room) pushRoom(room);
         break;
       case 'create': {
         if (Date.now() - lastCreate < 3000) break; // one new room every few seconds per player
         lastCreate = Date.now();
-        if (room) leaveRoom(p);
-        if (rooms.size >= MAX_ROOMS) { send(ws, { t: 'err', msg: 'All online rooms are busy right now. Try again in a few minutes.' }); break; }
-        const code = makeCode();
-        if (!code) { send(ws, { t: 'err', msg: 'Could not create a room.' }); break; }
-        const r = { code, host: p.pid, players: new Map(), watchers: new Map(), worker: null, roster: null, startMsg: null, cfg: { mode: 'ffa', map: 0, bots: 3, skill: 1, time: 300 } };
-        rooms.set(code, r);
-        r.players.set(p.pid, p);
-        p.room = r;
-        pushRoom(r);
+        withIntegrity(p, m, 'create', () => createRoomFor(p));
         break;
       }
       case 'join': {
         const code = clean(m.code, 4).toUpperCase();
-        const r = rooms.get(code);
-        if (!r) { send(ws, { t: 'err', msg: `No room called ${code}.` }); break; }
-        if (r.players.size >= MAX_PLAYERS) { send(ws, { t: 'err', msg: 'That room is full (10 players).' }); break; }
-        if (room && (room !== r || p.watching)) leaveRoom(p);
-        r.players.set(p.pid, p);
-        p.room = r;
-        pushRoom(r);
+        withIntegrity(p, m, code, () => joinRoomFor(p, code));
         break;
       }
       case 'watch': {
@@ -302,4 +340,4 @@ setInterval(() => {
   }
 }, 15000);
 
-server.listen(PORT, () => console.log(`Thrust Squad server on :${PORT}`));
+server.listen(PORT, () => console.log(`Thrust Squad server on :${PORT}, play integrity ${integrity.mode}`));

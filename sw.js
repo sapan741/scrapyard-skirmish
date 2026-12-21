@@ -1,5 +1,5 @@
 // Bump CACHE on every release so clients pick up new files.
-const CACHE = 'scrapyard-v3.75.0';
+const CACHE = 'scrapyard-v3.76.0';
 const ASSETS = [
   './',
   './index.html',
@@ -43,6 +43,7 @@ const ASSETS = [
   './js/firebase-config.js',
   './js/net.js',
   './js/net-config.js',
+  './js/integrity.js',
   './js/online-ui.js',
   './js/music.js',
   './assets/fonts/lilita-one.woff2',
