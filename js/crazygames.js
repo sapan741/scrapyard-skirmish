@@ -77,8 +77,10 @@ function applySettings(s) {
 // Online rooms: tell CrazyGames which room the player is in so friends can join from its
 // invite button and party features; clear it when the player leaves.
 function followRooms() {
-  inviteHooks.link = (code) => SDK.game.inviteLink({ roomId: code });
+  // the invite link is made when the player enters a room, ready for the Share button
   let shown = '';
+  let link = '';
+  inviteHooks.link = (code) => (code === shown && link) || SDK.game.inviteLink({ roomId: code });
   let joinable = null;
   onNet((n) => {
     const room = n.room && !n.room.watching ? n.room : null;
@@ -87,6 +89,7 @@ function followRooms() {
         safe(() => SDK.game.leftRoom());
         safe(() => SDK.game.hideInviteButton());
         shown = '';
+        link = '';
         joinable = null;
       }
       return;
@@ -98,6 +101,7 @@ function followRooms() {
       joinable = open;
       safe(() => SDK.game.updateRoom({ roomId: room.code, isJoinable: open, inviteParams: { roomId: room.code } }));
       safe(() => SDK.game.showInviteButton({ roomId: room.code }));
+      link = safe(() => SDK.game.inviteLink({ roomId: room.code })) || '';
     } else if (open !== joinable) {
       joinable = open;
       safe(() => SDK.game.updateRoom({ isJoinable: open, inviteParams: { roomId: room.code } }));

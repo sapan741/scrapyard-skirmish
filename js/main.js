@@ -36,6 +36,7 @@ function inviteJoin(code) {
   quickRoom(code);
 }
 let cgPlaying = false;
+let cgBestAtStart = 0;
 
 const canvas = $('game');
 const ctx = canvas.getContext('2d');
@@ -122,6 +123,7 @@ function play(mode) {
   settings.loadout = profile().loadout;
   // a finalist's Quick Play round is always on the Final's map
   const finalMap = m === 'surv' && amFinalist() && final.cfg.map != null ? String(final.cfg.map) : null;
+  cgBestAtStart = store.get('survBest', 0);
   startMatch({ ...settings, mode: m, map: finalMap || settings.map || '0' });
   matchStartedAt = performance.now();
   Cloud.track('match_start', { mode: G.mode, map: G.map ? G.map.name : String(settings.map || '0'), character: activeCharacter() });
@@ -180,7 +182,8 @@ G.hooks.onEnd = (res) => {
     deaths: you.deaths,
   });
   if (!G.spectate) applyMatch(res); // a big screen earns no XP or coins
-  if (CG && !G.spectate && (res.won || res.winner === 'You win')) CG.happytime();
+  // CrazyGames celebration: a win, or beating your own best Quick Play score
+  if (CG && !G.spectate && (res.won || res.winner === 'You win' || (res.mode === 'surv' && cgBestAtStart > 0 && res.score > cgBestAtStart))) CG.happytime();
   const newBest = cupAfterMatch(res, you);
   // Kept deliberately simple: the result, your kills and score, and the next step.
   $('end-title').textContent = res.mode === 'surv' ? (res.won ? 'You win' : `Wave ${res.wave} of ${WAVES.length}`) : res.winner;
