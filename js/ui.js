@@ -382,8 +382,8 @@ function syncSettings() {
   document.querySelectorAll('#settings .seg[data-key]').forEach((seg) => {
     seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === String(settings[seg.dataset.key])));
   });
-  $('menu-mute').textContent = Snd.muted ? 'Off' : 'On';
-  $('menu-mute').classList.toggle('on', !Snd.muted);
+  $('menu-mute').textContent = Snd.userMuted ? 'Off' : 'On';
+  $('menu-mute').classList.toggle('on', !Snd.userMuted);
 }
 
 // ---------- loading ----------
@@ -724,7 +724,7 @@ export function initUI(opts) {
   $('open-editor').addEventListener('click', () => openEditor());
   initEditor();
 
-  $('menu-mute').addEventListener('click', () => { Snd.setMuted(!Snd.muted); syncSettings(); opts.onMute && opts.onMute(); });
+  $('menu-mute').addEventListener('click', () => { Snd.setMuted(!Snd.userMuted); syncSettings(); opts.onMute && opts.onMute(); });
   let resetArmed = false;
   // help and privacy
   const openFeedback = () => { $('fb-text').value = ''; $('feedback').classList.remove('hidden'); };
@@ -963,6 +963,18 @@ function syncJoinAccount() {
 }
 // On game portals (CrazyGames, itch.io) nobody is asked for a name before playing:
 // the player gets a guest name and can change it later in Profile.
+// A name given by the game portal's account (CrazyGames shows its usernames in game).
+export function setPlayerName(name) {
+  const n = String(name || '').replace(/[^\w .-]/g, '').trim().slice(0, 12);
+  if (n.length < 2) return;
+  settings.name = n;
+  profile().joined = true;
+  $('pname').value = n;
+  $('pc-name').textContent = n;
+  saveSettings();
+  touchProfile();
+}
+
 export function autoGuest() {
   const P = profile();
   if (P.joined) return;

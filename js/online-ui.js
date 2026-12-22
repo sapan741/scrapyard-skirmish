@@ -8,6 +8,9 @@ import { Snd } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
 
+// A game portal can supply its own invite link for a room code (CrazyGames does).
+export const inviteHooks = { link: null };
+
 export function initOnlineUI({ settings, loadout }) {
   const hello = () => ({ name: settings.name || 'Player', color: settings.color, loadout: loadout(), skin: settings.skin });
   helloFn = hello;
@@ -38,7 +41,9 @@ export function initOnlineUI({ settings, loadout }) {
   $('ol-share').addEventListener('click', () => {
     const code = net.room && net.room.code;
     if (!code) return;
-    const text = `Join my Vanveer room: ${code}\n${location.origin}${location.pathname}`;
+    let url = `${location.origin}${location.pathname}`;
+    if (inviteHooks.link) { try { url = inviteHooks.link(code) || url; } catch (e) { /* keep the plain link */ } }
+    const text = `Join my Vanveer room: ${code}\n${url}`;
     if (navigator.share) navigator.share({ text }).catch(() => {});
     else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast('Copied invite')).catch(() => toast(`Room code ${code}`));
     else toast(`Room code ${code}`);
@@ -111,6 +116,18 @@ export function startWatching(code) {
   showOnlineScreen();
   connect(helloFn());
   whenOnline(() => watchRoom(code));
+}
+
+// Straight into a room from outside the menus (a portal's invite or instant multiplayer):
+// join the room with that code, or create a new private room when there is no code.
+export function quickRoom(code) {
+  if (!helloFn || !netAvailable()) return false;
+  showOnlineScreen();
+  if (code && net.room && net.room.code === code) return true;
+  if (net.room) leaveRoom();
+  connect(helloFn());
+  whenOnline(() => (code ? joinRoom(code) : createRoom()));
+  return true;
 }
 
 export function showOnlineScreen() {

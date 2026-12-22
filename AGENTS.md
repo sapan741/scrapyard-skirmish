@@ -68,6 +68,7 @@ a 500 rupee budget alert. Do not scale either up without the owner.
 | `js/ai.js` | Bots: targets, nav grid, pits, jetpack use |
 | `js/net.js` | Online client: snapshots, interpolation, own-hero prediction and reconciliation |
 | `js/cloud.js` | Firebase: saves, Cup leaderboard, Cup Final |
+| `js/crazygames.js` | CrazyGames SDK, loaded only in the CrazyGames portal build (`tools/build-portal.mjs`) |
 | `js/audio.js`, `js/music.js` | Sound effects and music |
 | `server/` | WebSocket server; one worker per room runs the shared `js/` simulation at 120 Hz and sends about 24 snapshots a second |
 | `admin.html`, `live.html` | Cup admin page; big-screen leaderboard (`live.html?final` shows the Cup Final) |

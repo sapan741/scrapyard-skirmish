@@ -31,7 +31,9 @@ export function formatTime(sec) {
 }
 
 // localStorage wrapper that never throws (private mode, sandboxed frames, quota).
+// `mirror`, when a portal sets it, also receives every write (key with prefix, JSON text).
 export const store = {
+  mirror: null,
   get(key, fallback) {
     try {
       const v = globalThis.localStorage && localStorage.getItem('ssk_' + key);
@@ -45,6 +47,9 @@ export const store = {
       if (globalThis.localStorage) localStorage.setItem('ssk_' + key, JSON.stringify(value));
     } catch (e) {
       /* ignore */
+    }
+    if (store.mirror) {
+      try { store.mirror('ssk_' + key, JSON.stringify(value)); } catch (e) { /* ignore */ }
     }
   },
 };

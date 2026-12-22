@@ -5,20 +5,38 @@ import { Snd } from './audio.js';
 import { startMatch, update, frameTimers, updateCamera } from './game.js';
 import { bindInput, readPlayerInput, clearInput } from './input.js';
 import { setContext, renderWorld, renderHUD, renderMenuScene, drawControlsEditor } from './render.js';
-import { initUI, showScreen, hideScreens, tickUI, runLoading, currentScreen, editorState, ensureControls, toast, goBack, promptNewPlayer, autoGuest } from './ui.js';
+import { initUI, showScreen, hideScreens, tickUI, runLoading, currentScreen, editorState, ensureControls, toast, goBack, promptNewPlayer, autoGuest, setPlayerName } from './ui.js';
 import { profile, applyMatch } from './meta.js';
 import { metalPattern, cratePattern, sandbagPattern, trussPattern, hazardPattern, backdrop, glowSprite, scorchSprite } from './art.js';
 import { loadMapArt } from './terrain.js';
 import { loadSprites, spritesReady } from './sprites.js';
 import * as Cloud from './cloud.js';
 import { Music, Theme } from './music.js';
-import { net, netFrame, setNetHooks, leaveMatch } from './net.js';
-import { initOnlineUI, showOnlineScreen, startWatching } from './online-ui.js';
+import { net, netFrame, setNetHooks, leaveMatch, netAvailable } from './net.js';
+import { initOnlineUI, showOnlineScreen, startWatching, quickRoom } from './online-ui.js';
 import { setSaveHook, loadProfile, touchProfile, saveLocal } from './meta.js';
 import { MAPS } from './maps.js';
 import { initNative, isNative, buzz, portal, onBackButton } from './native.js';
 
 const $ = (id) => document.getElementById(id);
+
+// CrazyGames build only: its SDK reports loading and gameplay, invites and the player's username.
+let CG = null;
+let cgLoading = true;
+const cgReady = portal() === 'crazygames'
+  ? import('./crazygames.js')
+    .then((m) => m.initCrazyGames({ onName: (n) => setPlayerName(n), onJoin: (code) => inviteJoin(code) }))
+    .then((c) => { if (c && c.on) { CG = c; if (cgLoading) CG.loadingStart(); } })
+    .catch(() => {})
+  : null;
+// a friend's CrazyGames invite accepted while the game is open: leave whatever is running and join
+function inviteJoin(code) {
+  if (G.state === 'play' || G.state === 'end') toMenu();
+  autoGuest();
+  quickRoom(code);
+}
+let cgPlaying = false;
+
 const canvas = $('game');
 const ctx = canvas.getContext('2d');
 setContext(ctx);
@@ -63,12 +81,12 @@ function show(id, on) { $(id).classList.toggle('hidden', !on); }
 const saveSettings = () => { store.set('settings', settings); touchProfile(); };
 
 function syncMute() {
-  $('mute').textContent = Snd.muted ? 'Sound: Off' : 'Sound: On';
+  $('mute').textContent = Snd.userMuted ? 'Sound: Off' : 'Sound: On';
   if (Snd.muted) Theme.stop();
 }
 
 function toggleMute() {
-  Snd.setMuted(!Snd.muted);
+  Snd.setMuted(!Snd.userMuted);
   syncMute();
 }
 
@@ -162,6 +180,7 @@ G.hooks.onEnd = (res) => {
     deaths: you.deaths,
   });
   if (!G.spectate) applyMatch(res); // a big screen earns no XP or coins
+  if (CG && !G.spectate && (res.won || res.winner === 'You win')) CG.happytime();
   const newBest = cupAfterMatch(res, you);
   // Kept deliberately simple: the result, your kills and score, and the next step.
   $('end-title').textContent = res.mode === 'surv' ? (res.won ? 'You win' : `Wave ${res.wave} of ${WAVES.length}`) : res.winner;
@@ -298,6 +317,10 @@ function frame(now) {
     }
   }
   last = now;
+  if (CG) {
+    const playingNow = G.state === 'play' && !G.paused;
+    if (playingNow !== cgPlaying) { cgPlaying = playingNow; CG.gameplay(playingNow); }
+  }
   G.sndBudget = 8;
   // heartbeat while badly hurt, faster the lower the health
   const me = G.player;
@@ -478,7 +501,11 @@ runLoading([
   () => backdrop(MAPS[0]),
   () => { ['255,190,110', '255,150,60', '255,230,190', '120,240,255', '255,200,140'].forEach(glowSprite); },
   () => scorchSprite(),
-], () => {
+], () => (cgReady ? cgReady.then(afterLoading, afterLoading) : afterLoading()));
+
+function afterLoading() {
+  cgLoading = false;
+  if (CG) CG.loadingStop();
   // vanveer.in/?watch=ABCD opens straight into a room as a big-screen viewer
   let watch = '';
   try { watch = (new URLSearchParams(location.search).get('watch') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); } catch (e) { /* no query */ }
@@ -486,9 +513,14 @@ runLoading([
   showScreen('menu');
   Music.play('lobby');
   // On game portals a new player lands straight in the training match (skippable), not on a form
+  if (CG) {
+    // a friend's invite or the CrazyGames Multiplayer page goes straight into a room, no training
+    const launch = CG.launch();
+    if (launch && netAvailable()) { autoGuest(); quickRoom(launch.code); return; }
+  }
   if (portal() && !profile().trained && !profile().matches) { autoGuest(); play('train'); return; }
   promptNewPlayer();
-});
+}
 
 // ---------- PWA ----------
 if (!isNative() && !portal() && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {

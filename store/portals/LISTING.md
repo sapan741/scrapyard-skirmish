@@ -1,9 +1,21 @@
-# Thrust Squad on web game portals
+# Vanveer on web game portals
 
 Upload files are built with `node tools/build-portal.mjs`:
 
-- `dist/thrust-squad-itch-<version>.zip` for itch.io
-- `dist/thrust-squad-crazygames-<version>.zip` for CrazyGames
+- `dist/vanveer-itch-<version>.zip` for itch.io
+- `dist/vanveer-crazygames-<version>.zip` for CrazyGames
+
+The CrazyGames build also loads the CrazyGames SDK, used by `js/crazygames.js`:
+
+- loading and gameplay start/stop, and the celebration on a win
+- the site's mute setting (it wins over the in-game sound setting while it is on)
+- progress copied to the CrazyGames data module, so it follows a logged-in player to other devices
+- the player's CrazyGames username as their in-game name
+- online rooms reported to CrazyGames (invite button, joinable state), invite links that open
+  straight into the room, and instant multiplayer from the Multiplayer page (a new private room)
+
+In the CrazyGames upload form: HTML5, progress saved with the SDK data module, mobile supported
+(landscape), online multiplayer with lobby size 2 to 10, and muting through the SDK.
 
 Both ZIPs have `index.html` at the top level. The portal builds hide Google sign-in (portals do not allow outside logins) and skip the offline cache. Progress is saved for the player's browser. Online rooms work on both portals because the game server accepts `*.itch.zone` and `*.crazygames.com`.
 

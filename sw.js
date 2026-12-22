@@ -45,6 +45,7 @@ const ASSETS = [
   './js/net-config.js',
   './js/integrity.js',
   './js/online-ui.js',
+  './js/crazygames.js',
   './js/music.js',
   './assets/fonts/lilita-one.woff2',
   './assets/fonts/barlow-condensed-600.woff2',

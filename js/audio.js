@@ -56,7 +56,10 @@ export const Snd = {
   noise: null,
   jet: null,
   amb: null,
-  muted: store.get('muted', false),
+  // the player's own sound setting, and a mute the game portal asks for (it wins while set)
+  userMuted: store.get('muted', false),
+  platformMuted: false,
+  get muted() { return this.userMuted || this.platformMuted; },
   birdT: 2,
   brand: {},
   brandRaw: null,
@@ -296,9 +299,19 @@ export const Snd = {
   },
 
   setMuted(m) {
-    this.muted = m;
+    this.userMuted = m;
     store.set('muted', m);
-    if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 0.7, this.ac.currentTime, 0.02);
+    this.applyMute();
+  },
+
+  setPlatformMuted(m) {
+    this.platformMuted = !!m;
+    this.applyMute();
+  },
+
+  applyMute() {
+    if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.7, this.ac.currentTime, 0.02);
+    if (this.muted && typeof speechSynthesis !== 'undefined') { try { speechSynthesis.cancel(); } catch (e) { /* not supported */ } }
   },
 
   setJet(level) {
