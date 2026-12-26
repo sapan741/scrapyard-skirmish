@@ -115,7 +115,7 @@ function reconcile(me, row, recv) {
 
 const listeners = new Set();
 export const net = {
-  ws: null, status: 'off', pid: 0, room: null, error: '', online: false,
+  ws: null, status: 'off', pid: 0, room: null, queue: null, error: '', online: false,
   me: null, snaps: [], off: null, lastSend: 0, ping: 0,
 };
 const emit = () => listeners.forEach((f) => { try { f(net); } catch (e) { /* ignore */ } });
@@ -161,6 +161,7 @@ export function connect(hello) {
     if (!net.error) net.error = wasPlaying ? 'Connection lost.' : '';
     net.ws = null;
     net.room = null;
+    net.queue = null;
     if (wasPlaying) leaveMatch();
     emit();
   };
@@ -180,6 +181,7 @@ export function disconnect() {
   if (net.ws) { try { net.ws.close(); } catch (e) { /* ignore */ } }
   net.ws = null;
   net.room = null;
+  net.queue = null;
   net.status = 'off';
   emit();
 }
@@ -205,6 +207,8 @@ function withIntegrity(scope, go) {
     .then((it) => go(it), () => go(null));
 }
 export const createRoom = () => withIntegrity('create', (it) => send(it ? { t: 'create', it } : { t: 'create' }));
+export const findMatch = (mode = 'duel') => withIntegrity('queue', (it) => send(it ? { t: 'queue', mode, it } : { t: 'queue', mode }));
+export function cancelMatch() { send({ t: 'cancel_queue' }); net.queue = null; emit(); }
 export const joinRoom = (code) => {
   const c = String(code || '').toUpperCase();
   withIntegrity(c, (it) => send(it ? { t: 'join', code: c, it } : { t: 'join', code: c }));
@@ -213,18 +217,20 @@ export const joinRoom = (code) => {
 export const watchRoom = (code) => send({ t: 'watch', code });
 export const setRoomCfg = (cfg) => send({ t: 'cfg', ...cfg });
 export const startRoom = () => send({ t: 'start' });
-export function leaveRoom() { send({ t: 'leave' }); net.room = null; emit(); }
+export function leaveRoom() { send({ t: 'leave' }); net.room = null; net.queue = null; emit(); }
 
 function onMessage(data) {
   let m;
   try { m = JSON.parse(data); } catch (e) { return; }
   switch (m.t) {
     case 'hi': net.pid = m.pid; gotChallenge(m.ic); emit(); break;
-    case 'room': net.room = m; net.error = ''; emit(); break;
-    case 'left': net.room = null; emit(); break;
-    case 'err': net.error = m.msg; emit(); break;
+    case 'room': net.room = m; net.queue = null; net.error = ''; emit(); break;
+    case 'queue': net.queue = m; net.room = null; net.error = ''; emit(); break;
+    case 'queue_cancelled': net.queue = null; emit(); break;
+    case 'left': net.room = null; net.queue = null; emit(); break;
+    case 'err': net.error = m.msg; net.queue = null; emit(); break;
     case 'pong': net.ping = Math.round(performance.now() - m.c); emit(); break;
-    case 'start': beginMatch(m); break;
+    case 'start': net.queue = null; beginMatch(m); break;
     case 's': if (net.online) onSnap(m); break;
     case 'rename': { const s = G.soldiers.find((x) => x.id === m.id); if (s) s.name = m.name; break; }
     case 'end': if (net.online) finishMatch(m.res); break;

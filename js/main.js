@@ -515,6 +515,7 @@ function afterLoading() {
   if (SPECTATE_ENABLED && watch.length === 4) { startWatching(watch); return; }
   showScreen('menu');
   Music.play('lobby');
+  initWebPromo();
   // On game portals a new player lands straight in the training match (skippable), not on a form
   if (CG) {
     // a friend's invite or the CrazyGames Multiplayer page goes straight into a room, no training
@@ -523,6 +524,35 @@ function afterLoading() {
   }
   if (portal() && !profile().trained && !profile().matches) { autoGuest(); play('train'); return; }
   promptNewPlayer();
+}
+
+// Show the Google Play download button + Official Trailer popup on the web (vanveer.in) only.
+// Never shown inside the Android/iOS app or on web game portals (itch.io / CrazyGames).
+let webPromoInit = false;
+function initWebPromo() {
+  if (webPromoInit || isNative() || portal()) return;
+  webPromoInit = true;
+  const bar = $('web-play-bar');
+  if (!bar) return;
+  bar.classList.remove('hidden');
+  const closeBar = $('web-play-close');
+  if (closeBar) closeBar.addEventListener('click', () => bar.classList.add('hidden'));
+  const openTrailer = $('web-trailer-btn');
+  const pop = $('trailer-pop');
+  const frame = $('trailer-frame');
+  const closeTrailer = () => {
+    if (pop) pop.classList.add('hidden');
+    if (frame) frame.src = '';
+  };
+  if (openTrailer && pop && frame) {
+    openTrailer.addEventListener('click', () => {
+      Theme.stop();
+      frame.src = 'https://www.youtube.com/embed/jSczL9y2-cI?autoplay=1&rel=0';
+      pop.classList.remove('hidden');
+    });
+  }
+  if ($('trailer-close')) $('trailer-close').addEventListener('click', closeTrailer);
+  if (pop) pop.addEventListener('click', (e) => { if (e.target === pop) closeTrailer(); });
 }
 
 // ---------- PWA ----------

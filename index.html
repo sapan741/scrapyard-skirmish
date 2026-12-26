@@ -49,6 +49,15 @@
       <div class="coins" aria-label="Coins"><i class="coin"></i><b id="coin-count">0</b></div>
     </div>
 
+    <div id="web-play-bar" class="web-play-bar hidden" aria-label="Google Play download and trailer">
+      <a class="wp-btn wp-play" href="https://play.google.com/store/apps/details?id=in.vanveer.game&amp;referrer=utm_source%3Dweb_game%26utm_medium%3Dlobby%26utm_campaign%3Dvanveer_in" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M3 2.5v19l15.5-9.5L3 2.5z"/></svg>
+        <span>Free on Google Play</span>
+      </a>
+      <button id="web-trailer-btn" class="wp-btn wp-trailer" type="button">Watch Trailer</button>
+      <button id="web-play-close" class="wp-close" type="button" aria-label="Dismiss">&times;</button>
+    </div>
+
     <div class="lobby-body">
       <div class="side left">
         <button class="tile" type="button" data-go="profile"><canvas id="tile-avatar"></canvas><span>Profile</span></button>
@@ -71,7 +80,7 @@
       <div class="modes" role="radiogroup" aria-label="Game mode">
         <button class="mode" type="button" data-mode="surv"><b>Quick Play</b><small>5 waves of bots</small></button>
         <button class="mode" type="button" data-mode="tdm" hidden><b>Team Battle</b><small>2 vs 2</small></button>
-        <button class="mode online" type="button" id="online-btn" data-go="online"><b>Online</b><small>with friends</small></button>
+        <button class="mode online" type="button" id="online-btn" data-go="online"><b>Online</b><small>Find Match &amp; friends</small></button>
       </div>
       <button id="battle" class="battle" type="button">BATTLE</button>
     </div>
@@ -168,9 +177,23 @@
     <div class="online-body">
       <p class="ol-status" id="ol-status"></p>
       <button id="ol-offline" class="act buy hidden" type="button">Play Quick Play instead</button>
+      <div id="ol-searching" class="ol-card ol-searching hidden">
+        <h3 id="ol-qtitle">Finding match…</h3>
+        <div class="ol-qbar-wrap"><i id="ol-qbar"></i></div>
+        <p id="ol-qcount" class="hint">Searching for real players…</p>
+        <button id="ol-qcancel" class="act done" type="button">Cancel</button>
+      </div>
       <div id="ol-entry" class="ol-card">
-        <button id="ol-create" class="act buy" type="button">Create room</button>
-        <div class="ol-or">or join a friend's room</div>
+        <div class="ol-findbox">
+          <div class="seg" id="ol-qmode">
+            <button type="button" class="on" data-qmode="duel">1v1 Duel</button>
+            <button type="button" data-qmode="tdm">2v2 Team Battle</button>
+          </div>
+          <button id="ol-find" class="act buy" type="button">Find Match</button>
+          <small class="hint">Matches real players instantly — bots fill empty slots after 10s.</small>
+        </div>
+        <div class="ol-or">or play privately with friends</div>
+        <button id="ol-create" class="act equip" type="button">Create private room</button>
         <div class="ol-joinrow">
           <input id="ol-code" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code">
           <button id="ol-join" class="act equip" type="button">Join</button>
@@ -301,6 +324,18 @@
       <button id="map-train" class="map-train" type="button" hidden>New here? Learn the controls in 2 minutes. <b>Start training</b></button>
       <div class="map-list" id="map-list"></div>
       <button id="mappick-close" class="big" type="button">Cancel</button>
+    </div>
+  </div>
+
+  <div id="trailer-pop" class="help-pop hidden" role="dialog" aria-label="Vanveer Official Trailer">
+    <div class="panel trailer-panel">
+      <div class="trailer-head">
+        <h3>Vanveer — Official Gameplay Trailer</h3>
+        <button id="trailer-close" class="wp-close" type="button" aria-label="Close trailer">&times;</button>
+      </div>
+      <div class="trailer-frame-wrap">
+        <iframe id="trailer-frame" src="" title="Vanveer Official Gameplay Trailer" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+      </div>
     </div>
   </div>
 

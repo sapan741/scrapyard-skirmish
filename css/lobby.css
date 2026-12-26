@@ -441,6 +441,46 @@
 .modes { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
 .tile[hidden] { display: none; }
 
+/* ---------- public matchmaking (Find Match) ---------- */
+.ol-findbox { display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.ol-findbox .hint { text-align: center; margin: 0; font-size: 13px; color: var(--mist); }
+#ol-find { font-size: 22px; min-height: 52px; }
+.ol-searching { text-align: center; align-items: stretch; gap: 12px; }
+.ol-searching h3 { margin: 0; font-family: var(--display); font-size: 28px; color: var(--amber); }
+.ol-qbar-wrap { width: 100%; height: 12px; border-radius: 999px; background: rgba(0, 0, 0, 0.45); overflow: hidden; box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.6); }
+.ol-qbar-wrap i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--moss-hi), var(--amber)); transition: width 0.2s linear; }
+.ol-searching .hint { margin: 0; font-size: 15px; color: #e4edf2; }
+
+/* ---------- web-only Google Play banner + trailer modal ---------- */
+.web-play-bar {
+  position: absolute; top: 68px; left: 50%; transform: translateX(-50%); z-index: 20;
+  display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 999px;
+  background: rgba(12, 26, 20, 0.88); border: 1px solid rgba(242, 169, 59, 0.55);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45); backdrop-filter: blur(6px);
+}
+.wp-btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px;
+  font-family: var(--display); font-weight: 700; font-size: 14px; text-decoration: none; cursor: pointer;
+  white-space: nowrap; border: 0;
+}
+.wp-play { background: linear-gradient(180deg, #27d16f, #18b85e); color: #fff; box-shadow: 0 2px 0 #0d6d36; }
+.wp-play:hover { filter: brightness(1.06); }
+.wp-trailer { background: rgba(255, 196, 46, 0.16); color: var(--amber); border: 1px solid rgba(255, 196, 46, 0.6); }
+.wp-trailer:hover { background: rgba(255, 196, 46, 0.28); }
+.wp-close {
+  width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 0;
+  background: rgba(255, 255, 255, 0.12); color: #dfe6ec; font-size: 18px; line-height: 1; cursor: pointer;
+}
+.trailer-panel { width: min(760px, 94vw); padding: 14px; }
+.trailer-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.trailer-head h3 { margin: 0; font-family: var(--display); color: var(--amber); font-size: 20px; }
+.trailer-frame-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; }
+.trailer-frame-wrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+@media (max-height: 500px) {
+  .web-play-bar { top: 56px; padding: 4px 8px; gap: 6px; }
+  .wp-btn { padding: 5px 10px; font-size: 12px; }
+}
+
 /* character choice on the profile page */
 .chars { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 6px 0 8px; }
 .chars button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 6px 6px; min-width: 58px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.25); background: rgba(10,20,30,0.35); color: #fff; font: inherit; font-size: 12px; cursor: pointer; }

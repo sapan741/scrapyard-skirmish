@@ -10,6 +10,11 @@ import { createVerifier, newChallenge, requestHashFor } from './integrity.mjs';
 const PORT = +process.env.PORT || 8080;
 const MAX_PLAYERS = 10;
 const MAX_ROOMS = +process.env.MAX_ROOMS || 30;
+const MATCH_WAIT_MS = Math.max(1000, +process.env.MATCH_WAIT_MS || 10000);
+const MATCH_MODES = {
+  duel: { label: '1v1', mode: 'ffa', target: 2, time: 180, skill: 1 },
+  tdm: { label: 'Team Battle', mode: 'tdm', target: 4, time: 240, skill: 1 },
+};
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O, easy to read out loud
 const COLORS = ['#f2a93b', '#5cc46a', '#b36ae0', '#4ad3d3', '#f07ab0', '#e0d24a', '#e8564a', '#3d8bf0', '#ffffff', '#9aa3ad'];
 
@@ -19,8 +24,9 @@ const integrity = createVerifier();
 
 const server = http.createServer((req, res) => {
   if (req.url === '/health') {
+    const queued = [...rooms.values()].filter((r) => r.publicQueue && !r.worker).reduce((a, r) => a + r.players.size, 0);
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((a, r) => a + r.players.size, 0), integrity: integrity.stats }));
+    res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((a, r) => a + r.players.size, 0), queued, integrity: integrity.stats }));
     return;
   }
   res.writeHead(200, { 'content-type': 'text/plain' });
@@ -103,9 +109,23 @@ const send = (ws, msg) => { if (ws.readyState === 1) ws.send(typeof msg === 'str
 function roomState(room) {
   return {
     t: 'room', code: room.code, host: room.host, state: room.worker ? 'play' : 'lobby', cfg: room.cfg,
+    publicQueue: room.publicQueue || null,
     players: [...room.players.values()].map((p) => ({ pid: p.pid, name: p.name, color: p.color, inMatch: !!p.inMatch })),
     watchers: room.watchers.size,
   };
+}
+
+function clearQueueTimer(room) {
+  if (room.autoTimer) { clearTimeout(room.autoTimer); room.autoTimer = null; }
+  room.autoStartAt = 0;
+}
+
+function pushQueue(room) {
+  if (!room.publicQueue || room.worker) return;
+  const spec = MATCH_MODES[room.publicQueue];
+  if (!spec) return;
+  const msg = { t: 'queue', mode: room.publicQueue, have: room.players.size, need: spec.target, endsAt: room.autoStartAt, code: room.code };
+  for (const p of room.players.values()) send(p.ws, msg);
 }
 
 function broadcast(room, msg) {
@@ -121,6 +141,7 @@ function pushRoom(room) {
 }
 
 function startMatch(room) {
+  clearQueueTimer(room);
   const players = [...room.players.values()].slice(0, MAX_PLAYERS);
   const bots = Math.max(0, Math.min(MAX_PLAYERS - players.length, room.cfg.bots));
   const w = new Worker(new URL('./room-worker.mjs', import.meta.url), {
@@ -183,13 +204,15 @@ function leaveRoom(p) {
   p.room = null;
   p.inMatch = false;
   if (!room.players.size) {
+    clearQueueTimer(room);
     if (room.worker) room.worker.terminate().catch(() => {});
     rooms.delete(room.code);
     for (const w of room.watchers.values()) { w.room = null; w.watching = false; send(w.ws, { t: 'left' }); }
     return;
   }
   if (room.host === p.pid) room.host = room.players.keys().next().value;
-  pushRoom(room);
+  if (room.publicQueue && !room.worker) pushQueue(room);
+  else pushRoom(room);
 }
 
 // Play Integrity (Android app only). The token rides along on 'create' and 'join' as `it`.
@@ -242,6 +265,47 @@ function joinRoomFor(p, code) {
   pushRoom(r);
 }
 
+function queueMatchFor(p, qmode) {
+  const spec = MATCH_MODES[qmode] || MATCH_MODES.duel;
+  const key = MATCH_MODES[qmode] ? qmode : 'duel';
+  if (p.room) leaveRoom(p);
+  // Look for an open public lobby waiting for players in the same mode
+  let r = null;
+  for (const cand of rooms.values()) {
+    if (cand.publicQueue === key && !cand.worker && cand.players.size > 0 && cand.players.size < spec.target) {
+      r = cand;
+      break;
+    }
+  }
+  if (!r) {
+    if (rooms.size >= MAX_ROOMS) { send(p.ws, { t: 'err', msg: 'All online rooms are busy right now. Try again in a few minutes.' }); return; }
+    const code = makeCode();
+    if (!code) { send(p.ws, { t: 'err', msg: 'Could not start matchmaking.' }); return; }
+    const map = Math.floor(Math.random() * 5);
+    r = {
+      code, host: p.pid, players: new Map(), watchers: new Map(), worker: null, roster: null, startMsg: null,
+      publicQueue: key, autoStartAt: Date.now() + MATCH_WAIT_MS, autoTimer: null,
+      cfg: { mode: spec.mode, map, bots: Math.max(0, spec.target - 1), skill: spec.skill, time: spec.time },
+    };
+    rooms.set(code, r);
+    r.autoTimer = setTimeout(() => {
+      if (!rooms.has(r.code) || r.worker || !r.players.size) { clearQueueTimer(r); return; }
+      r.cfg.bots = Math.max(0, spec.target - r.players.size);
+      startMatch(r);
+    }, MATCH_WAIT_MS);
+  }
+  r.players.set(p.pid, p);
+  p.room = r;
+  if (r.players.size >= spec.target) {
+    // Enough real players found — launch immediately with 0 bots!
+    r.cfg.bots = 0;
+    startMatch(r);
+    return;
+  }
+  r.cfg.bots = Math.max(0, spec.target - r.players.size);
+  pushQueue(r);
+}
+
 wss.on('connection', (ws, req) => {
   const ip = ipOf(req);
   perIp.set(ip, (perIp.get(ip) || 0) + 1);
@@ -278,6 +342,18 @@ wss.on('connection', (ws, req) => {
         if (Date.now() - lastCreate < 3000) break; // one new room every few seconds per player
         lastCreate = Date.now();
         withIntegrity(p, m, 'create', () => createRoomFor(p));
+        break;
+      }
+      case 'queue': {
+        if (Date.now() - lastCreate < 1500) break;
+        lastCreate = Date.now();
+        const qmode = m.mode === 'tdm' ? 'tdm' : 'duel';
+        withIntegrity(p, m, 'queue', () => queueMatchFor(p, qmode));
+        break;
+      }
+      case 'cancel_queue': {
+        if (room && room.publicQueue && !room.worker) leaveRoom(p);
+        send(ws, { t: 'queue_cancelled' });
         break;
       }
       case 'join': {
