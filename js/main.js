@@ -42,10 +42,11 @@ const canvas = $('game');
 const ctx = canvas.getContext('2d');
 setContext(ctx);
 
-const DEFAULTS = { name: 'Player', mode: 'surv', map: '0', speed: 'normal', bots: '3', skill: '1', color: PLAYER_COLORS[0], hero: DEFAULT_HERO, skin: DEFAULT_HERO };
+const DEFAULTS = { name: 'Player', mode: 'surv', map: '0', speed: 'normal', lighting: 'dusk', bots: '3', skill: '1', color: PLAYER_COLORS[0], hero: DEFAULT_HERO, skin: DEFAULT_HERO };
 const settings = Object.assign({}, DEFAULTS, store.get('settings', {}));
 if (!HEROES[settings.hero] || !HEROES[settings.hero].built) settings.hero = (HEROES[settings.skin] && HEROES[settings.skin].built) ? settings.skin : DEFAULT_HERO;
 settings.skin = settings.hero;
+G.settings = settings;
 
 // ---------- sizing ----------
 function measureSafe() {

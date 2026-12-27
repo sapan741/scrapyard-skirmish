@@ -11,6 +11,7 @@ import { drawTerrain, solidAt } from './terrain.js';
 import { drawGunSprite, drawGunFit, GUN_ART } from './guns.js';
 import { IMG, CHARS, BOT_SKINS, tilePattern, SMOKE_FRAMES } from './sprites.js';
 import { glowSprite, softSprite, scorchSprite, metalPattern, cratePattern, sandbagPattern, hazardPattern, trussPattern, backdrop, solidDeco, hexA, RES } from './art.js';
+import { drawWaterReflections, drawEmissiveBloom, drawAtmosphereParticles, drawGodRays, drawLightingPass } from './atmosphere.js';
 
 let ctx = null;
 export function setContext(c) { ctx = c; }
@@ -2039,6 +2040,7 @@ export function renderWorld() {
   ctx.scale(cam.scale, cam.scale);
   ctx.translate(-cam.x + sx, -cam.y + sy);
   drawArena();
+  drawWaterReflections(ctx, m, inView);
   drawOutOfBounds();
   drawItems();
   drawCorpses();
@@ -2047,11 +2049,15 @@ export function renderWorld() {
   drawPoolFront();
   drawFlames();
   drawProjectiles();
+  drawEmissiveBloom(ctx, m, inView);
   drawParticles();
+  drawAtmosphereParticles(ctx, m, inView);
   drawAimGuide();
   drawNadeArc();
   drawDamageNumbers();
   ctx.restore();
+  drawLightingPass(ctx, m);
+  drawGodRays(ctx, m);
   drawVignette();
 }
 
@@ -2080,7 +2086,12 @@ export function renderMenuScene(t, map) {
   ctx.scale(cam.scale, cam.scale);
   ctx.translate(-cam.x, -cam.y);
   drawArena();
+  drawWaterReflections(ctx, map, inView);
+  drawEmissiveBloom(ctx, map, inView);
+  drawAtmosphereParticles(ctx, map, inView);
   ctx.restore();
+  drawLightingPass(ctx, map);
+  drawGodRays(ctx, map);
   drawVignette();
   G.map = prevMap;
   G.solids = prevSolids;

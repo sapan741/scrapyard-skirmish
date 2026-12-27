@@ -30,6 +30,7 @@ const ASSETS = [
   './js/render.js',
   './js/native.js',
   './js/art.js',
+  './js/atmosphere.js',
   './js/meta.js',
   './js/ui.js',
   './js/terrain.js',
