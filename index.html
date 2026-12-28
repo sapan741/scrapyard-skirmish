@@ -158,9 +158,38 @@
         <div id="account" class="account hidden">
           <h3>Account</h3>
           <p id="acct-status">Connecting...</p>
-          <div class="acct-row">
-            <button id="acct-google" class="act buy" type="button">Sign in with Google</button>
-            <button id="acct-out" class="act done hidden" type="button">Sign out</button>
+          <div id="acct-guest-ui">
+            <div class="acct-row">
+              <button id="acct-google" class="act buy" type="button">Continue with Google</button>
+            </div>
+            <div id="acct-tabs" class="seg acct-tabs" role="tablist">
+              <button type="button" role="tab" data-acct-mode="signin" class="on">Email Sign In</button>
+              <button type="button" role="tab" data-acct-mode="signup">Create Account</button>
+            </div>
+            <form id="acct-form" class="acct-form" novalidate>
+              <input id="acct-email" class="acct-input" type="email" inputmode="email" autocomplete="email" placeholder="Email address" aria-label="Email address">
+              <input id="acct-pass" class="acct-input" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
+              <div class="acct-row">
+                <button id="acct-submit" class="act equip" type="submit">Sign in with Email</button>
+              </div>
+              <div class="acct-links">
+                <button id="acct-forgot" class="acct-link" type="button">Forgot password?</button>
+                <button id="acct-back-login" class="acct-link hidden" type="button">Back to sign in</button>
+              </div>
+            </form>
+            <p id="acct-msg" class="acct-msg hidden" role="status"></p>
+          </div>
+          <div id="acct-signed-ui" class="hidden">
+            <div class="acct-row">
+              <button id="acct-out" class="act done" type="button">Sign out</button>
+            </div>
+            <div id="acct-out-confirm" class="acct-confirm hidden">
+              <p>Your progress stays saved to your account.</p>
+              <div class="acct-row">
+                <button id="acct-out-yes" class="act buy" type="button">Sign out</button>
+                <button id="acct-out-no" class="act done" type="button">Cancel</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>

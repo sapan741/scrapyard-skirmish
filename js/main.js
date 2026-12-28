@@ -502,7 +502,7 @@ runLoading([
   () => trussPattern(ctx),
   () => hazardPattern(ctx),
   () => loadMapArt(MAPS[+settings.map] || MAPS[0]),
-  () => backdrop(MAPS[0]),
+  () => backdrop(MAPS[+settings.map] || MAPS[0]),
   () => { ['255,190,110', '255,150,60', '255,230,190', '120,240,255', '255,200,140'].forEach(glowSprite); },
   () => scorchSprite(),
 ], () => (cgReady ? cgReady.then(afterLoading, afterLoading) : afterLoading()));

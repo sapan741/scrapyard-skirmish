@@ -39,7 +39,7 @@ const server = http.createServer((req, res) => {
 // with ALLOWED_ORIGINS (comma separated) for testing.
 // Until launch the test website may also connect; remove it here to go app-only.
 // The web portals below stay allowed after launch.
-const EXTRA_ORIGINS = new Set(['https://sapan741.github.io', 'https://vanveer.in', 'https://www.vanveer.in', ...String(process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean)]);
+const EXTRA_ORIGINS = new Set(['https://sapan741.github.io', 'https://vanveer.in', 'https://www.vanveer.in', 'https://scrapyard-skirmish.web.app', ...String(process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean)]);
 // Web game portals serve the game from their own subdomains: itch.io from
 // html-classic.itch.zone, CrazyGames from <game>.game-files.crazygames.com.
 const PORTAL_SUFFIXES = ['.itch.zone', '.crazygames.com'];
@@ -54,20 +54,29 @@ function originOk(origin) {
     return false;
   }
 }
-// Phones on one venue Wi-Fi share a public address, so this stays generous.
+// Phones on one venue Wi-Fi share a public address, so connection limit stays generous.
 const MAX_PER_IP = +process.env.MAX_PER_IP || 64;
+const MAX_ROOMS_PER_IP = +process.env.MAX_ROOMS_PER_IP || 2;
 const MAX_WATCHERS = 5; // big-screen viewers per room
 // Spectator mode is a backup, off unless the server is started with SPECTATE=1.
 const SPECTATE = process.env.SPECTATE === '1';
+const ALLOWED_LOADOUTS = new Set(['pistol', 'smg', 'assault', 'akm', 'shotgun', 'sniper', 'rocket', 'flamer']);
+const ALLOWED_SKINS = new Set(['langur', 'bear', 'tiger', 'elephant', 'dragon', 'scorpion', 'centaur', 'rhino']);
 const perIp = new Map();
-// Fly.io passes the player's address in fly-client-ip. On our own server, Caddy sits in front on the
-// same machine and passes it in x-forwarded-for; only trust that header when the request comes from Caddy.
+const byWs = new Map();
+// Fly.io passes the player's address in fly-client-ip (only trust it on Fly.io).
+// On a self-hosted box behind Caddy, trust x-forwarded-for only from loopback.
 const ipOf = (req) => {
-  if (req.headers['fly-client-ip']) return String(req.headers['fly-client-ip']);
+  if (process.env.FLY_APP_NAME && req.headers['fly-client-ip']) return String(req.headers['fly-client-ip']);
   const local = /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(req.socket.remoteAddress || '');
   const fwd = local && req.headers['x-forwarded-for'];
   return String((fwd && fwd.split(',')[0].trim()) || req.socket.remoteAddress || '?');
 };
+function createdRoomsByIp(ip) {
+  let n = 0;
+  for (const r of rooms.values()) if (!r.publicQueue && r.creatorIp === ip) n++;
+  return n;
+}
 
 // Token buckets: game input arrives about 30 times a second, everything else is rare.
 function bucket(rate, burst) {
@@ -220,13 +229,16 @@ function leaveRoom(p) {
 // Enforce mode: a token that fails the check stops the create or join. Browsers send no token
 // and are never held up or turned away.
 function withIntegrity(p, m, scope, go) {
+  const challenge = p.challenge;
+  p.challenge = newChallenge();
+  send(p.ws, { t: 'ic', ic: p.challenge });
   const token = typeof m.it === 'string' && m.it ? m.it : null;
   if (!integrity.enabled || !token) {
     if (integrity.enabled) integrity.verify(null, null).catch(() => {}); // counts players without a token
     go();
     return;
   }
-  const check = integrity.verify(token, requestHashFor(p.challenge, scope)).then((r) => {
+  const check = integrity.verify(token, requestHashFor(challenge, scope)).then((r) => {
     p.integrity = r;
     console.log(`play-integrity ${integrity.mode} pid=${p.pid} ${scope} ${r.ok ? 'pass' : 'fail'} ${r.reasons.join(',')}`);
     return r;
@@ -235,19 +247,21 @@ function withIntegrity(p, m, scope, go) {
     return { allow: true };
   });
   if (!integrity.enforce) { go(); return; }
+  p.verifying = true;
   check.then((r) => {
     if (p.ws.readyState !== 1) return;
     if (r.allow) go();
     else send(p.ws, { t: 'err', msg: 'This copy of the game could not be verified. Please install Vanveer from Google Play to play online.' });
-  });
+  }).finally(() => { p.verifying = false; });
 }
 
 function createRoomFor(p) {
   if (p.room) leaveRoom(p);
+  if (createdRoomsByIp(p.ip) >= MAX_ROOMS_PER_IP) { send(p.ws, { t: 'err', msg: 'Too many open rooms from this network right now.' }); return; }
   if (rooms.size >= MAX_ROOMS) { send(p.ws, { t: 'err', msg: 'All online rooms are busy right now. Try again in a few minutes.' }); return; }
   const code = makeCode();
   if (!code) { send(p.ws, { t: 'err', msg: 'Could not create a room.' }); return; }
-  const r = { code, host: p.pid, players: new Map(), watchers: new Map(), worker: null, roster: null, startMsg: null, cfg: { mode: 'ffa', map: 0, bots: 3, skill: 1, time: 300 } };
+  const r = { code, host: p.pid, creatorIp: p.ip, players: new Map(), watchers: new Map(), worker: null, roster: null, startMsg: null, cfg: { mode: 'ffa', map: 0, bots: 3, skill: 1, time: 300 } };
   rooms.set(code, r);
   r.players.set(p.pid, p);
   p.room = r;
@@ -257,6 +271,7 @@ function createRoomFor(p) {
 function joinRoomFor(p, code) {
   const r = rooms.get(code);
   if (!r) { send(p.ws, { t: 'err', msg: `No room called ${code}.` }); return; }
+  if (r.publicQueue) { send(p.ws, { t: 'err', msg: 'That match is public matchmaking and cannot be joined by code.' }); return; }
   if (r.players.size >= MAX_PLAYERS) { send(p.ws, { t: 'err', msg: 'That room is full (10 players).' }); return; }
   const room = p.room;
   if (room && (room !== r || p.watching)) leaveRoom(p);
@@ -309,13 +324,25 @@ function queueMatchFor(p, qmode) {
 wss.on('connection', (ws, req) => {
   const ip = ipOf(req);
   perIp.set(ip, (perIp.get(ip) || 0) + 1);
-  ws.on('close', () => { const n = (perIp.get(ip) || 1) - 1; if (n > 0) perIp.set(ip, n); else perIp.delete(ip); });
-  const p = { pid: nextPid++, ws, name: 'Player', color: COLORS[0], loadout: 'assault', room: null, inMatch: false, alive: true, challenge: newChallenge(), integrity: null };
+  ws.isAlive = true;
+  const p = {
+    pid: nextPid++, ws, ip, name: 'Player', color: COLORS[0], loadout: 'assault', skin: null,
+    room: null, inMatch: false, alive: true, authed: false, connectedAt: Date.now(),
+    challenge: newChallenge(), integrity: null, verifying: false,
+  };
+  byWs.set(ws, p);
+  ws.on('close', () => {
+    byWs.delete(ws);
+    const n = (perIp.get(ip) || 1) - 1;
+    if (n > 0) perIp.set(ip, n);
+    else perIp.delete(ip);
+  });
   const inputOk = bucket(75, 110); // 30 a second plus extra sends when a stick or button changes
   const otherOk = bucket(4, 10);
   let dropped = 0;
   let lastCreate = 0;
-  ws.on('pong', () => { p.alive = true; });
+  let lastJoin = 0;
+  ws.on('pong', () => { ws.isAlive = true; p.alive = true; });
   ws.on('message', (raw) => {
     let m;
     try { m = JSON.parse(raw); } catch (e) { return; }
@@ -328,24 +355,38 @@ wss.on('connection', (ws, req) => {
     const room = p.room;
     switch (m.t) {
       case 'in':
-        if (room && room.worker && p.inMatch) room.worker.postMessage({ ...m, pid: p.pid });
+        if (room && room.worker && p.inMatch) {
+          room.worker.postMessage({
+            t: 'in', pid: p.pid,
+            q: Number.isFinite(m.q) ? m.q | 0 : undefined,
+            mx: Number.isFinite(m.mx) ? Math.max(-1, Math.min(1, m.mx)) : 0,
+            jet: !!m.jet, cr: !!m.cr, fire: !!m.fire, rep: !!m.rep,
+            aim: Number.isFinite(m.aim) ? m.aim : undefined,
+            nt: Number.isInteger(m.nt) ? m.nt : -1,
+            sw: !!m.sw, rl: !!m.rl, nd: !!m.nd, ml: !!m.ml, pk: !!m.pk, ab: !!m.ab,
+          });
+        }
         break;
-      case 'hello':
+      case 'hello': {
+        p.authed = true;
         p.name = clean(m.name, 12) || 'Player';
         p.color = /^#[0-9a-f]{6}$/i.test(m.color) ? m.color : COLORS[0];
-        p.loadout = clean(m.loadout, 10) || 'assault';
-        p.skin = clean(m.skin, 12) || null;
+        const lo = typeof m.loadout === 'string' ? m.loadout.trim().toLowerCase() : '';
+        p.loadout = ALLOWED_LOADOUTS.has(lo) ? lo : 'assault';
+        const sk = typeof m.skin === 'string' ? m.skin.trim().toLowerCase() : '';
+        p.skin = ALLOWED_SKINS.has(sk) ? sk : null;
         send(ws, { t: 'hi', pid: p.pid, ic: p.challenge }); // ic: Play Integrity challenge, ignored by older clients
         if (room) pushRoom(room);
         break;
+      }
       case 'create': {
-        if (Date.now() - lastCreate < 3000) break; // one new room every few seconds per player
+        if (p.verifying || Date.now() - lastCreate < 3000) break; // one new room every few seconds per player
         lastCreate = Date.now();
         withIntegrity(p, m, 'create', () => createRoomFor(p));
         break;
       }
       case 'queue': {
-        if (Date.now() - lastCreate < 1500) break;
+        if (p.verifying || Date.now() - lastCreate < 1500) break;
         lastCreate = Date.now();
         const qmode = m.mode === 'tdm' ? 'tdm' : 'duel';
         withIntegrity(p, m, 'queue', () => queueMatchFor(p, qmode));
@@ -357,6 +398,8 @@ wss.on('connection', (ws, req) => {
         break;
       }
       case 'join': {
+        if (p.verifying || Date.now() - lastJoin < 1500) break;
+        lastJoin = Date.now();
         const code = clean(m.code, 4).toUpperCase();
         withIntegrity(p, m, code, () => joinRoomFor(p, code));
         break;
@@ -377,16 +420,16 @@ wss.on('connection', (ws, req) => {
         break;
       }
       case 'cfg':
-        if (!room || room.host !== p.pid || room.worker) break;
+        if (!room || room.publicQueue || room.host !== p.pid || room.worker) break;
         if (m.mode === 'ffa' || m.mode === 'tdm') room.cfg.mode = m.mode;
-        if (Number.isFinite(m.map)) room.cfg.map = Math.max(0, Math.min(9, m.map | 0));
+        if (Number.isFinite(m.map)) room.cfg.map = Math.max(0, Math.min(4, m.map | 0));
         if (Number.isFinite(m.bots)) room.cfg.bots = Math.max(0, Math.min(9, m.bots | 0));
         if (Number.isFinite(m.skill)) room.cfg.skill = Math.max(0, Math.min(2, m.skill | 0));
         if (Number.isFinite(m.time)) room.cfg.time = Math.max(120, Math.min(900, m.time | 0));
         pushRoom(room);
         break;
       case 'start':
-        if (!room || room.host !== p.pid || room.worker) break;
+        if (!room || room.publicQueue || room.host !== p.pid || room.worker) break;
         startMatch(room);
         break;
       case 'leave':
@@ -404,15 +447,15 @@ wss.on('connection', (ws, req) => {
   ws.on('error', () => {});
 });
 
-// drop dead connections so their rooms free up
+// drop dead or unauthenticated idle connections so their rooms free up
 setInterval(() => {
+  const now = Date.now();
   for (const ws of wss.clients) {
-    const p = [...rooms.values()].flatMap((r) => [...r.players.values()]).find((x) => x.ws === ws);
+    const p = byWs.get(ws);
+    if (p && !p.authed && now - p.connectedAt > 15000) { ws.terminate(); continue; }
     if (ws.isAlive === false) { ws.terminate(); continue; }
     ws.isAlive = false;
     ws.ping();
-    ws.once('pong', () => { ws.isAlive = true; });
-    if (p) p.alive = true;
   }
 }, 15000);
 

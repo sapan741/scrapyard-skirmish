@@ -3,12 +3,19 @@ import { rand } from './util.js';
 import { overlapSolid } from './physics.js';
 
 const MAX_PARTICLES = 700;
+const MAX_NET_OUT = 400;
 
 export function particle(p) {
-  if (G.netOut) { G.netOut.push(p); return; } // server: forward to clients instead of simulating
+  if (G.netOut) {
+    if (G.netOut.length < MAX_NET_OUT) G.netOut.push(p);
+    return;
+  }
   if (G.lowFx && p.type !== 'boom' && p.type !== 'ring' && p.type !== 'puff' && Math.random() < 0.5) return;
   if (p.seed === undefined) p.seed = Math.random();
-  if (G.particles.length >= MAX_PARTICLES) G.particles.shift();
+  if (G.particles.length >= MAX_PARTICLES) {
+    G.particles[0] = G.particles[G.particles.length - 1];
+    G.particles.pop();
+  }
   p.max = p.life;
   G.particles.push(p);
 }
@@ -137,7 +144,11 @@ export function updateParticles(dt) {
   for (let i = P.length - 1; i >= 0; i--) {
     const p = P[i];
     p.life -= dt;
-    if (p.life <= 0) { P.splice(i, 1); continue; }
+    if (p.life <= 0) {
+      P[i] = P[P.length - 1];
+      P.pop();
+      continue;
+    }
     p.vy += p.g * dt;
     if (p.drag) {
       const f = Math.max(0, 1 - p.drag * dt);

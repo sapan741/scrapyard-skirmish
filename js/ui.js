@@ -49,6 +49,7 @@ let onboardShown = false;
 export function showScreen(id) {
   if (id !== 'menu' && onboardTimer) { clearTimeout(onboardTimer); onboardTimer = 0; }
   current = id;
+  fitGen++;
   for (const s of SCREENS) $(s).classList.toggle('hidden', s !== id);
   if (id !== 'loading' && id !== 'menu' && id !== 'none' && typeof history !== 'undefined' && !histPushed) {
     try { history.pushState({ scr: id }, ''); histPushed = true; } catch (e) { /* ignore */ }
@@ -100,13 +101,27 @@ export function toast(msg) {
 }
 
 // ---------- canvases ----------
+const fitCache = new WeakMap();
+let fitGen = 1;
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('resize', () => { fitGen++; });
+  window.addEventListener('orientationchange', () => { fitGen++; });
+}
 function fit(c) {
-  const r = c.getBoundingClientRect();
-  if (!r.width || !r.height) return null;
-  const w = Math.round(r.width * view.DPR);
-  const h = Math.round(r.height * view.DPR);
+  let meta = fitCache.get(c);
+  if (!meta || meta.gen !== fitGen || !meta.w || !meta.h) {
+    const r = c.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    meta = {
+      gen: fitGen,
+      w: Math.round(r.width * view.DPR),
+      h: Math.round(r.height * view.DPR),
+      g: c.getContext('2d'),
+    };
+    fitCache.set(c, meta);
+  }
+  const { w, h, g } = meta;
   if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-  const g = c.getContext('2d');
   g.setTransform(1, 0, 0, 1, 0, 0);
   return { g, w, h };
 }
@@ -425,12 +440,68 @@ export function runLoading(steps, done) {
 // ---------- wiring ----------
 // ---------- account ----------
 let canGoogle = () => true;
+let acctMode = 'signin'; // 'signin' | 'signup' | 'forgot'
+let acctBusy = false;
+
+function setAcctMsg(text, kind = '') {
+  const el = $('acct-msg');
+  if (!el) return;
+  el.textContent = text || '';
+  el.className = `acct-msg${kind ? ` ${kind}` : ''}`;
+  el.classList.toggle('hidden', !text);
+}
+
+function syncAcctForm() {
+  const tabs = $('acct-tabs');
+  const pass = $('acct-pass');
+  const submit = $('acct-submit');
+  const forgot = $('acct-forgot');
+  const back = $('acct-back-login');
+  if (!submit) return;
+  if (tabs) {
+    tabs.querySelectorAll('[data-acct-mode]').forEach((b) => {
+      b.classList.toggle('on', b.dataset.acctMode === acctMode);
+      b.disabled = acctBusy;
+    });
+  }
+  if (pass) {
+    pass.classList.toggle('hidden', acctMode === 'forgot');
+    pass.autocomplete = acctMode === 'signup' ? 'new-password' : 'current-password';
+    pass.disabled = acctBusy;
+  }
+  if ($('acct-email')) $('acct-email').disabled = acctBusy;
+  if (forgot) {
+    forgot.classList.toggle('hidden', acctMode !== 'signin');
+    forgot.disabled = acctBusy;
+  }
+  if (back) {
+    back.classList.toggle('hidden', acctMode !== 'forgot');
+    back.disabled = acctBusy;
+  }
+  const gBtn = $('acct-google');
+  if (gBtn) gBtn.disabled = acctBusy;
+  const oBtn = $('acct-out');
+  if (oBtn) oBtn.disabled = acctBusy;
+  const oyBtn = $('acct-out-yes');
+  if (oyBtn) oyBtn.disabled = acctBusy;
+  const onBtn = $('acct-out-no');
+  if (onBtn) onBtn.disabled = acctBusy;
+  if (!acctBusy) {
+    if (submit) submit.disabled = false;
+    submit.textContent = acctMode === 'signup' ? 'Create Account' : acctMode === 'forgot' ? 'Send Reset Link' : 'Sign in with Email';
+    if (gBtn) gBtn.textContent = 'Continue with Google';
+    if (oBtn) oBtn.textContent = 'Sign out';
+    if (oyBtn) oyBtn.textContent = 'Sign out';
+  }
+}
+
 function renderAccount(st) {
   const box = $('account');
   if (!box) return;
   box.classList.toggle('hidden', !st.enabled);
   if (!st.enabled) return;
   const u = st.user;
+  const signedIn = !!(u && !u.guest);
   // Game portals embed the game in a frame where Google's popup is blocked; the Android app
   // signs in natively instead (see cloud.js), when that build has the sign-in plugin.
   const portal = !!document.documentElement.dataset.portal;
@@ -438,14 +509,23 @@ function renderAccount(st) {
   let msg;
   if (st.error && !u) msg = 'Cloud save is offline. Progress is kept on this device.';
   else if (!u) msg = 'Connecting...';
-  else if (u.guest && st.lost) msg = 'You were signed out on this device. Sign in with Google again to load your saved progress.';
+  else if (u.guest && st.lost) msg = 'You were signed out on this device. Sign in again to load your saved progress.';
   else if (u.guest && native) msg = `Playing as <b>guest</b>. Progress is backed up to the cloud for this ${document.documentElement.dataset.portal ? 'browser' : 'install'}.`;
   else if (u.guest) msg = 'Playing as <b>guest</b>. Progress is backed up, but sign in to keep it if you change or reset your phone.';
   else msg = `Signed in as <b>${escapeHtml(u.email || u.name || 'player')}</b>. Progress syncs across your devices.`;
   if (st.syncing) msg += ' Syncing...';
   $('acct-status').innerHTML = msg;
-  $('acct-google').classList.toggle('hidden', native || !!(u && !u.guest));
-  $('acct-out').classList.toggle('hidden', !(u && !u.guest));
+  const guestUI = $('acct-guest-ui');
+  const signedUI = $('acct-signed-ui');
+  if (guestUI) guestUI.classList.toggle('hidden', signedIn);
+  if (signedUI) signedUI.classList.toggle('hidden', !signedIn);
+  if (signedIn && $('acct-out-confirm')) $('acct-out-confirm').classList.add('hidden');
+  $('acct-google').classList.toggle('hidden', native || signedIn);
+  const tabs = $('acct-tabs');
+  const form = $('acct-form');
+  if (tabs) tabs.classList.toggle('hidden', portal || signedIn);
+  if (form) form.classList.toggle('hidden', portal || signedIn);
+  syncAcctForm();
 }
 
 export function initUI(opts) {
@@ -547,7 +627,8 @@ export function initUI(opts) {
         $('join-name').focus();
       }
     } catch (err) {
-      toast('Sign-in failed. Try again.');
+      const m = cupApi && cupApi.authErrorMessage ? cupApi.authErrorMessage(err) : 'Sign-in failed. Try again.';
+      if (m) toast(m);
     }
   });
   $('mappick-close').addEventListener('click', () => $('mappick').classList.add('hidden'));
@@ -629,15 +710,117 @@ export function initUI(opts) {
       }
     });
     renderAccount(c.cloudState());
-    $('acct-google').addEventListener('click', () => {
+    const friendlyErr = (e) => (c.authErrorMessage ? c.authErrorMessage(e) : 'Could not complete that request. Please try again.');
+    $('acct-google').addEventListener('click', async () => {
+      if (acctBusy) return;
       Snd.play('ui', 0.8);
-      c.signInGoogle().then(() => { if (c.cloudState().user && !c.cloudState().user.guest) toast('Signed in'); })
-        .catch(() => toast('Sign-in failed. Try again.'));
+      setAcctMsg('');
+      acctBusy = true;
+      $('acct-google').textContent = 'Signing in...';
+      syncAcctForm();
+      try {
+        await c.signInGoogle();
+        if (c.cloudState().user && !c.cloudState().user.guest) toast('Signed in');
+      } catch (err) {
+        const m = friendlyErr(err);
+        if (m) setAcctMsg(m, 'err');
+      } finally {
+        acctBusy = false;
+        syncAcctForm();
+      }
     });
+    const acctTabs = $('acct-tabs');
+    if (acctTabs) {
+      acctTabs.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-acct-mode]');
+        if (!b || acctBusy) return;
+        acctMode = b.dataset.acctMode;
+        setAcctMsg('');
+        syncAcctForm();
+      });
+    }
+    if ($('acct-forgot')) {
+      $('acct-forgot').addEventListener('click', () => {
+        if (acctBusy) return;
+        acctMode = 'forgot';
+        setAcctMsg('');
+        syncAcctForm();
+      });
+    }
+    if ($('acct-back-login')) {
+      $('acct-back-login').addEventListener('click', () => {
+        if (acctBusy) return;
+        acctMode = 'signin';
+        setAcctMsg('');
+        syncAcctForm();
+      });
+    }
+    if ($('acct-form')) {
+      $('acct-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (acctBusy) return;
+        const email = $('acct-email').value.trim();
+        const pass = $('acct-pass').value;
+        Snd.play('ui', 0.8);
+        setAcctMsg('');
+        acctBusy = true;
+        const submit = $('acct-submit');
+        submit.disabled = true;
+        submit.textContent = acctMode === 'signup' ? 'Creating account...' : acctMode === 'forgot' ? 'Sending reset link...' : 'Signing in...';
+        syncAcctForm();
+        try {
+          if (acctMode === 'forgot') {
+            await c.resetPasswordEmail(email);
+            setAcctMsg('Reset link sent — check your inbox or spam folder.', 'ok');
+          } else if (acctMode === 'signup') {
+            await c.createEmailAccount(email, pass);
+            $('acct-pass').value = '';
+            toast('Account created');
+          } else {
+            await c.signInEmail(email, pass);
+            $('acct-pass').value = '';
+            toast('Signed in');
+          }
+        } catch (err) {
+          const m = friendlyErr(err);
+          if (m) setAcctMsg(m, 'err');
+        } finally {
+          acctBusy = false;
+          syncAcctForm();
+        }
+      });
+    }
     $('acct-out').addEventListener('click', () => {
+      if (acctBusy) return;
       Snd.play('ui', 0.8);
-      c.signOutCloud().then(() => toast('Signed out'));
+      if ($('acct-out-confirm')) $('acct-out-confirm').classList.remove('hidden');
     });
+    if ($('acct-out-no')) {
+      $('acct-out-no').addEventListener('click', () => {
+        if (acctBusy) return;
+        $('acct-out-confirm').classList.add('hidden');
+      });
+    }
+    if ($('acct-out-yes')) {
+      $('acct-out-yes').addEventListener('click', async () => {
+        if (acctBusy) return;
+        Snd.play('ui', 0.8);
+        acctBusy = true;
+        $('acct-out-yes').textContent = 'Signing out...';
+        syncAcctForm();
+        try {
+          await c.signOutCloud();
+          toast('Signed out');
+        } catch (err) {
+          const m = friendlyErr(err);
+          if (m) toast(m);
+        } finally {
+          acctBusy = false;
+          if ($('acct-out-confirm')) $('acct-out-confirm').classList.add('hidden');
+          syncAcctForm();
+        }
+      });
+    }
   }
 
   const nameInput = $('pname');

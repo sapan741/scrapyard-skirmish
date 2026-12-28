@@ -118,7 +118,6 @@ const ASSETS = [
   './assets/audio/sfx-sniper.mp3',
   './assets/audio/sfx-rocket.mp3',
   './assets/audio/sfx-mortar.mp3',
-  './assets/audio/sfx-rail.mp3',
   './assets/audio/sfx-gada.mp3',
   './assets/audio/sfx-chakra.mp3',
   './assets/audio/sfx-trishul.mp3',
@@ -224,13 +223,20 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-// Network first (fresh deploys win), cache fallback for offline play.
+// Network first with timeout (fresh deploys win, hung connections fall back to cache).
 // Map .webp art is cached at runtime on first fetch instead of blocking install.
+const NET_TIMEOUT_MS = 6000;
+function fetchWithTimeout(req) {
+  if (typeof AbortController === 'undefined') return fetch(req);
+  const ctrl = new AbortController();
+  const id = setTimeout(() => ctrl.abort(), NET_TIMEOUT_MS);
+  return fetch(req, { signal: ctrl.signal }).finally(() => clearTimeout(id));
+}
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   e.respondWith(
-    fetch(req)
+    fetchWithTimeout(req)
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();

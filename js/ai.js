@@ -52,33 +52,81 @@ function navCell(N, x, y) {
   return -1;
 }
 
+// Reusable scratch buffers and binary min-heap for A* pathfinding.
+let navGs = new Float32Array(0);
+let navFrom = new Int32Array(0);
+let navClosed = new Uint8Array(0);
+const navHeapF = [];
+const navHeapI = [];
+
+function heapPush(f, idx) {
+  let pos = navHeapF.length;
+  navHeapF.push(f);
+  navHeapI.push(idx);
+  while (pos > 0) {
+    const par = (pos - 1) >> 1;
+    if (navHeapF[par] <= f) break;
+    navHeapF[pos] = navHeapF[par];
+    navHeapI[pos] = navHeapI[par];
+    pos = par;
+  }
+  navHeapF[pos] = f;
+  navHeapI[pos] = idx;
+}
+
+function heapPop() {
+  const top = navHeapI[0];
+  const lastF = navHeapF.pop();
+  const lastI = navHeapI.pop();
+  const len = navHeapF.length;
+  if (len > 0) {
+    let pos = 0;
+    for (;;) {
+      let best = pos;
+      const l = (pos << 1) + 1;
+      const r = l + 1;
+      if (l < len && navHeapF[l] < (best === pos ? lastF : navHeapF[best])) best = l;
+      if (r < len && navHeapF[r] < (best === pos ? lastF : navHeapF[best])) best = r;
+      if (best === pos) break;
+      navHeapF[pos] = navHeapF[best];
+      navHeapI[pos] = navHeapI[best];
+      pos = best;
+    }
+    navHeapF[pos] = lastF;
+    navHeapI[pos] = lastI;
+  }
+  return top;
+}
+
 // A* over the grid; returns cell indices from start to goal, or null.
 function navPath(N, s, g) {
   const { cols, free } = N;
   const n = free.length;
-  const gs = new Float32Array(n).fill(1e9);
-  const from = new Int32Array(n).fill(-1);
-  const closed = new Uint8Array(n);
+  if (navGs.length < n) {
+    navGs = new Float32Array(n);
+    navFrom = new Int32Array(n);
+    navClosed = new Uint8Array(n);
+  }
+  navGs.fill(1e9, 0, n);
+  navFrom.fill(-1, 0, n);
+  navClosed.fill(0, 0, n);
+  navHeapF.length = 0;
+  navHeapI.length = 0;
   const gr = Math.floor(g / cols);
   const gc = g % cols;
   const h = (i) => { const dr = Math.abs(Math.floor(i / cols) - gr); const dc = Math.abs((i % cols) - gc); return Math.max(dr, dc) + 0.41 * Math.min(dr, dc); };
-  const heap = [[h(s), s]];
-  gs[s] = 0;
+  heapPush(h(s), s);
+  navGs[s] = 0;
   let steps = 0;
-  while (heap.length && steps++ < 6000) {
-    // pop min
-    let bi = 0;
-    for (let k = 1; k < heap.length; k++) if (heap[k][0] < heap[bi][0]) bi = k;
-    const [, cur] = heap[bi];
-    heap[bi] = heap[heap.length - 1];
-    heap.pop();
-    if (closed[cur]) continue;
+  while (navHeapF.length && steps++ < 6000) {
+    const cur = heapPop();
+    if (navClosed[cur]) continue;
     if (cur === g) {
       const path = [];
-      for (let i = g; i !== -1; i = from[i]) path.push(i);
+      for (let i = g; i !== -1; i = navFrom[i]) path.push(i);
       return path.reverse();
     }
-    closed[cur] = 1;
+    navClosed[cur] = 1;
     const r = Math.floor(cur / cols);
     const c = cur % cols;
     for (let dr = -1; dr <= 1; dr++) {
@@ -88,11 +136,11 @@ function navPath(N, s, g) {
         const cc = c + dc;
         if (rr < 0 || cc < 0 || rr >= N.rows || cc >= cols) continue;
         const ni = rr * cols + cc;
-        if (!free[ni] || closed[ni]) continue;
+        if (!free[ni] || navClosed[ni]) continue;
         if (dr && dc && (!free[r * cols + cc] || !free[rr * cols + c])) continue;
         // walking along a floor is cheaper than flying, so routes hug the ground
-        const ng = gs[cur] + (dr && dc ? 1.41 : 1) + (dr < 0 ? 0.8 : 0) + (N.floor[ni] ? 0 : 2) + (free[ni] === 2 ? 3 : 0);
-        if (ng < gs[ni]) { gs[ni] = ng; from[ni] = cur; heap.push([ng + h(ni), ni]); }
+        const ng = navGs[cur] + (dr && dc ? 1.41 : 1) + (dr < 0 ? 0.8 : 0) + (N.floor[ni] ? 0 : 2) + (free[ni] === 2 ? 3 : 0);
+        if (ng < navGs[ni]) { navGs[ni] = ng; navFrom[ni] = cur; heapPush(ng + h(ni), ni); }
       }
     }
   }

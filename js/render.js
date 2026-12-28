@@ -1402,27 +1402,29 @@ function drawFlames() {
 function drawProjectiles() {
   ctx.globalCompositeOperation = 'lighter';
   for (const b0 of G.bullets) {
+    if (b0.kind === 'flame') continue; // drawn by drawFlames
     const v = seen(b0);
     if (!v) continue;
-    const b = { ...b0, x: v.x, y: v.y };
-    if (b.kind === 'flame') continue; // drawn by drawFlames
-    if (b.kind === 'rocket') {
-      glow('255,170,70', b.x, b.y, 40, 0.8);
-    } else if (b.kind === 'chakra') {
-      glow('255,212,80', b.x, b.y, 34, 0.72);
+    const bx = v.x;
+    const by = v.y;
+    if (!inView(bx - 60, by - 60, 120, 120)) continue;
+    if (b0.kind === 'rocket') {
+      glow('255,170,70', bx, by, 40, 0.8);
+    } else if (b0.kind === 'chakra') {
+      glow('255,212,80', bx, by, 34, 0.72);
       ctx.strokeStyle = 'rgba(255,236,140,0.85)';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(b.x, b.y, 13, G.time * 24, G.time * 24 + Math.PI * 0.85);
+      ctx.arc(bx, by, 13, G.time * 24, G.time * 24 + Math.PI * 0.85);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(b.x, b.y, 13, G.time * 24 + Math.PI, G.time * 24 + Math.PI * 1.85);
+      ctx.arc(bx, by, 13, G.time * 24 + Math.PI, G.time * 24 + Math.PI * 1.85);
       ctx.stroke();
-    } else if (b.kind === 'gada') {
-      const ang = Math.atan2(b.vy, b.vx);
-      glow('255,210,75', b.x, b.y, 44, 0.72);
+    } else if (b0.kind === 'gada') {
+      const ang = Math.atan2(b0.vy, b0.vx);
+      glow('255,210,75', bx, by, 44, 0.72);
       ctx.save();
-      ctx.translate(b.x, b.y);
+      ctx.translate(bx, by);
       ctx.rotate(ang);
       ctx.strokeStyle = 'rgba(255,212,72,0.92)';
       ctx.lineWidth = 6.5;
@@ -1436,82 +1438,82 @@ function drawProjectiles() {
       ctx.arc(-6, 0, 22, -0.75, 0.75);
       ctx.stroke();
       ctx.restore();
-    } else if (b.kind === 'trishul' || b.kind === 'warbow') {
-      glow(b.kind === 'warbow' ? '255,212,110' : '190,235,255', b.x, b.y, 26, 0.55);
-      const ang = Math.atan2(b.vy, b.vx);
-      ctx.strokeStyle = b.kind === 'warbow' ? 'rgba(255,220,120,0.75)' : 'rgba(180,235,255,0.55)';
+    } else if (b0.kind === 'trishul' || b0.kind === 'warbow') {
+      glow(b0.kind === 'warbow' ? '255,212,110' : '190,235,255', bx, by, 26, 0.55);
+      const ang = Math.atan2(b0.vy, b0.vx);
+      ctx.strokeStyle = b0.kind === 'warbow' ? 'rgba(255,220,120,0.75)' : 'rgba(180,235,255,0.55)';
       ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.moveTo(b.x, b.y);
-      ctx.lineTo(b.x - Math.cos(ang) * (b.kind === 'warbow' ? 28 : 44), b.y - Math.sin(ang) * (b.kind === 'warbow' ? 28 : 44));
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx - Math.cos(ang) * (b0.kind === 'warbow' ? 28 : 44), by - Math.sin(ang) * (b0.kind === 'warbow' ? 28 : 44));
       ctx.stroke();
-    } else if (b.kind === 'katar') {
-      const ang = Math.atan2(b.vy, b.vx);
-      glow('255,190,85', b.x, b.y, 28, 0.65);
+    } else if (b0.kind === 'katar') {
+      const ang = Math.atan2(b0.vy, b0.vx);
+      glow('255,190,85', bx, by, 28, 0.65);
       ctx.strokeStyle = 'rgba(255,232,160,0.95)';
       ctx.lineWidth = 3.2;
       ctx.beginPath();
-      ctx.moveTo(b.x, b.y);
-      ctx.lineTo(b.x - Math.cos(ang) * 24, b.y - Math.sin(ang) * 24);
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx - Math.cos(ang) * 24, by - Math.sin(ang) * 24);
       ctx.stroke();
-    } else if (b.kind === 'mortar') {
-      glow('255,165,65', b.x, b.y, 38, 0.8);
+    } else if (b0.kind === 'mortar') {
+      glow('255,165,65', bx, by, 38, 0.8);
       ctx.globalCompositeOperation = 'source-over';
       ctx.fillStyle = '#c88224';
       ctx.strokeStyle = '#141216';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(b.x, b.y, 6, 0, Math.PI * 2);
+      ctx.arc(bx, by, 6, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-    } else if (b.kind === 'stinger') {
-      const ang = Math.atan2(b.vy, b.vx);
-      glow('124,255,74', b.x, b.y, 20, 0.6);
+    } else if (b0.kind === 'stinger') {
+      const ang = Math.atan2(b0.vy, b0.vx);
+      glow('124,255,74', bx, by, 20, 0.6);
       ctx.strokeStyle = '#7cff4a';
       ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.moveTo(b.x, b.y);
-      ctx.lineTo(b.x - Math.cos(ang) * 20, b.y - Math.sin(ang) * 20);
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx - Math.cos(ang) * 20, by - Math.sin(ang) * 20);
       ctx.stroke();
-    } else if (b.kind === 'horncannon') {
-      const ang = Math.atan2(b.vy, b.vx);
-      glow('255,180,85', b.x, b.y, 24, 0.65);
+    } else if (b0.kind === 'horncannon') {
+      const ang = Math.atan2(b0.vy, b0.vx);
+      glow('255,180,85', bx, by, 24, 0.65);
       ctx.globalCompositeOperation = 'source-over';
       ctx.strokeStyle = '#f0b868';
       ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.moveTo(b.x, b.y);
-      ctx.lineTo(b.x - Math.cos(ang) * 22, b.y - Math.sin(ang) * 22);
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx - Math.cos(ang) * 22, by - Math.sin(ang) * 22);
       ctx.stroke();
     } else {
-      const len = Math.min(TRACER_LEN[b.key] || 40, v.out);
+      const len = Math.min(TRACER_LEN[b0.key] || 40, v.out);
       const ux = v.ux;
       const uy = v.uy;
-      const tx = b.x - ux * len;
-      const ty = b.y - uy * len;
-      const heavy = b.key === 'sniper';
+      const tx = bx - ux * len;
+      const ty = by - uy * len;
+      const heavy = b0.key === 'sniper';
       ctx.globalCompositeOperation = 'source-over';
       ctx.lineCap = 'round';
-      const og = ctx.createLinearGradient(b.x, b.y, tx, ty);
+      const og = ctx.createLinearGradient(bx, by, tx, ty);
       og.addColorStop(0, 'rgba(255,170,40,0.95)');
       og.addColorStop(1, 'rgba(255,110,0,0)');
       ctx.strokeStyle = og;
       ctx.lineWidth = heavy ? 4 : 3;
       ctx.beginPath();
-      ctx.moveTo(b.x, b.y);
+      ctx.moveTo(bx, by);
       ctx.lineTo(tx, ty);
       ctx.stroke();
-      const cg = ctx.createLinearGradient(b.x, b.y, b.x - ux * len * 0.6, b.y - uy * len * 0.6);
+      const cg = ctx.createLinearGradient(bx, by, bx - ux * len * 0.6, by - uy * len * 0.6);
       cg.addColorStop(0, '#fffbe0');
       cg.addColorStop(1, 'rgba(255,220,90,0)');
       ctx.strokeStyle = cg;
       ctx.lineWidth = heavy ? 1.8 : 1.3;
       ctx.beginPath();
-      ctx.moveTo(b.x, b.y);
-      ctx.lineTo(b.x - ux * len * 0.6, b.y - uy * len * 0.6);
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx - ux * len * 0.6, by - uy * len * 0.6);
       ctx.stroke();
       ctx.globalCompositeOperation = 'lighter';
-      glow('255,200,110', b.x, b.y, heavy ? 14 : 8, 0.6);
+      glow('255,200,110', bx, by, heavy ? 14 : 8, 0.6);
     }
   }
   for (const b of G.beams) {
@@ -1714,14 +1716,29 @@ function drawNadeArc() {
   nadePic(type, n.x, n.y - 2, 14, 14);
 }
 
+const smokeColorCache = new Map();
+function smokeMeta(color) {
+  let info = smokeColorCache.get(color);
+  if (!info) {
+    const rgb = color.slice(5, -1);
+    const parts = rgb.split(',');
+    const sum = (+parts[0] || 0) + (+parts[1] || 0) + (+parts[2] || 0);
+    info = { rgb, dark: sum < 330 };
+    smokeColorCache.set(color, info);
+  }
+  return info;
+}
+
 function drawParticles() {
   const P = G.particles;
   // normal-blend pass: smoke, debris, shells
-  for (const p of P) {
+  for (let i = 0; i < P.length; i++) {
+    const p = P[i];
+    const pad = Math.max(48, (p.size || 10) * 3);
+    if (!inView(p.x - pad, p.y - pad, pad * 2, pad * 2)) continue;
     const k = p.life / p.max;
     if (p.type === 'smoke') {
-      const rgb = p.color.slice(5, -1);
-      const dark = rgb.split(',').reduce((a, v) => a + +v, 0) < 330;
+      const { rgb, dark } = smokeMeta(p.color);
       ctx.globalAlpha = Math.min(1, k * 1.4) * 0.8;
       const s = p.size * (dark ? 3 : 2.4);
       const im = dark && IMG[`smoke${(p.seed * SMOKE_FRAMES) | 0}`];
@@ -1809,7 +1826,10 @@ function drawParticles() {
   ctx.globalAlpha = 1;
   // additive pass: fire, sparks, flashes, explosions
   ctx.globalCompositeOperation = 'lighter';
-  for (const p of P) {
+  for (let i = 0; i < P.length; i++) {
+    const p = P[i];
+    const pad = Math.max(48, (p.size || 10) * 3);
+    if (!inView(p.x - pad, p.y - pad, pad * 2, pad * 2)) continue;
     const k = p.life / p.max;
     switch (p.type) {
       case 'spark':

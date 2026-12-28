@@ -25,7 +25,7 @@ export function shuffle(arr) {
 const HTML_ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => HTML_ESC[c]);
 
-const HEX_COLOR = /^#[0-9a-fA-F]{3,8}$/;
+const HEX_COLOR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 export const safeColor = (c, fallback = '#9aa3ad') => (typeof c === 'string' && HEX_COLOR.test(c) ? c : fallback);
 
 export function formatTime(sec) {

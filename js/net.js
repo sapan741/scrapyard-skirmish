@@ -224,6 +224,7 @@ function onMessage(data) {
   try { m = JSON.parse(data); } catch (e) { return; }
   switch (m.t) {
     case 'hi': net.pid = m.pid; gotChallenge(m.ic); emit(); break;
+    case 'ic': net.ic = m.ic || null; break;
     case 'room': net.room = m; net.queue = null; net.error = ''; emit(); break;
     case 'queue': net.queue = m; net.room = null; net.error = ''; emit(); break;
     case 'queue_cancelled': net.queue = null; emit(); break;

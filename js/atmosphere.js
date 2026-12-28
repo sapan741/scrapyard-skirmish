@@ -309,22 +309,24 @@ export function drawAtmosphereParticles(ctx, m, inView) {
     if (mode === 'night') {
       // Glowing fireflies (emerald/gold in jungle/village, warm ember in caves/city)
       const rgb = cave ? '255,180,95' : lush ? '195,255,130' : '255,215,105';
+      const hex = cave ? '#ffb45f' : lush ? '#c3ff82' : '#ffd769';
       const sz = p.r * 9.5;
       ctx.globalAlpha = 0.42 * pulse;
       ctx.drawImage(glowSprite(rgb), x - sz / 2, y - sz / 2, sz, sz);
       ctx.globalAlpha = 0.85 * pulse;
-      ctx.fillStyle = `rgb(${rgb})`;
+      ctx.fillStyle = hex;
       ctx.beginPath();
       ctx.arc(x, y, p.r * 0.65, 0, Math.PI * 2);
       ctx.fill();
     } else if (mode === 'dusk') {
       // Golden hour pollen / floating embers
       const rgb = cave ? '255,190,120' : '255,222,145';
+      const hex = cave ? '#ffbe78' : '#ffde91';
       const sz = p.r * 7;
       ctx.globalAlpha = 0.28 * pulse;
       ctx.drawImage(glowSprite(rgb), x - sz / 2, y - sz / 2, sz, sz);
       ctx.globalAlpha = 0.55 * pulse;
-      ctx.fillStyle = `rgb(${rgb})`;
+      ctx.fillStyle = hex;
       ctx.beginPath();
       ctx.arc(x, y, p.r * 0.55, 0, Math.PI * 2);
       ctx.fill();

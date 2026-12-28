@@ -11,14 +11,47 @@ service cloud.firestore {
     // that were edited by hand: impossible numbers, and progress that grows faster than real
     // play can. Lowering numbers is always allowed (Reset progress, spending coins).
     function n(p, k) { return p.get(k, 0); }
+    function validHex(c) {
+      return c is string && c.matches('^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$');
+    }
+    function hexAt(arr, i) { return arr.size() <= i || validHex(arr[i]); }
+    function validColors(p) {
+      let c = p.get('colors', []);
+      return c is list && c.size() <= 10
+        && hexAt(c, 0) && hexAt(c, 1) && hexAt(c, 2) && hexAt(c, 3) && hexAt(c, 4)
+        && hexAt(c, 5) && hexAt(c, 6) && hexAt(c, 7) && hexAt(c, 8) && hexAt(c, 9);
+    }
+    function validUnlocked(p) {
+      let u = p.get('unlocked', []);
+      return u is list && u.size() <= 20
+        && u.hasOnly(['pistol', 'smg', 'assault', 'akm', 'shotgun', 'sniper', 'rocket', 'flamer', 'rail']);
+    }
     function sane(p) {
+      let maxTs = request.time.toMillis() + 86400000;
       return n(p, 'coins') is number && n(p, 'coins') >= 0 && n(p, 'coins') <= 1000000
         && n(p, 'xp') is number && n(p, 'xp') >= 0 && n(p, 'xp') <= 100000000
         && n(p, 'matches') is number && n(p, 'matches') >= 0
         && n(p, 'wins') is number && n(p, 'wins') >= 0 && n(p, 'wins') <= n(p, 'matches')
         && n(p, 'kills') is number && n(p, 'kills') >= 0
         && n(p, 'deaths') is number && n(p, 'deaths') >= 0
-        && n(p, 'cupBest') is number && n(p, 'cupBest') >= 0 && n(p, 'cupBest') <= 9000;
+        && n(p, 'cupBest') is number && n(p, 'cupBest') >= 0 && n(p, 'cupBest') <= 9000
+        && n(p, 'visits') is number && n(p, 'visits') >= 0 && n(p, 'visits') <= 1000000
+        && n(p, 'playSec') is number && n(p, 'playSec') >= 0 && n(p, 'playSec') <= 100000000
+        && n(p, 'firstSeen') is number && n(p, 'firstSeen') >= 0 && n(p, 'firstSeen') <= maxTs
+        && n(p, 'lastSeen') is number && n(p, 'lastSeen') >= 0 && n(p, 'lastSeen') <= maxTs
+        && validColors(p)
+        && validUnlocked(p);
+    }
+    // First cloud save bounds prevent brand-new accounts starting with maxed stats while
+    // leaving headroom for players who played offline before signing in.
+    function starterBounds(p) {
+      return n(p, 'coins') <= 25000
+        && n(p, 'xp') <= 50000
+        && n(p, 'matches') <= 100
+        && n(p, 'kills') <= 5000
+        && n(p, 'deaths') <= 5000
+        && n(p, 'playSec') <= 86400
+        && n(p, 'visits') <= 500;
     }
     // Growth since the last save, limited by the time that has passed (at most one match
     // every 20 seconds) and by the matches played. Offline play is fine: the time since the
@@ -34,19 +67,24 @@ service cloud.firestore {
       return resource.data.get('updated', null) is timestamp
         ? (request.time - resource.data.updated).seconds() : 86400 * 365;
     }
+    function validPlayerDoc(d) {
+      return d.keys().hasOnly(['profile', 'name', 'color', 'savedAt', 'updated', 'v'])
+        && d.name is string && d.name.size() <= 12
+        && validHex(d.color)
+        && d.savedAt is number && d.savedAt >= 0
+        && d.updated == request.time
+        && d.get('v', 1) is int
+        && d.profile is map
+        && sane(d.profile);
+    }
     match /players/{uid} {
       allow read, delete: if request.auth != null && request.auth.uid == uid;
       allow read: if isOwner();
       allow create: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['profile', 'name', 'color', 'savedAt', 'updated', 'v'])
-        && request.resource.data.name is string && request.resource.data.name.size() <= 12
-        && request.resource.data.profile is map
-        && sane(request.resource.data.profile);
+        && validPlayerDoc(request.resource.data)
+        && starterBounds(request.resource.data.profile);
       allow update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['profile', 'name', 'color', 'savedAt', 'updated', 'v'])
-        && request.resource.data.name is string && request.resource.data.name.size() <= 12
-        && request.resource.data.profile is map
-        && sane(request.resource.data.profile)
+        && validPlayerDoc(request.resource.data)
         && (!(resource.data.get('profile', null) is map)
           || plausibleGrowth(request.resource.data.profile, resource.data.profile, secsSinceLastSave()));
     }
@@ -87,15 +125,22 @@ service cloud.firestore {
     // Feedback and crash reports: write-only for players. The document id is the player's
     // id plus the current minute, and existing reports can't be overwritten, so each
     // player can send at most one report a minute. Read them in the Firebase console.
+    function reportIdFresh(id, uid) {
+      let m = int(request.time.toMillis() / 60000);
+      return id == uid + '_' + string(m)
+        || id == uid + '_' + string(m - 1)
+        || id == uid + '_' + string(m + 1);
+    }
     match /reports/{id} {
       allow create: if request.auth != null
-        && id.matches(request.auth.uid + '_[0-9]+')
+        && reportIdFresh(id, request.auth.uid)
         && request.resource.data.keys().hasOnly(['kind', 'uid', 'text', 'version', 'device', 'at'])
         && request.resource.data.kind in ['feedback', 'crash']
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.text is string && request.resource.data.text.size() <= 2000
         && request.resource.data.version is string && request.resource.data.version.size() <= 20
-        && request.resource.data.device is string && request.resource.data.device.size() <= 300;
+        && request.resource.data.device is string && request.resource.data.device.size() <= 300
+        && request.resource.data.at == request.time;
     }
     match /{document=**} {
       allow read, write: if false;

@@ -97,7 +97,7 @@ export const Snd = {
   REC: {
     pistol: 0.85, smg: 0.6, rifle: 0.8, akm: 0.85, shotgun: 1, boom: 1, headshot: 0.8, death: 0.8,
     hurt: 0.6, reload: 0.6, punch: 0.85, land: 0.55, throw: 0.55,
-    sniper: 1, rocket: 0.9, mortar: 0.85, rail: 0.75, hit: 0.5, pickup: 0.6, health: 0.6, ignite: 0.5, whiz: 0.55,
+    sniper: 1, rocket: 0.9, mortar: 0.85, hit: 0.5, pickup: 0.6, health: 0.6, ignite: 0.5, whiz: 0.55,
     gada: 0.8, chakra: 0.7, trishul: 0.8, katar: 0.7, warbow: 0.75, stinger: 0.55, horncannon: 0.6,
   },
   // extra takes (sfx-<name>-2.mp3 ...) that rotate so rapid fire never repeats one clip

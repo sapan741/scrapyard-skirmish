@@ -24,6 +24,49 @@ let anMod = null;
 let hooks = null;
 let pushTimer = 0;
 
+const AUTH_ERRORS = {
+  'auth/invalid-email': 'Please enter a valid email address.',
+  'auth/missing-email': 'Please enter your email address.',
+  'auth/missing-password': 'Please enter your password.',
+  'auth/weak-password': 'Choose a password with at least 6 characters.',
+  'auth/email-already-in-use': 'An account already exists with this email. Try signing in instead.',
+  'auth/credential-already-in-use': 'That account is already linked. Try signing in instead.',
+  'auth/account-exists-with-different-credential': 'An account already exists with this email using a different sign-in method.',
+  'auth/invalid-credential': 'Incorrect email or password.',
+  'auth/wrong-password': 'Incorrect email or password.',
+  'auth/user-not-found': 'Incorrect email or password.',
+  'auth/too-many-requests': 'Too many attempts. Please wait a minute and try again.',
+  'auth/network-request-failed': 'No internet connection. Check your network and try again.',
+  'auth/operation-not-allowed': 'Email sign-in is not turned on yet. Use Google Sign-In for now.',
+  'auth/user-disabled': 'This account has been disabled.',
+  'auth/requires-recent-login': 'Please sign out and sign back in, then try again.',
+};
+
+export function authErrorMessage(e) {
+  const code = e && e.code ? String(e.code) : '';
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return '';
+  if (AUTH_ERRORS[code]) return AUTH_ERRORS[code];
+  return 'Could not complete that request. Please try again.';
+}
+
+const userInfo = (u) => (u ? {
+  uid: u.uid,
+  guest: u.isAnonymous,
+  email: u.email || '',
+  name: u.displayName || '',
+  providers: Array.isArray(u.providerData) ? u.providerData.map((p) => p.providerId) : [],
+} : null);
+
+function setSignedInFlag(val) {
+  try { localStorage.setItem('ssk_acct', val || '1'); localStorage.setItem('ssk_google', val || '1'); } catch (e) { /* ignore */ }
+}
+function clearSignedInFlag() {
+  try { localStorage.removeItem('ssk_acct'); localStorage.removeItem('ssk_google'); } catch (e) { /* ignore */ }
+}
+function hadSignedInFlag() {
+  try { return !!(localStorage.getItem('ssk_acct') || localStorage.getItem('ssk_google')); } catch (e) { return false; }
+}
+
 export const cloudState = () => state;
 export const onCloud = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 const emit = () => listeners.forEach((fn) => { try { fn(state); } catch (e) { /* ignore */ } });
@@ -59,9 +102,9 @@ export async function initCloud(h) {
   try {
     const { A, auth } = await loadSdk();
     A.onAuthStateChanged(auth, async (u) => {
-      state.user = u ? { uid: u.uid, guest: u.isAnonymous, email: u.email || '', name: u.displayName || '' } : null;
-      if (u && !u.isAnonymous) { try { localStorage.setItem('ssk_google', u.email || '1'); } catch (e) { /* ignore */ } }
-      state.lost = !!(u && u.isAnonymous && (() => { try { return localStorage.getItem('ssk_google'); } catch (e) { return null; } })());
+      state.user = userInfo(u);
+      if (u && !u.isAnonymous) setSignedInFlag(u.email || '1');
+      state.lost = !!(u && u.isAnonymous && hadSignedInFlag());
       state.ready = true;
       emit();
       if (u) await pull();
@@ -113,7 +156,7 @@ function trackSession(version) {
 }
 
 function fail(e) {
-  state.error = (e && (e.code || e.message)) || 'Cloud unavailable';
+  state.error = authErrorMessage(e) || 'Cloud unavailable';
   state.syncing = false;
   emit();
 }
@@ -220,14 +263,65 @@ export async function signInGoogle() {
     throw e;
   }
   const u = auth.currentUser;
-  state.user = { uid: u.uid, guest: u.isAnonymous, email: u.email || '', name: u.displayName || '' };
+  if (u) {
+    state.user = userInfo(u);
+    if (!u.isAnonymous) setSignedInFlag(u.email || '1');
+  }
   emit();
+}
+
+export async function signInEmail(email, password) {
+  if (!state.enabled) return false;
+  const e = String(email || '').trim();
+  const pw = String(password || '');
+  if (!e) throw Object.assign(new Error('missing email'), { code: 'auth/missing-email' });
+  if (!pw) throw Object.assign(new Error('missing password'), { code: 'auth/missing-password' });
+  const { A, auth } = await loadSdk();
+  const wasGuest = !!(auth.currentUser && auth.currentUser.isAnonymous);
+  if (wasGuest && hooks && hooks.resetLocalTime) hooks.resetLocalTime();
+  await A.signInWithEmailAndPassword(auth, e, pw);
+  const u = auth.currentUser;
+  state.user = userInfo(u);
+  if (u && !u.isAnonymous) setSignedInFlag(u.email || '1');
+  await pull();
+  emit();
+  return true;
+}
+
+export async function createEmailAccount(email, password) {
+  if (!state.enabled) return false;
+  const e = String(email || '').trim();
+  const pw = String(password || '');
+  if (!e) throw Object.assign(new Error('missing email'), { code: 'auth/missing-email' });
+  if (pw.length < 6) throw Object.assign(new Error('weak password'), { code: 'auth/weak-password' });
+  const { A, auth } = await loadSdk();
+  if (auth.currentUser && auth.currentUser.isAnonymous) {
+    const cred = A.EmailAuthProvider.credential(e, pw);
+    await A.linkWithCredential(auth.currentUser, cred);
+  } else {
+    await A.createUserWithEmailAndPassword(auth, e, pw);
+  }
+  const u = auth.currentUser;
+  state.user = userInfo(u);
+  if (u && !u.isAnonymous) setSignedInFlag(u.email || '1');
+  await pull();
+  emit();
+  return true;
+}
+
+export async function resetPasswordEmail(email) {
+  if (!state.enabled) return false;
+  const e = String(email || '').trim();
+  if (!e) throw Object.assign(new Error('missing email'), { code: 'auth/missing-email' });
+  const { A, auth } = await loadSdk();
+  await A.sendPasswordResetEmail(auth, e);
+  return true;
 }
 
 export async function signOutCloud() {
   if (!fb) return;
   await push(true);
-  try { localStorage.removeItem('ssk_google'); } catch (e) { /* ignore */ }
+  clearSignedInFlag();
   // forget the Google account in the app too, so the picker shows again next time
   if (isNativeApp() && socialLogin()) await socialLogin().logout({ provider: 'google' }).catch(() => {});
   await fb.A.signOut(fb.auth);
@@ -354,11 +448,12 @@ export async function deleteAccount() {
   try {
     await A.deleteUser(u);
   } catch (e) {
-    if (e && e.code === 'auth/requires-recent-login' && !u.isAnonymous) {
+    const hasGoogle = Array.isArray(u.providerData) && u.providerData.some((p) => p.providerId === 'google.com');
+    if (e && e.code === 'auth/requires-recent-login' && !u.isAnonymous && hasGoogle) {
       if (isNativeApp()) await A.reauthenticateWithCredential(u, await nativeGoogleCredential(A));
       else await A.reauthenticateWithPopup(u, new A.GoogleAuthProvider());
       await A.deleteUser(u);
     } else throw e;
   }
-  try { localStorage.removeItem('ssk_google'); } catch (e) { /* ignore */ }
+  clearSignedInFlag();
 }

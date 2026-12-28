@@ -50,12 +50,31 @@ export function thrusterFx(s) {
   s.wasJetting = s.jetting;
 }
 
+// Reusable list of living centaurs for warband aura checks (rebuilt once per tick).
+const centaurs = [];
+let centaurTime = -1;
+function refreshCentaurs() {
+  centaurTime = G.time;
+  centaurs.length = 0;
+  for (let i = 0; i < G.soldiers.length; i++) {
+    const c = G.soldiers[i];
+    if (c.alive && c.hero === 'centaur') centaurs.push(c);
+  }
+}
+
 function warbandBonus(s) {
-  const sc = center(s);
-  for (const c of G.soldiers) {
-    if (!c.alive || c.hero !== 'centaur' || isEnemy(s, c)) continue;
-    const h = HEROES.centaur;
-    if (Math.hypot(c.x + c.w / 2 - sc.x, c.y + c.h / 2 - sc.y) <= h.passive.auraRange) return h.passive;
+  if (centaurTime !== G.time) refreshCentaurs();
+  if (!centaurs.length) return null;
+  const scx = s.x + s.w / 2;
+  const scy = s.y + s.h / 2;
+  const h = HEROES.centaur;
+  const r2 = h.passive.auraRange * h.passive.auraRange;
+  for (let i = 0; i < centaurs.length; i++) {
+    const c = centaurs[i];
+    if (!c.alive || isEnemy(s, c)) continue;
+    const dx = c.x + c.w / 2 - scx;
+    const dy = c.y + c.h / 2 - scy;
+    if (dx * dx + dy * dy <= r2) return h.passive;
   }
   return null;
 }
@@ -589,6 +608,7 @@ export function update(realDt) {
     dt *= 0.35;
   }
   G.time += dt;
+  refreshCentaurs();
   if (G.mode !== 'surv' && G.mode !== 'train' && !G.ending) {
     G.clock -= realDt;
     if (G.clock <= 0) { G.clock = 0; G.ending = 1.5; }

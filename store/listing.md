@@ -13,7 +13,7 @@ Vanveer
 **Full description** (4000 max)
 Strap on a jetpack and take flight as one of eight unique animal warriors across five vibrant arenas: a village with a giant banyan tree, a jungle kingdom with a cliff palace, a grand stepwell, a golden city by the sea, and a mountain of caves with a two-tier waterfall.
 
-Vanveer is a fast 2D jetpack arena shooter built for responsive dual-stick mobile play. Fly, leap, hover, or charge into battle, swap weapons on the fly, throw grenades, and outplay smart bots or challenge friends in private online rooms.
+Vanveer is a fast 2D jetpack arena shooter built for responsive dual-stick mobile play. Fly, leap, hover, or charge into battle, swap weapons on the fly, throw grenades, and outplay smart bots or challenge other players online in quick matchmaking or private rooms.
 
 EIGHT ANIMAL WARRIORS
 - Langur (High Leap | Iron Gada | Vault Slam)
@@ -27,7 +27,7 @@ EIGHT ANIMAL WARRIORS
 
 GAME MODES
 - Quick Play: battle through 5 escalating waves of bots across five arenas.
-- Online with Friends: create or join private multiplayer rooms with a room code.
+- Online Play: jump into public matchmaking (1v1 Duel or 2v2 Team Battle, with bots filling empty slots after 10 seconds) or create and join private multiplayer rooms with a room code.
 - Training: learn movement, jetpack flight, shooting, and abilities at your own pace.
 
 WEAPONS AND GEAR
@@ -39,7 +39,7 @@ WEAPONS AND GEAR
 PROGRESSION AND CONTROLS
 - Level up through 16 ranks and unlock warriors and weapons in the Armory
 - Daily free rewards and career stats (kills, deaths, K/D, accuracy, best streak)
-- Optional cloud save with Google Sign-In to sync progress across devices
+- Optional cloud save with Google Sign-In or email/password account to sync progress across devices
 - Customisable dual-stick touch controls: move, resize, fade, swap, or invert sticks
 - Haptic feedback and procedural sound effects
 
@@ -69,7 +69,7 @@ Play offline against bots or online with friends. No ads. No real-money purchase
 - Category: Game
 - Violence: Yes. Cartoon or fantasy violence against animal-warrior characters. No realistic gore.
 - Sexual content, profanity, drugs, alcohol, tobacco, gambling: No
-- Users can interact or exchange content: Online gameplay is available in private rooms via room codes (no public matchmaking, voice chat, or open text chat). Answer accurately based on Play Console's multiplayer wording.
+- Users can interact or exchange content: Online gameplay includes public matchmaking (1v1 Duel and 2v2 Team Battle) and private rooms via room codes (no voice chat or open text chat). Answer accurately based on Play Console's multiplayer wording.
 - Shares user location: No
 - Digital purchases: No
 Expected result: around PEGI 7 to 12, Teen-equivalent elsewhere.
@@ -80,7 +80,7 @@ Expected result: around PEGI 7 to 12, Teen-equivalent elsewhere.
 - Do you provide a way for users to request that their data is deleted? **Yes** — in-app via *Settings → Delete account and data*, and by email (`support@vanveer.in`), documented at `https://vanveer.in/privacy.html`.
 - Data types to declare:
   - **Personal info → User IDs:** Collected (Firebase Authentication anonymous ID / Google account ID). Purpose: App functionality, Account management.
-  - **Personal info → Name & Email address:** Collected (optional, only if the user chooses *Sign in with Google* for cross-device cloud save). Purpose: App functionality, Account management.
+  - **Personal info → Name & Email address:** Collected (optional, only if the user chooses *Continue with Google* or creates an email/password account for cross-device cloud save). Purpose: App functionality, Account management.
   - **App activity → App interactions:** Collected (Firebase Analytics session/retention events and game progress/stats in Cloud Firestore). Purpose: Analytics, App functionality.
   - **App info and performance → Crash logs & Diagnostics:** Collected (automatic error/crash reports and user feedback with game version and device/screen info in Firestore). Purpose: Analytics, App functionality.
 
