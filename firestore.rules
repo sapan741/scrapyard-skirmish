@@ -50,6 +50,7 @@ service cloud.firestore {
         && n(p, 'matches') <= 100
         && n(p, 'kills') <= 5000
         && n(p, 'deaths') <= 5000
+        && n(p, 'cupBest') <= 500
         && n(p, 'playSec') <= 86400
         && n(p, 'visits') <= 500;
     }

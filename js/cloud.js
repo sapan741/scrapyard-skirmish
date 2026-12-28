@@ -23,6 +23,7 @@ let fb = null;
 let anMod = null;
 let hooks = null;
 let pushTimer = 0;
+let switchingAccount = false;
 
 const AUTH_ERRORS = {
   'auth/invalid-email': 'Please enter a valid email address.',
@@ -107,6 +108,7 @@ export async function initCloud(h) {
       state.lost = !!(u && u.isAnonymous && hadSignedInFlag());
       state.ready = true;
       emit();
+      if (switchingAccount) return;
       if (u) await pull();
       else A.signInAnonymously(auth).catch((e) => fail(e));
     });
@@ -253,8 +255,17 @@ export async function signInGoogle() {
     if (e && e.code === 'auth/credential-already-in-use') {
       const cred = A.GoogleAuthProvider.credentialFromError(e) || nativeCred;
       if (cred) {
-        hooks.resetLocalTime();
-        await A.signInWithCredential(auth, cred);
+        switchingAccount = true;
+        try {
+          await A.signInWithCredential(auth, cred);
+          if (hooks && hooks.resetLocalTime) hooks.resetLocalTime();
+          const u2 = auth.currentUser;
+          if (u2) { state.user = userInfo(u2); if (!u2.isAnonymous) setSignedInFlag(u2.email || '1'); }
+          await pull();
+        } finally {
+          switchingAccount = false;
+        }
+        emit();
         return;
       }
     }
@@ -278,12 +289,17 @@ export async function signInEmail(email, password) {
   if (!pw) throw Object.assign(new Error('missing password'), { code: 'auth/missing-password' });
   const { A, auth } = await loadSdk();
   const wasGuest = !!(auth.currentUser && auth.currentUser.isAnonymous);
-  if (wasGuest && hooks && hooks.resetLocalTime) hooks.resetLocalTime();
-  await A.signInWithEmailAndPassword(auth, e, pw);
-  const u = auth.currentUser;
-  state.user = userInfo(u);
-  if (u && !u.isAnonymous) setSignedInFlag(u.email || '1');
-  await pull();
+  switchingAccount = wasGuest;
+  try {
+    await A.signInWithEmailAndPassword(auth, e, pw);
+    if (wasGuest && hooks && hooks.resetLocalTime) hooks.resetLocalTime();
+    const u = auth.currentUser;
+    state.user = userInfo(u);
+    if (u && !u.isAnonymous) setSignedInFlag(u.email || '1');
+    await pull();
+  } finally {
+    switchingAccount = false;
+  }
   emit();
   return true;
 }
@@ -436,24 +452,52 @@ export async function cupRank(best) {
   }
 }
 
-// Delete the player's account: the cloud save first, then the sign-in itself. A fresh
-// guest account starts afterwards so the game keeps working.
+// Delete the player's account: verify recent sign-in BEFORE removing cloud data so a
+// requires-recent-login error never wipes Firestore while leaving the Auth account behind.
 export async function deleteAccount() {
   if (!state.enabled) return;
   const { A, F, db, auth } = await loadSdk();
   const u = auth.currentUser;
   if (!u) return;
-  await F.deleteDoc(F.doc(db, 'players', u.uid));
-  await F.deleteDoc(F.doc(db, 'cup', u.uid)).catch(() => {});
+  const hasGoogle = Array.isArray(u.providerData) && u.providerData.some((p) => p.providerId === 'google.com');
+  const lastSignInMs = u.metadata && u.metadata.lastSignInTime ? Date.parse(u.metadata.lastSignInTime) : NaN;
+  const needsReauth = !u.isAnonymous && Number.isFinite(lastSignInMs) && (Date.now() - lastSignInMs > 4 * 60 * 1000);
+  if (needsReauth) {
+    if (hasGoogle) {
+      if (isNativeApp()) await A.reauthenticateWithCredential(u, await nativeGoogleCredential(A));
+      else await A.reauthenticateWithPopup(u, new A.GoogleAuthProvider());
+    } else {
+      throw Object.assign(new Error('requires recent login'), { code: 'auth/requires-recent-login' });
+    }
+  }
+  const playerRef = F.doc(db, 'players', u.uid);
+  const cupRef = F.doc(db, 'cup', u.uid);
+  const [pSnap, cSnap] = await Promise.all([
+    F.getDoc(playerRef).catch(() => null),
+    F.getDoc(cupRef).catch(() => null),
+  ]);
+  const pData = pSnap && pSnap.exists() ? pSnap.data() : null;
+  const cData = cSnap && cSnap.exists() ? cSnap.data() : null;
+  await F.deleteDoc(playerRef).catch(() => {});
+  await F.deleteDoc(cupRef).catch(() => {});
   try {
     await A.deleteUser(u);
   } catch (e) {
-    const hasGoogle = Array.isArray(u.providerData) && u.providerData.some((p) => p.providerId === 'google.com');
     if (e && e.code === 'auth/requires-recent-login' && !u.isAnonymous && hasGoogle) {
-      if (isNativeApp()) await A.reauthenticateWithCredential(u, await nativeGoogleCredential(A));
-      else await A.reauthenticateWithPopup(u, new A.GoogleAuthProvider());
-      await A.deleteUser(u);
-    } else throw e;
+      try {
+        if (isNativeApp()) await A.reauthenticateWithCredential(u, await nativeGoogleCredential(A));
+        else await A.reauthenticateWithPopup(u, new A.GoogleAuthProvider());
+        await A.deleteUser(u);
+      } catch (reErr) {
+        if (pData) await F.setDoc(playerRef, { ...pData, updated: F.serverTimestamp() }).catch(() => {});
+        if (cData) await F.setDoc(cupRef, { ...cData, updated: F.serverTimestamp() }).catch(() => {});
+        throw reErr;
+      }
+    } else {
+      if (pData) await F.setDoc(playerRef, { ...pData, updated: F.serverTimestamp() }).catch(() => {});
+      if (cData) await F.setDoc(cupRef, { ...cData, updated: F.serverTimestamp() }).catch(() => {});
+      throw e;
+    }
   }
   clearSignedInFlag();
 }

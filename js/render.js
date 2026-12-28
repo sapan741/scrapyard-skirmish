@@ -1407,7 +1407,7 @@ function drawProjectiles() {
     if (!v) continue;
     const bx = v.x;
     const by = v.y;
-    if (!inView(bx - 60, by - 60, 120, 120)) continue;
+    if (!inView(bx - 150, by - 150, 300, 300)) continue;
     if (b0.kind === 'rocket') {
       glow('255,170,70', bx, by, 40, 0.8);
     } else if (b0.kind === 'chakra') {
@@ -1466,6 +1466,7 @@ function drawProjectiles() {
       ctx.arc(bx, by, 6, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      ctx.globalCompositeOperation = 'lighter';
     } else if (b0.kind === 'stinger') {
       const ang = Math.atan2(b0.vy, b0.vx);
       glow('124,255,74', bx, by, 20, 0.6);
@@ -1485,6 +1486,7 @@ function drawProjectiles() {
       ctx.moveTo(bx, by);
       ctx.lineTo(bx - Math.cos(ang) * 22, by - Math.sin(ang) * 22);
       ctx.stroke();
+      ctx.globalCompositeOperation = 'lighter';
     } else {
       const len = Math.min(TRACER_LEN[b0.key] || 40, v.out);
       const ux = v.ux;

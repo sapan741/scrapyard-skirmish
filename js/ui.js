@@ -928,15 +928,22 @@ export function initUI(opts) {
   });
   $('open-privacy').addEventListener('click', () => window.open(PRIVACY_URL, '_blank'));
   let delArmed = false;
+  let delTimer = 0;
   $('delete-account').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    if (btn.disabled) return;
     if (!delArmed) {
       delArmed = true;
-      e.target.textContent = 'Tap again: this deletes everything';
-      setTimeout(() => { delArmed = false; e.target.textContent = 'Delete account and data'; }, 4000);
+      btn.textContent = 'Tap again: this deletes everything';
+      clearTimeout(delTimer);
+      delTimer = setTimeout(() => { delArmed = false; btn.textContent = 'Delete account and data'; }, 4000);
       return;
     }
+    clearTimeout(delTimer);
+    delTimer = 0;
     delArmed = false;
-    e.target.textContent = 'Deleting...';
+    btn.disabled = true;
+    btn.textContent = 'Deleting...';
     try {
       if (opts.cloud) await opts.cloud.deleteAccount();
       resetProgress();
@@ -944,9 +951,12 @@ export function initUI(opts) {
       saveSettings();
       toast('Account and data deleted');
     } catch (err) {
-      toast('Could not delete. Check your connection and try again.');
+      const msg = opts.cloud && opts.cloud.authErrorMessage ? opts.cloud.authErrorMessage(err) : 'Could not delete. Check your connection and try again.';
+      if (msg) toast(msg);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Delete account and data';
     }
-    e.target.textContent = 'Delete account and data';
   });
 
   $('reset-progress').addEventListener('click', (e) => {
@@ -1144,7 +1154,7 @@ function syncJoinAccount() {
   box.classList.toggle('hidden', !showGoogle && !signed);
   $('join-google').classList.toggle('hidden', signed || !showGoogle);
   $('join-acct-msg').textContent = signed
-    ? `Signed in as ${u.email || u.name || 'Google player'}. Confirm your fighter name below.`
+    ? `Signed in as ${u.email || u.name || 'Signed-in player'}. Confirm your fighter name below.`
     : 'Or enter a guest fighter name below';
 }
 // On game portals (CrazyGames, itch.io) nobody is asked for a name before playing:

@@ -50,11 +50,13 @@ export function thrusterFx(s) {
   s.wasJetting = s.jetting;
 }
 
-// Reusable list of living centaurs for warband aura checks (rebuilt once per tick).
+// Reusable list of living centaurs for warband aura checks (rebuilt once per tick or match).
 const centaurs = [];
 let centaurTime = -1;
+let centaurRef = null;
 function refreshCentaurs() {
   centaurTime = G.time;
+  centaurRef = G.soldiers;
   centaurs.length = 0;
   for (let i = 0; i < G.soldiers.length; i++) {
     const c = G.soldiers[i];
@@ -63,7 +65,7 @@ function refreshCentaurs() {
 }
 
 function warbandBonus(s) {
-  if (centaurTime !== G.time) refreshCentaurs();
+  if (centaurTime !== G.time || centaurRef !== G.soldiers) refreshCentaurs();
   if (!centaurs.length) return null;
   const scx = s.x + s.w / 2;
   const scy = s.y + s.h / 2;

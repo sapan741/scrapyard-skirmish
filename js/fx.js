@@ -4,6 +4,7 @@ import { overlapSolid } from './physics.js';
 
 const MAX_PARTICLES = 700;
 const MAX_NET_OUT = 400;
+let pHead = 0;
 
 export function particle(p) {
   if (G.netOut) {
@@ -12,11 +13,12 @@ export function particle(p) {
   }
   if (G.lowFx && p.type !== 'boom' && p.type !== 'ring' && p.type !== 'puff' && Math.random() < 0.5) return;
   if (p.seed === undefined) p.seed = Math.random();
-  if (G.particles.length >= MAX_PARTICLES) {
-    G.particles[0] = G.particles[G.particles.length - 1];
-    G.particles.pop();
-  }
   p.max = p.life;
+  if (G.particles.length >= MAX_PARTICLES) {
+    G.particles[pHead] = p;
+    pHead = (pHead + 1) % MAX_PARTICLES;
+    return;
+  }
   G.particles.push(p);
 }
 
@@ -161,6 +163,7 @@ export function updateParticles(dt) {
     if (p.type === 'smoke') p.size += 14 * dt;
     else if (p.type === 'fireball') { p.vx *= 1 - 3 * dt; p.vy *= 1 - 3 * dt; }
   }
+  if (pHead >= P.length) pHead = 0;
   const D = G.dmgNums;
   for (let i = D.length - 1; i >= 0; i--) {
     const d = D[i];

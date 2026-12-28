@@ -57,6 +57,7 @@ function originOk(origin) {
 // Phones on one venue Wi-Fi share a public address, so connection limit stays generous.
 const MAX_PER_IP = +process.env.MAX_PER_IP || 64;
 const MAX_ROOMS_PER_IP = +process.env.MAX_ROOMS_PER_IP || 2;
+const MAX_QUEUE_ROOMS_PER_IP = +process.env.MAX_QUEUE_ROOMS_PER_IP || 1;
 const MAX_WATCHERS = 5; // big-screen viewers per room
 // Spectator mode is a backup, off unless the server is started with SPECTATE=1.
 const SPECTATE = process.env.SPECTATE === '1';
@@ -75,6 +76,11 @@ const ipOf = (req) => {
 function createdRoomsByIp(ip) {
   let n = 0;
   for (const r of rooms.values()) if (!r.publicQueue && r.creatorIp === ip) n++;
+  return n;
+}
+function waitingQueueRoomsByIp(ip) {
+  let n = 0;
+  for (const r of rooms.values()) if (r.publicQueue && !r.worker && r.creatorIp === ip) n++;
   return n;
 }
 
@@ -293,12 +299,13 @@ function queueMatchFor(p, qmode) {
     }
   }
   if (!r) {
+    if (waitingQueueRoomsByIp(p.ip) >= MAX_QUEUE_ROOMS_PER_IP) { send(p.ws, { t: 'err', msg: 'Already searching for a match from this network.' }); return; }
     if (rooms.size >= MAX_ROOMS) { send(p.ws, { t: 'err', msg: 'All online rooms are busy right now. Try again in a few minutes.' }); return; }
     const code = makeCode();
     if (!code) { send(p.ws, { t: 'err', msg: 'Could not start matchmaking.' }); return; }
     const map = Math.floor(Math.random() * 5);
     r = {
-      code, host: p.pid, players: new Map(), watchers: new Map(), worker: null, roster: null, startMsg: null,
+      code, host: p.pid, creatorIp: p.ip, players: new Map(), watchers: new Map(), worker: null, roster: null, startMsg: null,
       publicQueue: key, autoStartAt: Date.now() + MATCH_WAIT_MS, autoTimer: null,
       cfg: { mode: spec.mode, map, bots: Math.max(0, spec.target - 1), skill: spec.skill, time: spec.time },
     };
