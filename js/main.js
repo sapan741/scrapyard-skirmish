@@ -1,6 +1,6 @@
 import { G, view, cam } from './state.js';
 import { PLAYER_COLORS, VERSION, HEROES, DEFAULT_HERO, WAVES, SPECTATE_ENABLED } from './config.js';
-import { store, escapeHtml } from './util.js';
+import { store, escapeHtml, safeColor } from './util.js';
 import { Snd } from './audio.js';
 import { startMatch, update, frameTimers, updateCamera } from './game.js';
 import { bindInput, readPlayerInput, clearInput } from './input.js';
@@ -199,7 +199,7 @@ G.hooks.onEnd = (res) => {
   $('end-table-wrap').hidden = !multi;
   $('end-table').innerHTML = multi
     ? `<thead><tr><th>#</th><th>Player</th><th>Kills</th><th>Deaths</th></tr></thead><tbody>${res.rows.map((r, i) => `
-    <tr class="${r.you ? 'you' : ''}"><td>${i + 1}</td><td><span class="sw" style="background:${r.color}"></span>${escapeHtml(r.name)}</td><td>${r.kills}</td><td>${r.deaths}</td></tr>`).join('')}</tbody>`
+    <tr class="${r.you ? 'you' : ''}"><td>${i + 1}</td><td><span class="sw" style="background:${safeColor(r.color)}"></span>${escapeHtml(r.name)}</td><td>${r.kills}</td><td>${r.deaths}</td></tr>`).join('')}</tbody>`
     : '';
   show('end', true);
 };
@@ -501,7 +501,7 @@ runLoading([
   () => sandbagPattern(ctx),
   () => trussPattern(ctx),
   () => hazardPattern(ctx),
-  () => { loadMapArt(MAPS[+settings.map] || MAPS[0]); },
+  () => loadMapArt(MAPS[+settings.map] || MAPS[0]),
   () => backdrop(MAPS[0]),
   () => { ['255,190,110', '255,150,60', '255,230,190', '120,240,255', '255,200,140'].forEach(glowSprite); },
   () => scorchSprite(),

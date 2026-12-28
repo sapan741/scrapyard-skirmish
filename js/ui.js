@@ -3,7 +3,7 @@ import { G, view } from './state.js';
 import { MAPS } from './maps.js';
 import { ROCK, CAVE } from './terrain.js';
 import { WEAPONS, PLAYER_COLORS, VERSION, HEROES, BUILT_HEROES, HERO_ORDER, MOVE_TYPES, DEFAULT_HERO, heroOf } from './config.js';
-import { escapeHtml } from './util.js';
+import { escapeHtml, safeColor } from './util.js';
 import { Snd } from './audio.js';
 import { drawHero, drawHeroShowcase, triggerShowcase, drawGunIcon, setMenuSkin } from './render.js';
 import { IMG, CHARS, CHAR_NAMES } from './sprites.js';
@@ -339,7 +339,10 @@ function renderProfile() {
   $('pf-stats').innerHTML = rows.map(([l, v]) => `<div class="stat"><small>${l}</small><b>${escapeHtml(String(v))}</b></div>`).join('');
   renderChars();
   const all = PLAYER_COLORS.concat(P.colors.filter((c) => !PLAYER_COLORS.includes(c)));
-  $('colors').innerHTML = all.map((c) => `<button type="button" data-v="${c}" style="background:${c}" aria-label="Colour ${c}" class="${c === settings.color ? 'on' : ''}"></button>`).join('');
+  $('colors').innerHTML = all.map((c) => {
+    const sc = safeColor(c);
+    return `<button type="button" data-v="${sc}" style="background:${sc}" aria-label="Colour ${sc}" class="${c === settings.color ? 'on' : ''}"></button>`;
+  }).join('');
 }
 
 // ---------- battle pass ----------
@@ -363,7 +366,7 @@ function renderPass() {
     const state = claimed ? 'claimed' : ready ? 'ready' : 'locked';
     let icon;
     if (t.kind === 'coins') icon = '<i class="big-coin"></i>';
-    else if (t.kind === 'color') icon = `<i class="swatch" style="background:${t.color}"></i>`;
+    else if (t.kind === 'color') icon = `<i class="swatch" style="background:${safeColor(t.color)}"></i>`;
     else icon = `<canvas data-gun="${t.key}"></canvas>`;
     const btn = claimed ? 'Claimed' : ready ? 'Claim' : 'Locked';
     return `<div class="tier ${state}"><span class="tnum">Tier ${t.tier}</span><div class="reward">${icon}</div><span class="rlabel">${rewardLabel(t)}</span><button type="button" data-tier="${t.tier}" ${ready ? '' : 'disabled'}>${btn}</button></div>`;

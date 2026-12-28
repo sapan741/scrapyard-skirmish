@@ -448,6 +448,8 @@ const backdropCache = new Map();
 
 export function backdrop(map) {
   if (backdropCache.has(map.name)) return backdropCache.get(map.name);
+  // Evict cached backdrops for other maps so decoded images are released on map switch.
+  for (const k of backdropCache.keys()) if (k !== map.name) backdropCache.delete(k);
   const x0 = -1200;
   const x1 = map.w + 1200;
   const W = x1 - x0;

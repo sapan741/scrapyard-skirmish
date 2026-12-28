@@ -2,7 +2,7 @@
 // up and start the match.
 import { net, onNet, connect, createRoom, findMatch, cancelMatch, joinRoom, watchRoom, setRoomCfg, startRoom, leaveRoom, netAvailable } from './net.js';
 import { showScreen, currentScreen, toast } from './ui.js';
-import { escapeHtml } from './util.js';
+import { escapeHtml, safeColor } from './util.js';
 import { SPECTATE_ENABLED } from './config.js';
 import { Snd } from './audio.js';
 
@@ -130,7 +130,7 @@ function render(n) {
   if (!room) return;
   const host = !room.watching && room.host === room.you;
   $('ol-roomcode').textContent = room.code;
-  $('ol-players').innerHTML = room.players.map((p) => `<div class="ol-player"><i style="background:${escapeHtml(p.color)}"></i><span>${escapeHtml(p.name)}${p.pid === room.you ? ' (you)' : ''}</span>${p.pid === room.host ? '<em>Host</em>' : ''}</div>`).join('');
+  $('ol-players').innerHTML = room.players.map((p) => `<div class="ol-player"><i style="background:${safeColor(p.color)}"></i><span>${escapeHtml(p.name)}${p.pid === room.you ? ' (you)' : ''}</span>${p.pid === room.host ? '<em>Host</em>' : ''}</div>`).join('');
   const c = room.cfg;
   document.querySelectorAll('#ol-cfg .seg[data-olk]').forEach((seg) => {
     const v = String(c[seg.dataset.olk]);

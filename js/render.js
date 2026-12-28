@@ -2052,12 +2052,18 @@ export function renderWorld() {
   drawEmissiveBloom(ctx, m, inView);
   drawParticles();
   drawAtmosphereParticles(ctx, m, inView);
+  ctx.restore();
+  drawLightingPass(ctx, m);
+  drawGodRays(ctx, m);
+  // Draw aiming guides and damage numbers above the lightmap so they stay crisp at night.
+  ctx.save();
+  ctx.translate(W / 2, H / 2);
+  ctx.scale(cam.scale, cam.scale);
+  ctx.translate(-cam.x + sx, -cam.y + sy);
   drawAimGuide();
   drawNadeArc();
   drawDamageNumbers();
   ctx.restore();
-  drawLightingPass(ctx, m);
-  drawGodRays(ctx, m);
   drawVignette();
 }
 
