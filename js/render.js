@@ -897,11 +897,9 @@ function drawSoldier(s) {
   // soft dark backing so the silhouette separates from busy terrain and sky
   if (!s.preview) {
     const by = feet - s.h * 0.55;
-    const rg = ctx.createRadialGradient(cx, by, 2, cx, by, 30);
-    rg.addColorStop(0, 'rgba(8,10,14,0.22)');
-    rg.addColorStop(1, 'rgba(8,10,14,0)');
-    ctx.fillStyle = rg;
-    ctx.fillRect(cx - 30, by - 30, 60, 60);
+    ctx.globalAlpha = 0.22;
+    ctx.drawImage(glowSprite('8,10,14'), cx - 30, by - 30, 60, 60);
+    ctx.globalAlpha = 1;
   }
 
   ctx.save();
@@ -1337,7 +1335,7 @@ function drawFlames() {
   for (const b of G.bullets) {
     if (b.kind !== 'flame') continue;
     const v = seen(b);
-    if (v) list.push([b, v]);
+    if (v && inView(v.x - 45, v.y - 45, 90, 90)) list.push([b, v]);
   }
   // oldest first, so smoke sits behind and the hot new flame on top
   list.sort((a, b) => a[0].life - b[0].life);
@@ -1381,11 +1379,8 @@ function drawFlames() {
     const len = 30 + 8 * Math.sin(G.time * 40);
     const ex = m.x + ux * len;
     const ey = m.y + uy * len;
-    const g = ctx.createLinearGradient(m.x, m.y, ex, ey);
-    g.addColorStop(0, 'rgba(255,255,235,1)');
-    g.addColorStop(0.35, 'rgba(255,210,80,0.95)');
-    g.addColorStop(1, 'rgba(255,120,30,0)');
-    ctx.fillStyle = g;
+    ctx.globalAlpha = 0.65;
+    ctx.fillStyle = '#ff9a32';
     ctx.beginPath();
     ctx.moveTo(m.x - uy * 2.5, m.y + ux * 2.5);
     ctx.lineTo(ex - uy * 9, ey + ux * 9);
@@ -1393,6 +1388,18 @@ function drawFlames() {
     ctx.lineTo(m.x + uy * 2.5, m.y - ux * 2.5);
     ctx.closePath();
     ctx.fill();
+    const mx = m.x + ux * len * 0.55;
+    const my = m.y + uy * len * 0.55;
+    ctx.globalAlpha = 0.92;
+    ctx.fillStyle = '#fff5cc';
+    ctx.beginPath();
+    ctx.moveTo(m.x - uy * 1.6, m.y + ux * 1.6);
+    ctx.lineTo(mx - uy * 5, my + ux * 5);
+    ctx.lineTo(mx + uy * 5, my - ux * 5);
+    ctx.lineTo(m.x + uy * 1.6, m.y - ux * 1.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'lighter';
     glow('255,190,90', m.x + ux * 6, m.y + uy * 6, 16, 0.7);
     ctx.globalCompositeOperation = 'source-over';
@@ -1496,40 +1503,53 @@ function drawProjectiles() {
       const heavy = b0.key === 'sniper';
       ctx.globalCompositeOperation = 'source-over';
       ctx.lineCap = 'round';
-      const og = ctx.createLinearGradient(bx, by, tx, ty);
-      og.addColorStop(0, 'rgba(255,170,40,0.95)');
-      og.addColorStop(1, 'rgba(255,110,0,0)');
-      ctx.strokeStyle = og;
-      ctx.lineWidth = heavy ? 4 : 3;
+      // Fast two-segment tapered strokes replace per-bullet linear gradients (zero GC).
+      const mx = bx - ux * len * 0.5;
+      const my = by - uy * len * 0.5;
+      ctx.strokeStyle = '#ff8814';
+      ctx.globalAlpha = 0.42;
+      ctx.lineWidth = heavy ? 3.8 : 2.8;
       ctx.beginPath();
-      ctx.moveTo(bx, by);
+      ctx.moveTo(mx, my);
       ctx.lineTo(tx, ty);
       ctx.stroke();
-      const cg = ctx.createLinearGradient(bx, by, bx - ux * len * 0.6, by - uy * len * 0.6);
-      cg.addColorStop(0, '#fffbe0');
-      cg.addColorStop(1, 'rgba(255,220,90,0)');
-      ctx.strokeStyle = cg;
+      ctx.strokeStyle = '#ffaa28';
+      ctx.globalAlpha = 0.92;
+      ctx.lineWidth = heavy ? 4.2 : 3.1;
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      ctx.lineTo(mx, my);
+      ctx.stroke();
+      ctx.strokeStyle = '#fffbe0';
+      ctx.globalAlpha = 0.95;
       ctx.lineWidth = heavy ? 1.8 : 1.3;
       ctx.beginPath();
       ctx.moveTo(bx, by);
-      ctx.lineTo(bx - ux * len * 0.6, by - uy * len * 0.6);
+      ctx.lineTo(bx - ux * len * 0.48, by - uy * len * 0.48);
       ctx.stroke();
+      ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'lighter';
       glow('255,200,110', bx, by, heavy ? 14 : 8, 0.6);
     }
   }
   for (const b of G.beams) {
+    const bx0 = Math.min(b.x0, b.x1) - 30;
+    const by0 = Math.min(b.y0, b.y1) - 30;
+    if (!inView(bx0, by0, Math.abs(b.x1 - b.x0) + 60, Math.abs(b.y1 - b.y0) + 60)) continue;
     const k = b.t / b.max;
     ctx.lineCap = 'round';
-    ctx.strokeStyle = `rgba(80,220,255,${0.35 * k})`;
+    ctx.strokeStyle = '#50dcff';
+    ctx.globalAlpha = 0.35 * k;
     ctx.lineWidth = 12 * k + 2;
     ctx.beginPath();
     ctx.moveTo(b.x0, b.y0);
     ctx.lineTo(b.x1, b.y1);
     ctx.stroke();
-    ctx.strokeStyle = `rgba(230,255,255,${k})`;
+    ctx.strokeStyle = '#e6ffff';
+    ctx.globalAlpha = k;
     ctx.lineWidth = 2;
     ctx.stroke();
+    ctx.globalAlpha = 1;
     glow('120,240,255', b.x1, b.y1, 50 * k, k);
   }
   ctx.globalCompositeOperation = 'source-over';
@@ -1537,7 +1557,7 @@ function drawProjectiles() {
   for (const b of G.bullets) {
     if (b.kind !== 'rocket' && b.kind !== 'chakra' && b.kind !== 'trishul') continue;
     const v = seen(b);
-    if (!v) continue;
+    if (!v || !inView(v.x - 40, v.y - 40, 80, 80)) continue;
     ctx.save();
     ctx.translate(v.x, v.y);
     if (b.kind === 'chakra') {
@@ -1584,6 +1604,7 @@ function drawProjectiles() {
   }
 
   for (const n of G.nades) {
+    if (!inView(n.x - 50, n.y - 50, 100, 100)) continue;
     const sp = Math.hypot(n.vx, n.vy);
     if (!n.stuck && sp > 120) {
       // faint motion trail behind a flying grenade
@@ -1639,6 +1660,7 @@ function drawProjectiles() {
     ctx.restore();
   }
   for (const c of G.clouds) {
+    if (!inView(c.x - c.r * 1.6, c.y - c.r * 1.6, c.r * 3.2, c.r * 3.2)) continue;
     const a = Math.min(1, c.t / 1.5);
     const grow = Math.min(1, (c.max - c.t) / 0.6) * 0.35 + 0.65;
     const sp = softSprite('150,200,80', 'gas');
@@ -1791,12 +1813,10 @@ function drawParticles() {
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(p.rot || 0);
-      const bg = ctx.createLinearGradient(-1.6, 0, 1.6, 0);
-      bg.addColorStop(0, '#8a6420');
-      bg.addColorStop(0.45, '#f6d77a');
-      bg.addColorStop(1, '#9c7228');
-      ctx.fillStyle = bg;
+      ctx.fillStyle = '#c99b38';
       ctx.fillRect(-1.6, -2.6, 3.2, 5.2);
+      ctx.fillStyle = '#f6d77a';
+      ctx.fillRect(-0.5, -2.4, 1.1, 4.8);
       ctx.strokeStyle = 'rgba(40,26,6,0.85)';
       ctx.lineWidth = 0.6;
       ctx.strokeRect(-1.6, -2.6, 3.2, 5.2);
@@ -1921,6 +1941,7 @@ function drawParticles() {
 
 function drawCorpses() {
   for (const c of G.corpses) {
+    if (!inView(c.x - 36, c.y - 48, 72, 84)) continue;
     ctx.save();
     ctx.globalAlpha = Math.min(1, c.t);
     ctx.translate(c.x, c.y);
@@ -2115,11 +2136,8 @@ export function renderMenuScene(t, map) {
   ctx.translate(-cam.x, -cam.y);
   drawArena();
   drawWaterReflections(ctx, map, inView);
-  drawEmissiveBloom(ctx, map, inView);
   drawAtmosphereParticles(ctx, map, inView);
   ctx.restore();
-  drawLightingPass(ctx, map);
-  drawGodRays(ctx, map);
   drawVignette();
   G.map = prevMap;
   G.solids = prevSolids;
@@ -2377,14 +2395,27 @@ function drawHitmarker() {
   ctx.globalAlpha = 1;
 }
 
+const hurtCache = { key: '', canvas: null };
 function drawHurt() {
   const { W, H } = view;
   if (G.hurtFlash > 0) {
-    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75);
-    g.addColorStop(0, 'rgba(255,0,0,0)');
-    g.addColorStop(1, `rgba(200,0,0,${G.hurtFlash})`);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+    const key = `${W}|${H}`;
+    if (hurtCache.key !== key || !hurtCache.canvas) {
+      const c = hurtCache.canvas || document.createElement('canvas');
+      c.width = Math.max(1, Math.round(W * 0.25));
+      c.height = Math.max(1, Math.round(H * 0.25));
+      const g2 = c.getContext('2d');
+      const g = g2.createRadialGradient(c.width / 2, c.height / 2, Math.min(c.width, c.height) * 0.3, c.width / 2, c.height / 2, Math.max(c.width, c.height) * 0.75);
+      g.addColorStop(0, 'rgba(255,0,0,0)');
+      g.addColorStop(1, 'rgba(200,0,0,1)');
+      g2.fillStyle = g;
+      g2.fillRect(0, 0, c.width, c.height);
+      hurtCache.key = key;
+      hurtCache.canvas = c;
+    }
+    ctx.globalAlpha = Math.min(1, G.hurtFlash);
+    ctx.drawImage(hurtCache.canvas, 0, 0, W, H);
+    ctx.globalAlpha = 1;
   }
   const p = G.player;
   if (p.alive && p.dazzleT > 0) {

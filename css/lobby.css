@@ -468,8 +468,8 @@
 .web-play-bar {
   position: absolute; top: 68px; left: 50%; transform: translateX(-50%); z-index: 20;
   display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 999px;
-  background: rgba(12, 26, 20, 0.88); border: 1px solid rgba(242, 169, 59, 0.55);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45); backdrop-filter: blur(6px);
+  background: rgba(12, 26, 20, 0.94); border: 1px solid rgba(242, 169, 59, 0.55);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
 }
 .wp-btn {
   display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px;

@@ -7,7 +7,7 @@ import { bindInput, readPlayerInput, clearInput } from './input.js';
 import { setContext, renderWorld, renderHUD, renderMenuScene, drawControlsEditor } from './render.js';
 import { initUI, showScreen, hideScreens, tickUI, runLoading, currentScreen, editorState, ensureControls, toast, goBack, promptNewPlayer, autoGuest, setPlayerName } from './ui.js';
 import { profile, applyMatch } from './meta.js';
-import { metalPattern, cratePattern, sandbagPattern, trussPattern, hazardPattern, backdrop, glowSprite, scorchSprite } from './art.js';
+import { backdrop, glowSprite, scorchSprite } from './art.js';
 import { loadMapArt } from './terrain.js';
 import { loadSprites, spritesReady } from './sprites.js';
 import * as Cloud from './cloud.js';
@@ -59,11 +59,10 @@ function measureSafe() {
   view.safe.b = parseFloat(cs.paddingBottom) || 0;
 }
 
-// Render at the screen's real pixel density (up to 3x) so sprites stay sharp;
-// if frames run slow the cap drops once to 1.5x.
-// Phones draw at most 2 device pixels per screen point: a 3x screen looks the same at 2x, and 3x
-// means 2.25 times more pixels to paint every frame, the main reason phones dropped below 60 fps.
-let dprCap = 2;
+// Cap DPR on touch phones at 1.5x (saves ~44% fillrate on 2x phones and ~75% on 3x phones).
+// Desktop keeps up to 2x sharpness. Adaptive quality can still step lower if frames lag.
+const isTouch = matchMedia('(pointer: coarse)').matches;
+let dprCap = isTouch ? 1.5 : 2;
 function resize() {
   view.W = window.innerWidth;
   view.H = window.innerHeight;
@@ -113,6 +112,7 @@ function play(mode) {
   Music.play('battle');
   $('again').textContent = 'Play again';
   Snd.init();
+  Snd.preloadSfx();
   Snd.warcallDone = true;
   Snd.sample('start', 0.9); // dhol roll as the match begins
   tryFullscreen();
@@ -315,7 +315,7 @@ function frame(now) {
       qualityStage++;
       if (qualityStage === 1) G.lowFx = true;
       else {
-        dprCap = qualityStage === 2 ? 1.5 : 1.25;
+        dprCap = isTouch ? (qualityStage === 2 ? 1.25 : 1) : (qualityStage === 2 ? 1.5 : 1.25);
         resize();
       }
     }
@@ -336,8 +336,8 @@ function frame(now) {
   if (G.state === 'play' && G.clock > 0 && G.clock <= 60 && (G.mode === 'ffa' || G.mode === 'tdm' || G.net) && Music.want === 'battle') Music.play('final');
 
   ctx.setTransform(view.DPR, 0, 0, view.DPR, 0, 0);
-  // big 4x art is drawn small: high-quality scaling keeps it crisp instead of shimmering
-  ctx.imageSmoothingQuality = 'high';
+  // Use fast filtering during active gameplay; high quality in lobby/menus.
+  ctx.imageSmoothingQuality = G.state === 'play' ? 'low' : 'high';
 
   if (G.state === 'play' || G.state === 'end') {
     let look = { x: 0, y: 0 };
@@ -475,7 +475,11 @@ Snd.preloadBrand();
 Theme.onEnd = () => { if (Snd.ac) Music.resume(); };
 Theme.start();
 const firstTap = () => {
-  Snd.init(); Snd.preloadSfx(); Music.preload();
+  Snd.init();
+  Music.preload();
+  const deferSfx = () => Snd.preloadSfx();
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(deferSfx, { timeout: 1200 });
+  else setTimeout(deferSfx, 400);
   if (Theme.active || Theme.played) { Snd.warcallDone = true; if (!Theme.active) Music.resume(); return; }
   if (Snd.warcall()) setTimeout(() => Music.resume(), 2800); else Music.resume();
 };
@@ -493,17 +497,12 @@ musicSeg.addEventListener('click', (e) => {
 });
 syncMusicSeg();
 
-// Warm up generated art (textures, backdrop, sprites) behind the loading screen.
+// Warm up active sprites, map art, and glow textures in parallel behind the loading screen.
+const startMap = MAPS[+settings.map] || MAPS[0];
 runLoading([
-  () => loadSprites(),
-  () => metalPattern(ctx),
-  () => cratePattern(ctx),
-  () => sandbagPattern(ctx),
-  () => trussPattern(ctx),
-  () => hazardPattern(ctx),
-  () => loadMapArt(MAPS[+settings.map] || MAPS[0]),
-  () => backdrop(MAPS[+settings.map] || MAPS[0]),
-  () => { ['255,190,110', '255,150,60', '255,230,190', '120,240,255', '255,200,140'].forEach(glowSprite); },
+  () => Promise.all([loadSprites(), loadMapArt(startMap)]),
+  () => backdrop(startMap),
+  () => { ['8,10,14', '255,190,110', '255,150,60', '255,230,190', '120,240,255', '255,200,140'].forEach(glowSprite); },
   () => scorchSprite(),
 ], () => (cgReady ? cgReady.then(afterLoading, afterLoading) : afterLoading()));
 

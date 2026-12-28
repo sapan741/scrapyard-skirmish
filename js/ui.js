@@ -429,10 +429,10 @@ export function runLoading(steps, done) {
       if (r && r.then) { r.then(next, next); return; }
     }
     const elapsed = performance.now() - start;
-    const k = Math.min(i / total, elapsed / 1400);
+    const k = Math.min(i / total, elapsed / 450);
     fill.style.width = `${Math.round(k * 100)}%`;
-    if (k >= 1) { setTimeout(done, 150); return; }
-    setTimeout(next, 30);
+    if (k >= 1) { setTimeout(done, 50); return; }
+    setTimeout(next, 25);
   };
   next();
 }
